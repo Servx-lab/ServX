@@ -68,9 +68,8 @@ const DeviceOnboarding = () => {
             const myDevice = res.data.find((d: any) => d.device_fingerprint === deviceUUID);
             
             if (myDevice) {
-                await apiClient.post('/devices/set-main', { deviceId: myDevice.id });
-                // Also approve ourselves just in case
-                await apiClient.post('/devices/approve', { device_fingerprint: deviceUUID, status: 'APPROVED' });
+                // The API marks the chosen device as approved
+                await apiClient.post('/devices/set-main', { device_fingerprint: deviceUUID });
                 toast.success("Master Authenticator Set!");
                 setTimeout(() => window.location.reload(), 1000);
             }

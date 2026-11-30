@@ -33,6 +33,7 @@ import { motion } from 'framer-motion';
 import { useDeviceList, useRevokeDevice, useApproveDevice } from '@/features/admin/hooks';
 import { supabase } from '@/lib/supabase';
 import { buildApiBaseUrl } from '@/lib/apiClient';
+import { getDeviceUUID } from '@/lib/deviceUtils';
 import { toast } from 'sonner';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
@@ -162,8 +163,19 @@ const DataGovernance = () => {
   const revokeDeviceMutation = useRevokeDevice();
   const approveDeviceMutation = useApproveDevice();
 
+  // The API accepts approval listeners from the main device only
+  const [deviceUUID, setDeviceUUID] = useState<string>("");
+  useEffect(() => {
+    getDeviceUUID().then(setDeviceUUID);
+  }, []);
+  const isMainDevice = devices.some(
+    (d) => d.device_fingerprint === deviceUUID && d.is_main_device
+  );
+
   // ─── Real-Time SSE Listener for Approved Main Devices ───
   useEffect(() => {
+    if (!isMainDevice) return;
+
     let sse: EventSource | null = null;
 
     const connectSSE = async () => {
@@ -178,7 +190,7 @@ const DataGovernance = () => {
         : apiBase.replace(/\/$/, "");
 
       // Pass session JWT as a query param for EventSource compatibility
-      const sseUrl = `${absoluteBase}/devices/listen-requests?token=${session.access_token}`;
+      const sseUrl = `${absoluteBase}/devices/listen-requests?token=${session.access_token}&device=${encodeURIComponent(deviceUUID)}`;
 
       sse = new EventSource(sseUrl);
 
@@ -215,7 +227,7 @@ const DataGovernance = () => {
     return () => {
       if (sse) sse.close();
     };
-  }, [refetchDevices]);
+  }, [refetchDevices, isMainDevice, deviceUUID]);
 
   const handleApproveDevice = (status: "APPROVED" | "DENIED") => {
     if (!activeRequest) return;
