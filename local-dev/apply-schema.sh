@@ -21,6 +21,7 @@ echo "=========================================================="
 SQL_FILES=(
     "$REPO_ROOT/supabase/migration-supabase-profiles.sql"
     "$REPO_ROOT/supabase/migration-supabase-devices.sql"
+    "$REPO_ROOT/supabase/migration-supabase-devices-lockdown.sql"
     "$REPO_ROOT/supabase/migration-supabase-exposure.sql"
     "$REPO_ROOT/supabase/migration-supabase-auto-medic.sql"
     "$REPO_ROOT/supabase/migration-supabase-performance-indexes.sql"
