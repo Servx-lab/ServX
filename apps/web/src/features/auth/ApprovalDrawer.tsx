@@ -28,7 +28,7 @@ const ApprovalDrawer = () => {
         const res = await apiClient.get('/devices');
         const myDevice = res.data.find((d: any) => d.device_fingerprint === fingerprint);
         
-        if (myDevice && myDevice.is_main) {
+        if (myDevice && myDevice.is_main_device) {
           setIsMainDevice(true);
         }
       } catch (err) {
@@ -54,7 +54,8 @@ const ApprovalDrawer = () => {
         ? `${window.location.protocol}//${window.location.host}${apiBase.replace(/\/$/, "")}`
         : apiBase.replace(/\/$/, "");
 
-      const sseUrl = `${absoluteBase}/devices/listen-requests?token=${session.access_token}`;
+      const fingerprint = await getDeviceUUID();
+      const sseUrl = `${absoluteBase}/devices/listen-requests?token=${session.access_token}&device=${encodeURIComponent(fingerprint)}`;
       sse = new EventSource(sseUrl);
 
       sse.onmessage = (event) => {

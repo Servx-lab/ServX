@@ -1,16 +1,59 @@
 import type { Request, Response, NextFunction } from 'express';
 import { supabaseAdmin } from '../../utils/supabaseAdmin';
 import { getRedisClient } from '../../core/services/redisCache';
-import { ValidationError, NotFoundError, AuthError } from '@servx/errors';
+import { ValidationError, NotFoundError, AuthError, ForbiddenError } from '@servx/errors';
+import {
+  canDecide,
+  canListRequests,
+  canRevoke,
+  canSetMain,
+  findDevice,
+  visibleDevices,
+  type DeviceRow,
+} from './policy';
+
+type StoredDevice = DeviceRow & { device_name: string };
+
+/**
+ * The calling device's fingerprint. EventSource cannot set headers, so GET streams
+ * may pass it as the `device` query parameter instead.
+ */
+function callerFingerprint(req: Request): string | undefined {
+  const header = req.headers['x-device-uuid'];
+  if (typeof header === 'string' && header) return header;
+  if (req.method === 'GET' && typeof req.query.device === 'string') return req.query.device;
+  return undefined;
+}
+
+async function loadDevices(userId: string): Promise<StoredDevice[]> {
+  const { data, error } = await supabaseAdmin
+    .from('user_devices')
+    .select('*')
+    .eq('user_uuid', userId)
+    .order('created_at', { ascending: false });
+  if (error) throw error;
+  return data ?? [];
+}
 
 /**
  * SSE Endpoint: GET /api/devices/listen-requests
- * Used by approved Main Devices to listen for incoming login requests from new devices.
+ * Used by the Main Device to listen for incoming login requests from new devices.
  */
 export async function listenRequests(req: Request, res: Response, next: NextFunction): Promise<void> {
   const userId = req.user?.id;
   if (!userId) {
     next(new AuthError('Authenticated user context is required.'));
+    return;
+  }
+
+  try {
+    const decision = canListRequests(await loadDevices(userId), callerFingerprint(req));
+    if (!decision.allowed) {
+      next(new ForbiddenError(decision.reason));
+      return;
+    }
+  } catch (err) {
+    next(err);
     return;
   }
 
@@ -152,17 +195,17 @@ export async function approveDevice(req: Request, res: Response, next: NextFunct
   }
 
   try {
-    // 1. Verify that the device exists and is bound to the requesting user
-    const { data: targetDevice, error: findError } = await supabaseAdmin
-      .from('user_devices')
-      .select('*')
-      .eq('user_uuid', userId)
-      .eq('device_fingerprint', device_fingerprint)
-      .maybeSingle();
-
-    if (findError) throw findError;
+    // 1. Verify the target belongs to this user and the calling device may decide
+    const devices = await loadDevices(userId);
+    const targetDevice = findDevice(devices, device_fingerprint);
     if (!targetDevice) {
       next(new NotFoundError('The target device registration was not found.'));
+      return;
+    }
+
+    const decision = canDecide(devices, callerFingerprint(req), targetDevice, status);
+    if (!decision.allowed) {
+      next(new ForbiddenError(decision.reason));
       return;
     }
 
@@ -206,7 +249,7 @@ export async function approveDevice(req: Request, res: Response, next: NextFunct
 }
 
 /**
- * Fetch all devices for the authenticated user.
+ * Fetch the user's devices. Untrusted devices receive only their own record.
  */
 export async function listDevices(req: Request, res: Response, next: NextFunction): Promise<void> {
   const userId = req.user?.id;
@@ -215,13 +258,7 @@ export async function listDevices(req: Request, res: Response, next: NextFunctio
     return;
   }
   try {
-    const { data: devices, error } = await supabaseAdmin
-      .from('user_devices')
-      .select('*')
-      .eq('user_uuid', userId)
-      .order('created_at', { ascending: false });
-    if (error) throw error;
-    res.json(devices);
+    res.json(visibleDevices(await loadDevices(userId), callerFingerprint(req)));
   } catch (err) {
     next(err);
   }
@@ -238,6 +275,19 @@ export async function revokeDevice(req: Request, res: Response, next: NextFuncti
     return;
   }
   try {
+    const devices = await loadDevices(userId);
+    const target = devices.find((d) => d.id === id);
+    if (!target) {
+      next(new NotFoundError('The target device registration was not found.'));
+      return;
+    }
+
+    const decision = canRevoke(devices, callerFingerprint(req), target);
+    if (!decision.allowed) {
+      next(new ForbiddenError(decision.reason));
+      return;
+    }
+
     const { data, error } = await supabaseAdmin
       .from('user_devices')
       .delete()
@@ -288,27 +338,51 @@ export async function setMainDevice(req: Request, res: Response, next: NextFunct
   }
 
   try {
-    // 1. Reset all devices for this user to is_main_device = false
-    const { error: resetError } = await supabaseAdmin
-      .from('user_devices')
-      .update({ is_main_device: false })
-      .eq('user_uuid', userId);
-      
-    if (resetError) throw resetError;
+    const devices = await loadDevices(userId);
+    const target = findDevice(devices, device_fingerprint);
+    if (!target) {
+      next(new NotFoundError('Device not found.'));
+      return;
+    }
 
-    // 2. Set the target device to is_main_device = true
+    const decision = canSetMain(devices, callerFingerprint(req), target);
+    if (!decision.allowed) {
+      next(new ForbiddenError(decision.reason));
+      return;
+    }
+
+    // 1. Promote the target first, so a failure never leaves the account without a main device
     const { data: updatedDevice, error: updateError } = await supabaseAdmin
       .from('user_devices')
-      .update({ is_main_device: true })
+      .update({ is_main_device: true, status: 'APPROVED' })
       .eq('user_uuid', userId)
       .eq('device_fingerprint', device_fingerprint)
       .select()
       .single();
 
     if (updateError) throw updateError;
-    if (!updatedDevice) {
-      next(new NotFoundError('Device not found.'));
-      return;
+
+    // 2. Demote every other device
+    const { error: resetError } = await supabaseAdmin
+      .from('user_devices')
+      .update({ is_main_device: false })
+      .eq('user_uuid', userId)
+      .neq('device_fingerprint', device_fingerprint);
+
+    if (resetError) throw resetError;
+
+    // 3. Unlock the device if it is waiting for approval
+    const redis = await getRedisClient();
+    if (redis) {
+      await redis.publish(
+        `device_approvals:${userId}`,
+        JSON.stringify({
+          event: 'device_resolved',
+          device_fingerprint,
+          status: 'APPROVED',
+          device_name: updatedDevice.device_name
+        })
+      );
     }
 
     res.json({ success: true, device: updatedDevice });
