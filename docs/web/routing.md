@@ -6,7 +6,7 @@ Source of truth: `apps/web/src/App.tsx`.
 
 | Path | Component | Notes |
 |------|-------------|------|
-| `/` | `Landing` | Marketing / entry |
+| `/` | `LandingPage` | Scroll intro followed by `Landing`; see [landing page](../features/landing-page/README.md) |
 | `/auth` | `AuthPage` | Sign-in / sign-up |
 | `/privacy` | `Privacy` | Legal |
 | `/terms` | `Terms` | Legal |

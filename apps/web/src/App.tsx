@@ -4,7 +4,7 @@ import { BrowserRouter, Route, Routes, Navigate } from "react-router-dom";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import Landing from "./features/auth/Landing";
+import LandingPage from "./features/landing-intro/LandingPage";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { RequireAuth } from "./features/auth/RequireAuth";
 import DashboardLayout from "@/components/DashboardLayout";
@@ -81,7 +81,7 @@ const App = () => (
             <Suspense fallback={<PageLoader />}>
               <Routes>
                 {/* Public Routes */}
-                <Route path="/"                element={<Landing />} />
+                <Route path="/"                element={<LandingPage />} />
                 <Route path="/auth"            element={<AuthPage />} />
                 <Route path="/privacy"         element={<Privacy />} />
                 <Route path="/terms"           element={<Terms />} />

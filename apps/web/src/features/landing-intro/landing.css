@@ -1,0 +1,4 @@
+/* The original page's floating menu stays out of the way until the intro has scrolled past. */
+.intro-active .z-\[9999\] {
+  display: none;
+}

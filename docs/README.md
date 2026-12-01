@@ -17,6 +17,7 @@ This folder contains structured documentation for the ServX monorepo: the **web*
 
 - [Routing](./web/routing.md) — all routes and layouts
 - [Layout shell](./web/layout-shell.md) — `DashboardLayout`, sidebar
+- [Landing page](./features/landing-page/README.md) — scroll intro, mosaic, images, maintenance
 - [Shared UI](./web/shared-components.md) — `apiClient`, `ProfilePhoto`, etc.
 - [SecurityInfo](./web/components/security-info.md) — sidebar device/security widget
 - [Supabase client](./web/lib/supabase-client.md) — web SDK init
