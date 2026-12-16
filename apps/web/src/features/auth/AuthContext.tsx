@@ -40,6 +40,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     const [githubTokenValid, setGithubTokenValid] = useState<boolean | null>(null);
     const [isDevicePendingApproval, setIsDevicePendingApproval] = useState<boolean>(false);
     const [isDeviceSetupRequired, setIsDeviceSetupRequired] = useState<boolean>(false);
+    const [isDeviceDenied, setIsDeviceDenied] = useState<boolean>(false);
     const navigate = useNavigate();
     const lastSyncedUid = React.useRef<string | null>(null);
     const isRefreshingRef = React.useRef(false);
@@ -94,55 +95,6 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         }
     }, [updateCache]);
 
-    const syncUserToBackend = useCallback(async (opts?: { 
-        githubAccessToken?: string; 
-        githubRefreshToken?: string;
-        githubTokenExpiry?: number;
-        githubId?: string 
-    }) => {
-        const { data: { user: currentUser } } = await supabase.auth.getUser();
-        if (!currentUser) return;
-        try {
-            if (opts?.githubAccessToken) {
-                try {
-                    await saveGitHubInstallationToken(opts.githubAccessToken);
-                } catch (tokenSaveError) {
-                    console.error('Failed to persist per-user GitHub installation token:', tokenSaveError);
-                }
-            }
-
-            try {
-                await withTimeout(syncUser({
-                    name: currentUser.user_metadata?.displayName || currentUser.user_metadata?.full_name || currentUser.user_metadata?.name || currentUser.email?.split('@')[0] || 'User',
-                    avatarUrl: currentUser.user_metadata?.avatar_url || '',
-                    githubAccessToken: opts?.githubAccessToken,
-                    githubRefreshToken: opts?.githubRefreshToken,
-                    githubTokenExpiry: opts?.githubTokenExpiry,
-                    githubId: opts?.githubId,
-                }), 12000, 'syncUser');
-                setIsDevicePendingApproval(false);
-                setIsDeviceSetupRequired(false);
-            } catch (syncError: any) {
-                if (syncError.response?.status === 403 && syncError.response?.data?.error === 'device_pending_approval') {
-                    console.warn('[Auth] Zero-Trust Interceptor: Device pending approval.');
-                    setIsDevicePendingApproval(true);
-                } else if (syncError.response?.status === 403 && syncError.response?.data?.error === 'device_setup_required') {
-                    console.warn('[Auth] Zero-Trust Interceptor: Device setup required.');
-                    setIsDeviceSetupRequired(true);
-                } else {
-                    throw syncError;
-                }
-            }
-            lastSyncedUid.current = currentUser.id;
-
-            if (opts?.githubAccessToken) {
-                setGithubTokenValid(true);
-            }
-        } catch (err) {
-            console.error('Failed to sync user to backend (continuing auth):', err);
-        }
-    }, []);
-
     useEffect(() => {
         let mounted = true;
 
@@ -166,31 +118,19 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
                     syncPayload.githubId = session.user.user_metadata.provider_id;
                 }
 
+                let deviceStatus: string | undefined;
                 try {
-                    const res = await syncUser(syncPayload);
-                    
-                    // The backend now returns 202 Accepted for zero-trust interceptions 
-                    // instead of 403 to prevent red console errors
-                    if ((res as any)?.error === 'device_pending_approval') {
-                        setIsDevicePendingApproval(true);
-                        setIsDeviceSetupRequired(false);
-                    } else if ((res as any)?.error === 'device_setup_required') {
-                        setIsDeviceSetupRequired(true);
-                        setIsDevicePendingApproval(false);
-                    } else {
-                        setIsDevicePendingApproval(false);
-                        setIsDeviceSetupRequired(false);
-                    }
+                    deviceStatus = (await syncUser(syncPayload)).error;
                 } catch (syncError: any) {
-                    // Fallback for any unexpected 403s just in case
-                    if (syncError.response?.status === 403 && syncError.response?.data?.error === 'device_pending_approval') {
-                        setIsDevicePendingApproval(true);
-                    } else if (syncError.response?.status === 403 && syncError.response?.data?.error === 'device_setup_required') {
-                        setIsDeviceSetupRequired(true);
-                    } else {
-                        console.error('[Auth] Sync user failed:', syncError);
-                    }
+                    deviceStatus = syncError.response?.data?.error;
+                    if (deviceStatus !== 'device_denied') throw syncError;
                 }
+                setIsDevicePendingApproval(deviceStatus === 'device_pending_approval');
+                setIsDeviceSetupRequired(deviceStatus === 'device_setup_required');
+                setIsDeviceDenied(deviceStatus === 'device_denied');
+                // Every other request is refused until this device is approved
+                if (deviceStatus) return;
+
                 lastSyncedUid.current = session.user.id;
                 
                 const identities = session.user.identities || [];
@@ -401,7 +341,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
             disconnectGitHub,
             logout,
             isDevicePendingApproval,
-            isDeviceSetupRequired
+            isDeviceSetupRequired,
+            isDeviceDenied
         }}>
             {children}
         </AuthContext.Provider>

@@ -7,47 +7,43 @@ import { createClient } from 'redis';
 import type { IDbAdapter, AdapterDatabase, AdapterTable, DbStats } from './base.adapter';
 
 interface RedisConfig {
+  connectionUri?: string;
   url?: string;
   password?: string;
 }
 
+type RedisClient = ReturnType<typeof createClient>;
+
 export class RedisAdapter implements IDbAdapter {
-  private readonly config: RedisConfig;
-  private client: ReturnType<typeof createClient> | null = null;
+  private readonly url: string;
+  private readonly password?: string;
 
   constructor(config: Record<string, unknown>) {
-    this.config = config as RedisConfig;
-    if (!this.config.url) {
-      throw new Error('Redis adapter requires a url (e.g. redis://host:6379)');
+    const c = config as RedisConfig;
+    const url = c.connectionUri || c.url;
+    if (!url) {
+      throw new Error('Redis adapter requires a connectionUri (e.g. redis://host:6379)');
     }
+    this.url = url;
+    this.password = c.password;
   }
 
-  private async getClient(): Promise<ReturnType<typeof createClient>> {
-    if (this.client?.isOpen) return this.client;
-    
-    this.client = createClient({
-      url: this.config.url,
-      password: this.config.password,
-      socket: { 
-        connectTimeout: 5000,
-        reconnectStrategy: (retries) => Math.min(retries * 100, 3000),
-      },
+  private async withClient<T>(fn: (client: RedisClient) => Promise<T>, dbName?: string): Promise<T> {
+    const client = createClient({
+      url: this.url,
+      password: this.password,
+      socket: { connectTimeout: 5000, reconnectStrategy: false },
     });
+    // Without a listener a dropped connection would crash the API process
+    client.on('error', (err) => console.warn('[RedisAdapter]', err.message));
 
-    await this.client.connect();
-    return this.client;
-  }
-
-  async disconnect(): Promise<void> {
-    if (this.client?.isOpen) {
-      await this.client.disconnect();
+    await client.connect();
+    try {
+      if (dbName) await client.select(parseInt(dbName.replace('db', ''), 10) || 0);
+      return await fn(client as RedisClient);
+    } finally {
+      client.destroy();
     }
-    this.client = null;
-  }
-
-  private async withClient<T>(fn: (client: ReturnType<typeof createClient>) => Promise<T>): Promise<T> {
-    const client = await this.getClient();
-    return await fn(client);
   }
 
   /**
@@ -80,23 +76,16 @@ export class RedisAdapter implements IDbAdapter {
    */
   async listTables(dbName: string): Promise<AdapterTable[]> {
     return this.withClient(async (client) => {
-      const dbIndex = parseInt(dbName.replace('db', ''), 10) || 0;
-
-      // Switch to correct DB
-      if (dbIndex !== 0) {
-        await client.select(dbIndex);
-      }
-
       const keys: string[] = [];
-      let cursor: string | number = 0;
+      let cursor = '0';
       do {
-        const result = await client.scan(cursor as any, { COUNT: 100, MATCH: '*' });
-        cursor = result.cursor as string | number;
+        const result = await client.scan(cursor, { COUNT: 100, MATCH: '*' });
+        cursor = result.cursor.toString();
         keys.push(...result.keys.map(k => k.toString()));
-      } while (cursor !== 0 && cursor !== '0' && keys.length < 200);
+      } while (cursor !== '0' && keys.length < 200);
 
       return keys.slice(0, 200).map((key) => ({ name: key, type: 'key' }));
-    });
+    }, dbName);
   }
 
   /**
@@ -104,9 +93,6 @@ export class RedisAdapter implements IDbAdapter {
    */
   async queryRows(dbName: string, table: string, limit = 50): Promise<unknown[]> {
     return this.withClient(async (client) => {
-      const dbIndex = parseInt(dbName.replace('db', ''), 10) || 0;
-      if (dbIndex !== 0) await client.select(dbIndex);
-
       const keyType = await client.type(table);
       let value: unknown;
 
@@ -132,6 +118,20 @@ export class RedisAdapter implements IDbAdapter {
 
       const ttl = await client.ttl(table);
       return [{ key: table, type: keyType, ttl, value }];
+    }, dbName);
+  }
+
+  /** Number of keys in the database the connection URI points at. */
+  async countKeys(): Promise<number> {
+    return this.withClient(async (client) => Number(await client.dbSize()));
+  }
+
+  /** Deletes every key in the database the connection URI points at. */
+  async flush(): Promise<number> {
+    return this.withClient(async (client) => {
+      const keys = Number(await client.dbSize());
+      await client.flushDb();
+      return keys;
     });
   }
 

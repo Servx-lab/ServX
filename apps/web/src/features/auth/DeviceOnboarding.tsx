@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useAuth } from './hooks';
-import { supabase } from '@/lib/supabase';
-import apiClient, { buildApiBaseUrl } from '@/lib/apiClient';
+import { buildEventStreamUrl } from '@/lib/apiClient';
+import { setMainDevice } from './api';
 import { getDeviceUUID } from '@/lib/deviceUtils';
 import { Laptop, Smartphone, CheckCircle2, ShieldCheck, ArrowRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -31,51 +31,35 @@ const DeviceOnboarding = () => {
     useEffect(() => {
         if (!deviceUUID) return;
         let sse: EventSource | null = null;
-        
+        let closed = false;
+
         const connectApprovalSSE = async () => {
-            const { data: { session } } = await supabase.auth.getSession();
-            if (!session?.access_token) return;
-
-            const rawUrl = import.meta.env.VITE_API_BASE_URL || import.meta.env.VITE_API_URL || "";
-            const apiBase = buildApiBaseUrl(rawUrl);
-            const absoluteBase = (apiBase.startsWith("/") || !apiBase.startsWith("http")) 
-                ? `${window.location.protocol}//${window.location.host}${apiBase.replace(/\/$/, "")}`
-                : apiBase.replace(/\/$/, "");
-
-            const sseUrl = `${absoluteBase}/devices/listen-approval/${deviceUUID}?token=${session.access_token}`;
-            sse = new EventSource(sseUrl);
+            const url = await buildEventStreamUrl(`/devices/listen-approval/${deviceUUID}`);
+            if (!url || closed) return;
+            sse = new EventSource(url);
 
             sse.onmessage = (event) => {
-                try {
-                    const data = JSON.parse(event.data);
-                    if (data.event === "device_resolved" && data.status === "APPROVED") {
-                        toast.success("🎉 Phone paired! Unlocking dashboard...");
-                        setTimeout(() => window.location.reload(), 1500);
-                    }
-                } catch(e) {}
+                const data = JSON.parse(event.data);
+                if (data.event === "main_device_set") {
+                    // This device still needs approving: the reload asks the new main device for it
+                    toast.success("Main device set. Approve this device there.");
+                    setTimeout(() => window.location.reload(), 1500);
+                }
             };
         };
 
         connectApprovalSSE();
-        return () => { if (sse) sse.close(); };
+        return () => { closed = true; sse?.close(); };
     }, [deviceUUID]);
 
     const handleSetAsMain = async () => {
         setIsLoading(true);
         try {
-            // Find current device ID
-            const res = await apiClient.get('/devices');
-            const myDevice = res.data.find((d: any) => d.device_fingerprint === deviceUUID);
-            
-            if (myDevice) {
-                await apiClient.post('/devices/set-main', { deviceId: myDevice.id });
-                // Also approve ourselves just in case
-                await apiClient.post('/devices/approve', { device_fingerprint: deviceUUID, status: 'APPROVED' });
-                toast.success("Master Authenticator Set!");
-                setTimeout(() => window.location.reload(), 1000);
-            }
-        } catch (err) {
-            toast.error("Failed to setup device");
+            await setMainDevice(deviceUUID);
+            toast.success("Master Authenticator Set!");
+            setTimeout(() => window.location.reload(), 1000);
+        } catch (err: any) {
+            toast.error(err.response?.data?.message || "Failed to setup device");
         } finally {
             setIsLoading(false);
         }
@@ -95,7 +79,7 @@ const DeviceOnboarding = () => {
                             </h1>
                             <Button 
                                 onClick={handleSetAsMain}
-                                disabled={isLoading}
+                                disabled={isLoading || !deviceUUID}
                                 className="h-12 px-6 w-full sm:w-auto bg-slate-900 hover:bg-slate-800 text-white font-semibold rounded-xl transition-all shadow-md shrink-0"
                             >
                                 {isLoading ? "Setting up..." : "Set as Master Authenticator"}

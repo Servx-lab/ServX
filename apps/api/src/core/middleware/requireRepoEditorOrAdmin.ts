@@ -44,26 +44,26 @@ const requireRepoEditorOrAdmin = async (req: Request, res: Response, next: NextF
 
   try {
     // Direct admin/editor users are allowed globally.
-    const selfAdmin = await AdminModel.findOne({ uid }).select('role');
+    const selfAdmin = await AdminModel.findOne({ id: uid }).select('role');
     if (isEditorOrAdminRole(selfAdmin?.role)) {
       next();
       return;
     }
 
-    const accessRows = await AccessControlModel.find({ userUid: uid }).select('ownerUid permissions');
+    const accessRows = await AccessControlModel.find({ userId: uid }).select('ownerId permissions');
     if (!accessRows?.length) {
       res.status(403).json({ message: 'Forbidden: Editor/Admin access required for this repository' });
       return;
     }
 
-    const ownerUids = [...new Set(accessRows.map((row: any) => String(row.ownerUid || '')).filter(Boolean))];
-    const ownerAdmins = await AdminModel.find({ uid: { $in: ownerUids } }).select('uid role');
+    const ownerUids = [...new Set(accessRows.map((row: any) => String(row.ownerId || '')).filter(Boolean))];
+    const ownerAdmins = await AdminModel.find({ id: { $in: ownerUids } }).select('id role');
     const ownerRoles = new Map<string, string>(
-      ownerAdmins.map((row: any) => [String(row.uid), String(row.role || '').toLowerCase()])
+      ownerAdmins.map((row: any) => [String(row.id), String(row.role || '').toLowerCase()])
     );
 
     for (const row of accessRows as any[]) {
-      const ownerUid = String(row.ownerUid || '');
+      const ownerUid = String(row.ownerId || '');
       const ownerRole = ownerRoles.get(ownerUid);
       if (!isEditorOrAdminRole(ownerRole)) {
         continue;

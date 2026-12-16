@@ -1,26 +1,34 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
+import { useExposureSummary } from "@/features/exposure/hooks";
 
+// Categories the exposure scanner reports (ExposureCategory in the API)
 const sources = [
-  "Cloud Security & IAM",
-  "Vulnerability Management",
-  "Identity & Privilege",
-  "Endpoint & EDR",
-  "Network Exposure",
-  "Application Security",
-  "Container & Kubernetes",
-  "Data & Storage",
-  "Other Sources",
+  { key: "network", name: "Network Exposure" },
+  { key: "web_headers", name: "Web Security Headers" },
+  { key: "dns", name: "DNS & Email" },
+  { key: "cloud_storage", name: "Cloud Storage" },
+  { key: "iam", name: "Identity & Access" },
 ];
+
+const severities = [
+  { key: "CRITICAL", color: "Red" },
+  { key: "HIGH", color: "Orange" },
+  { key: "MEDIUM", color: "Yellow" },
+  { key: "LOW", color: "Green" },
+  { key: "INFO", color: "Blue" },
+] as const;
 
 const FlowVisualization = () => {
   const [hoveredSource, setHoveredSource] = useState<number | null>(null);
+  const { data } = useExposureSummary();
+  const open = data?.openFindings;
 
   const centerX = 700;
   const centerY = 300;
   const sourceStartX = 60;
-  const sourceSpacing = 58;
-  const startY = 68;
+  const sourceSpacing = 100;
+  const startY = 100;
 
   const getSourceY = (i: number) => startY + i * sourceSpacing;
 
@@ -33,7 +41,7 @@ const FlowVisualization = () => {
   };
 
   // Right-side output paths
-  const generateOutputPath = (endY: number, color: "red" | "blue" | "green" | "yellow") => {
+  const generateOutputPath = (endY: number) => {
     const startX = centerX;
     const endX = 1400;
     const cp1x = centerX + 100;
@@ -41,14 +49,11 @@ const FlowVisualization = () => {
     return `M ${startX} ${centerY} C ${cp1x} ${centerY}, ${cp2x} ${endY}, ${endX} ${endY}`;
   };
 
-  const outputPaths = [
-    { endY: 100, color: "red" as const, width: 8 },
-    { endY: 180, color: "yellow" as const, width: 5 },
-    { endY: 250, color: "green" as const, width: 3 },
-    { endY: 370, color: "blue" as const, width: 6 },
-    { endY: 440, color: "red" as const, width: 4 },
-    { endY: 510, color: "yellow" as const, width: 3 },
-  ];
+  // One line per severity that has open findings, as wide as its share of them
+  const outputPaths = severities.flatMap(({ key, color }, i) => {
+    const count = open?.bySeverity[key];
+    return count ? [{ color, endY: 100 + i * 100, width: 3 + 12 * (count / open.total) }] : [];
+  });
 
   return (
     <div className="relative w-full h-full">
@@ -93,6 +98,11 @@ const FlowVisualization = () => {
             <stop offset="0%" stopColor="#3B82F6" stopOpacity="0.3" />
             <stop offset="40%" stopColor="#EF4444" stopOpacity="0.6" />
             <stop offset="100%" stopColor="#EF4444" stopOpacity="0.8" />
+          </linearGradient>
+          <linearGradient id="outputOrange" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stopColor="#3B82F6" stopOpacity="0.3" />
+            <stop offset="40%" stopColor="#F97316" stopOpacity="0.6" />
+            <stop offset="100%" stopColor="#F97316" stopOpacity="0.8" />
           </linearGradient>
           <linearGradient id="outputBlue" x1="0%" y1="0%" x2="100%" y2="0%">
             <stop offset="0%" stopColor="#3B82F6" stopOpacity="0.3" />
@@ -163,9 +173,9 @@ const FlowVisualization = () => {
         {outputPaths.map((op, i) => (
           <g key={`out-${i}`}>
             <motion.path
-              d={generateOutputPath(op.endY, op.color)}
+              d={generateOutputPath(op.endY)}
               fill="none"
-              stroke={`url(#output${op.color.charAt(0).toUpperCase() + op.color.slice(1)})`}
+              stroke={`url(#output${op.color})`}
               strokeWidth={op.width}
               strokeLinecap="round"
               initial={{ pathLength: 0 }}
@@ -176,12 +186,12 @@ const FlowVisualization = () => {
         ))}
 
         {/* Source labels and dots */}
-        {sources.map((name, i) => {
+        {sources.map(({ key, name }, i) => {
           const y = getSourceY(i);
           const isHovered = hoveredSource === i;
           return (
             <g
-              key={name}
+              key={key}
               onMouseEnter={() => setHoveredSource(i)}
               onMouseLeave={() => setHoveredSource(null)}
               className="cursor-pointer"
@@ -195,7 +205,7 @@ const FlowVisualization = () => {
                 textAnchor="start"
                 className="transition-colors"
               >
-                {name}
+                {name} ({open ? open.byCategory[key] ?? 0 : "–"})
               </text>
               {/* Glowing dot */}
               <circle
@@ -235,18 +245,7 @@ const FlowVisualization = () => {
           fontFamily="Geist Mono, monospace"
           fontWeight="700"
         >
-          612K
-        </text>
-        <text
-          x={centerX + 65}
-          y={centerY - 25}
-          textAnchor="start"
-          fill="#34D399"
-          fontSize="13"
-          fontFamily="Geist Mono, monospace"
-          fontWeight="500"
-        >
-          +0.9%
+          {open ? open.total : "–"}
         </text>
         <text
           x={centerX}
@@ -256,7 +255,7 @@ const FlowVisualization = () => {
           fontSize="13"
           fontFamily="Inter, sans-serif"
         >
-          Unique Risks Conditions
+          Open Findings
         </text>
       </svg>
     </div>

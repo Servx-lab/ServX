@@ -235,7 +235,16 @@ FRONTEND_URL=http://localhost:5173
 ENCRYPTION_KEY=32_character_hex_key
 SUPABASE_URL=your_supabase_url
 SUPABASE_SERVICE_ROLE_KEY=your_supabase_service_key
+
+# Optional: Database Backup task (S3 or S3-compatible storage)
+BACKUP_S3_BUCKET=your_bucket
+BACKUP_S3_ACCESS_KEY_ID=your_access_key
+BACKUP_S3_SECRET_ACCESS_KEY=your_secret_key
+BACKUP_S3_REGION=us-east-1
+# BACKUP_S3_ENDPOINT=https://storage.example.com   # non-AWS storage only
 ```
+
+Database backups also need `pg_dump`, `mysqldump` and `mongodump` installed on the API server, for whichever databases you back up.
 
 ### Running Locally
 

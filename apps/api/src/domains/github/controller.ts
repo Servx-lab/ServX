@@ -128,6 +128,13 @@ export async function getRepos(req: any, res: any, next: any): Promise<void> {
   }
 }
 
+/** Fetches repo details from GitHub and refreshes the cache. */
+export async function syncRepoDetails(uid: string, owner: string, repo: string): Promise<any> {
+  const result = await handleGithubRequest(uid, (token) => fetchRepoDetails(token, owner, repo));
+  await cacheSet(detailsCacheKey(uid, owner, repo), result, DETAILS_TTL);
+  return result;
+}
+
 export async function getRepoDetails(req: any, res: any, next: any): Promise<void> {
   const uid = req.user?.uid;
   const forceRefresh = req.query?.refresh === '1' || req.query?.refresh === 'true';
@@ -149,8 +156,7 @@ export async function getRepoDetails(req: any, res: any, next: any): Promise<voi
       return;
     }
 
-    const result = await handleGithubRequest(uid, (token) => fetchRepoDetails(token, owner, repo));
-    await cacheSet(cacheKey, result, DETAILS_TTL);
+    const result = await syncRepoDetails(uid, owner, repo);
     res.setHeader('X-Cache-Status', 'MISS');
     res.json(result);
   } catch (error) {

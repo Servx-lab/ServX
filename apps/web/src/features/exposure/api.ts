@@ -22,6 +22,12 @@ export interface ExposureSummary {
     buckets: number;
   };
   criticalFindings: number;
+  openFindings: {
+    total: number;
+    bySeverity: Partial<Record<Finding['severity'], number>>;
+    byCategory: Record<string, number>;
+  };
+  resolvedFindings: number;
 }
 
 export interface Finding {

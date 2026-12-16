@@ -13,7 +13,7 @@ import type {
   ServerResource,
 } from './types';
 
-import { decrypt } from '@servx/crypto';
+import { getGithubToken } from '../github/service';
 import { supabaseAdmin } from '../../utils/supabaseAdmin';
 
 const HOSTING_PROVIDERS = new Set(['Vercel', 'Render', 'Railway', 'DigitalOcean', 'Fly.io', 'AWS']);
@@ -225,15 +225,11 @@ export async function getAdminResources(
 
   // 3. Fetch GitHub Repos
   let repos: RepoResource[] = [];
-  const { data: githubData } = await supabaseAdmin
-    .from('github_vault')
-    .select('*')
-    .eq('user_id', adminRecord.id)
-    .single();
+  const github = await getGithubToken(adminRecord.id).catch(() => null);
 
-  if (githubData) {
+  if (github) {
     try {
-      const accessToken = githubData.encrypted_access_token;
+      const { accessToken } = github;
       const repoResponse = await axios.get('https://api.github.com/user/repos', {
         headers: { Authorization: `Bearer ${accessToken}` },
         params: { sort: 'updated', per_page: 50 },

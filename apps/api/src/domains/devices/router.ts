@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import requireAuth from '../../core/middleware/requireAuth';
+import requireAuth, { requireSession } from '../../core/middleware/requireAuth';
 import {
   listenRequests,
   listenApproval,
@@ -13,7 +13,7 @@ const router = Router();
 
 // SSE Channels
 router.get('/listen-requests', requireAuth, listenRequests);
-router.get('/listen-approval/:fingerprint', requireAuth, listenApproval);
+router.get('/listen-approval/:fingerprint', requireSession, listenApproval);
 
 // Standard endpoints
 router.get('/', requireAuth, listDevices);
@@ -21,6 +21,6 @@ router.delete('/:id', requireAuth, revokeDevice);
 
 // Action mutations
 router.post('/approve', requireAuth, approveDevice);
-router.post('/set-main', requireAuth, setMainDevice);
+router.post('/set-main', requireSession, setMainDevice);
 
 export default router;

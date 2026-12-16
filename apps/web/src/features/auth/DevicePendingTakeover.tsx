@@ -1,12 +1,16 @@
 import React, { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { getDeviceUUID } from "@/lib/deviceUtils";
-import { buildApiBaseUrl } from "@/lib/apiClient";
-import { ShieldAlert, Laptop, Loader2, LogOut } from "lucide-react";
+import { buildEventStreamUrl } from "@/lib/apiClient";
+import { setMainDevice } from "./api";
+import { useAuth } from "./hooks";
+import { ShieldAlert, KeyRound, Loader2, LogOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 
-const DevicePendingTakeover = () => {
+const DevicePendingTakeover = ({ denied = false }: { denied?: boolean }) => {
+  const { user } = useAuth();
+  const [isRecovering, setIsRecovering] = useState(false);
   const [deviceUUID, setDeviceUUID] = useState<string>("");
   const [isConnecting, setIsConnecting] = useState<boolean>(true);
 
@@ -23,22 +27,13 @@ const DevicePendingTakeover = () => {
     if (!deviceUUID) return;
 
     let sse: EventSource | null = null;
+    let closed = false;
 
     const connectApprovalSSE = async () => {
-      const { data: { session } } = await supabase.auth.getSession();
-      if (!session?.access_token) return;
+      const url = await buildEventStreamUrl(`/devices/listen-approval/${deviceUUID}`);
+      if (!url || closed) return;
 
-      const rawUrl = import.meta.env.VITE_API_BASE_URL || import.meta.env.VITE_API_URL || "";
-      const apiBase = buildApiBaseUrl(rawUrl);
-      const isRelative = apiBase.startsWith("/") || !apiBase.startsWith("http");
-      const absoluteBase = isRelative
-        ? `${window.location.protocol}//${window.location.host}${apiBase.replace(/\/$/, "")}`
-        : apiBase.replace(/\/$/, "");
-
-      // Route parameters token authorization fallback mapped in Phase 3/4
-      const sseUrl = `${absoluteBase}/devices/listen-approval/${deviceUUID}?token=${session.access_token}`;
-
-      sse = new EventSource(sseUrl);
+      sse = new EventSource(url);
 
       sse.onopen = () => {
         setIsConnecting(false);
@@ -66,16 +61,43 @@ const DevicePendingTakeover = () => {
 
       sse.onerror = () => {
         sse?.close();
-        setTimeout(connectApprovalSSE, 5000);
+        if (!closed) setTimeout(connectApprovalSSE, 5000);
       };
     };
 
     connectApprovalSSE();
 
     return () => {
-      if (sse) sse.close();
+      closed = true;
+      sse?.close();
     };
   }, [deviceUUID]);
+
+  // The API allows this only in a session opened from an emailed link, so a stolen password is not enough
+  const handleLostMainDevice = async () => {
+    setIsRecovering(true);
+    try {
+      await setMainDevice(deviceUUID);
+      toast.success("This is now your main device.");
+      setTimeout(() => window.location.reload(), 1000);
+    } catch (err: any) {
+      if (err.response?.data?.error !== "email_confirmation_required") {
+        toast.error(err.response?.data?.message || "Could not change your main device. Try again.");
+        return;
+      }
+      const { error } = await supabase.auth.signInWithOtp({
+        email: user!.email!,
+        options: { shouldCreateUser: false, emailRedirectTo: `${window.location.origin}/dashboard` },
+      });
+      if (error) {
+        toast.error(error.message);
+      } else {
+        toast.info("Check your email. Open the link in this browser, then press this button again.", { duration: 15000 });
+      }
+    } finally {
+      setIsRecovering(false);
+    }
+  };
 
   const handleLogout = async () => {
     await supabase.auth.signOut();
@@ -103,11 +125,13 @@ const DevicePendingTakeover = () => {
             </div>
 
             <h2 className="text-xl font-black text-white tracking-tight flex items-center gap-2">
-              Unrecognized Device Signature
+              {denied ? "This Device Was Denied" : "Unrecognized Device Signature"}
             </h2>
             
             <p className="text-xs text-gray-400 mt-2 max-w-sm px-2">
-              This terminal is unregistered under our Zero-Trust validation matrices. Access is restricted until approved.
+              {denied
+                ? "Your main device refused this one. It can still approve it later."
+                : "This terminal is unregistered under our Zero-Trust validation matrices. Access is restricted until approved."}
             </p>
 
             {/* Waiting Spinner Card */}
@@ -127,12 +151,22 @@ const DevicePendingTakeover = () => {
             <div className="w-full border border-gray-800/40 rounded-xl bg-black/25 p-3 mb-6 font-mono text-[10px] text-gray-500 tracking-wider">
               <div className="flex justify-between items-center mb-1">
                 <span>HARDWARE FINGERPRINT</span>
-                <span className="text-cyan-500/80 font-bold uppercase">Pending</span>
+                <span className="text-cyan-500/80 font-bold uppercase">{denied ? "Denied" : "Pending"}</span>
               </div>
               <p className="truncate text-left select-all cursor-pointer font-semibold text-gray-400 hover:text-cyan-300 transition-colors">
                 DEVICE-{deviceUUID.toUpperCase()}
               </p>
             </div>
+
+            <Button
+              onClick={handleLostMainDevice}
+              disabled={isRecovering || !deviceUUID}
+              variant="outline"
+              className="w-full h-auto min-h-11 py-2 mb-3 whitespace-normal border-cyan-500/30 bg-transparent text-cyan-300 hover:bg-cyan-500/10 hover:text-cyan-200 rounded-xl transition-all font-semibold"
+            >
+              {isRecovering ? <Loader2 className="w-4 h-4 mr-2 animate-spin shrink-0" /> : <KeyRound className="w-4 h-4 mr-2 shrink-0" />}
+              Lost your main device? Use this one instead
+            </Button>
 
             <Button
               onClick={handleLogout}

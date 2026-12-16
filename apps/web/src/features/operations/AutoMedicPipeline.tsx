@@ -100,7 +100,7 @@ export const AutoMedicPipeline = ({ onCheck, deploymentId }: { onCheck?: () => v
                         </p>
                     </div>
                     <Button 
-                        onClick={() => navigate('/infra')}
+                        onClick={() => navigate('/settings')}
                         className="w-full bg-[#00C2CB] hover:bg-[#00A5AD] text-white font-semibold h-11 shadow-sm transition-all"
                     >
                         Go to Connection Vault

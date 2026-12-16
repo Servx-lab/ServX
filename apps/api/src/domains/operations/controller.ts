@@ -8,6 +8,7 @@ import {
   getHostingCredentials,
   logTask,
 } from './service';
+import { planTask } from './remoteTasks';
 import { auditEmitter } from './auditEmitter';
 import { getLocalDefconState, updateDefconState } from './defconService';
 import { getCircuitStates, setCircuitState } from '../../core/services/circuitBreaker';
@@ -104,7 +105,7 @@ export async function toggleMaintenance(
 }
 
 /**
- * Logs a task execution to the operations stream.
+ * Runs a remote task and logs it to the operations stream.
  */
 export async function executeTask(
   req: any,
@@ -118,6 +119,9 @@ export async function executeTask(
       throw new ValidationError('Missing task or targetId');
     }
 
+    const { run } = await planTask(req.user.id, task, targetId);
+    const message = await run();
+
     logTask(req.user.id, task, targetId);
 
     auditEmitter.log(
@@ -126,7 +130,7 @@ export async function executeTask(
       `Executed Remote Task '${task}' on target service '${targetId}'`
     );
 
-    res.json({ success: true, task, targetId });
+    res.json({ success: true, task, targetId, message });
   } catch (err) {
     next(err);
   }
@@ -177,23 +181,7 @@ export async function getAuditStream(
   res: Response,
   next: NextFunction
 ): Promise<void> {
-  let userEmail = 'system@servx.dev';
-  const authHeader = req.headers.authorization;
-  const queryToken = req.query.token as string;
-  const token = authHeader?.startsWith('Bearer ') ? authHeader.split('Bearer ')[1] : queryToken;
-
-  if (token) {
-    try {
-      if (supabaseAdmin) {
-        const { data: { user } } = await supabaseAdmin.auth.getUser(token);
-        if (user && user.email) {
-          userEmail = user.email;
-        }
-      }
-    } catch (err) {
-      console.warn('[AuditStream] Auth failed:', err);
-    }
-  }
+  const userEmail: string = req.user.email;
 
   // Write headers for Server-Sent Events
   res.writeHead(200, {
@@ -212,8 +200,7 @@ export async function getAuditStream(
   })}\n\n`);
 
   const onLog = (payload: any) => {
-    // Only send the payload if it belongs to the authenticated user, or if they are the system admin.
-    if (payload.user === userEmail || payload.user === 'System' || userEmail === 'system@servx.dev') {
+    if (userEmail && payload.user === userEmail) {
       res.write(`data: ${JSON.stringify(payload)}\n\n`);
     }
   };
@@ -240,34 +227,8 @@ export async function assessTask(
       throw new ValidationError('Missing task or targetId');
     }
 
-    let affectedComponents = 0;
-    let impactLevel: 'low' | 'medium' | 'high' = 'low';
-    let description = '';
-
-    if (task === 'clear-redis') {
-      affectedComponents = 3;
-      impactLevel = 'high';
-      description = 'Wiping all key-value entries in Redis cache. This will immediately terminate ~4,200 cached query sessions and cause temporary latency spikes across 3 connected downstream microservices as they rebuild cache storage.';
-    } else if (task === 'backup-db') {
-      affectedComponents = 1;
-      impactLevel = 'low';
-      description = 'Creating a point-in-time snapshot backup of the primary database. Reads and writes will continue normally, but disk I/O usage might increase slightly for ~45 seconds.';
-    } else if (task === 'sync-github') {
-      affectedComponents = 2;
-      impactLevel = 'medium';
-      description = 'Syncing latest repository status, commit logs, and repository analytics metadata from GitHub API. This will run 2 parallel background sync worker processes and update the live team dashboard.';
-    } else {
-      description = 'Executing operational script. Minimal impact expected on production workloads.';
-    }
-
-    res.json({
-      success: true,
-      task,
-      targetId,
-      affectedComponents,
-      impactLevel,
-      description,
-    });
+    const { run: _run, ...assessment } = await planTask(req.user.id, task, targetId);
+    res.json({ success: true, task, targetId, ...assessment });
   } catch (err) {
     next(err);
   }

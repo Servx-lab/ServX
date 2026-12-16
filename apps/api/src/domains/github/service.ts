@@ -34,6 +34,19 @@ export async function getGithubToken(uid: string): Promise<{ accessToken: string
         if (vaultData.encrypted_refresh_token) {
           refreshToken = decrypt({ iv: vaultData.iv, content: vaultData.encrypted_refresh_token });
         }
+      } else if (accessToken !== 'managed-by-app') {
+        // Rows written before tokens were encrypted: encrypt them the first time they are read
+        const { iv, content } = encrypt(accessToken);
+        const { error: healError } = await supabaseAdmin
+          .from('github_vault')
+          .update({
+            encrypted_access_token: content,
+            encrypted_refresh_token: refreshToken ? encryptWithIv(refreshToken, iv).content : null,
+            iv,
+          })
+          .eq('user_id', uid)
+          .eq('encrypted_access_token', accessToken);
+        if (healError) console.error('[GitHub] Could not encrypt stored token:', healError.message);
       }
 
       return {

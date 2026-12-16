@@ -6,9 +6,11 @@
 import type { IDbAdapter, AdapterDatabase, AdapterTable, DbStats } from './base.adapter';
 
 interface OracleConfig {
-  user: string;
+  host: string;
+  port?: string;
+  serviceName: string; // e.g. "XEPDB1"
+  username: string;
   password: string;
-  connectString: string; // e.g. "host:1521/XEPDB1" or "host:1521/service_name"
 }
 
 export class OracleAdapter implements IDbAdapter {
@@ -16,22 +18,21 @@ export class OracleAdapter implements IDbAdapter {
 
   constructor(config: Record<string, unknown>) {
     const c = config as Partial<OracleConfig>;
-    if (!c.user || !c.password || !c.connectString) {
-      throw new Error('Oracle adapter requires user, password, and connectString');
+    if (!c.host || !c.serviceName || !c.username || !c.password) {
+      throw new Error('Oracle adapter requires host, serviceName, username and password');
     }
     this.config = c as OracleConfig;
   }
 
   private async withConnection<T>(fn: (conn: any) => Promise<T>): Promise<T> {
+    // Thin mode (no Oracle Instant Client) is the default; `oracledb.thin` is read-only
     const oracledb = require('oracledb');
-    // Use thin mode — no Oracle Instant Client required
-    oracledb.initOracleClient = undefined; // ensure thin mode
-    oracledb.thin = true;
+    oracledb.outFormat = oracledb.OUT_FORMAT_OBJECT;
 
     const conn = await oracledb.getConnection({
-      user: this.config.user,
+      user: this.config.username,
       password: this.config.password,
-      connectString: this.config.connectString,
+      connectString: `${this.config.host}:${this.config.port || 1521}/${this.config.serviceName}`,
     });
     try {
       return await fn(conn);
@@ -47,9 +48,7 @@ export class OracleAdapter implements IDbAdapter {
   async listDatabases(): Promise<AdapterDatabase[]> {
     return this.withConnection(async (conn) => {
       const result = await conn.execute(
-        `SELECT username AS name FROM all_users WHERE account_status = 'OPEN' ORDER BY username`,
-        [],
-        { outFormat: 0x0002 } // OUT_FORMAT_OBJECT
+        `SELECT username AS name FROM all_users WHERE oracle_maintained = 'N' ORDER BY username`
       );
       return (result.rows as { NAME: string }[]).map((r) => ({ name: r.NAME }));
     });
@@ -58,12 +57,11 @@ export class OracleAdapter implements IDbAdapter {
   async listTables(dbName: string): Promise<AdapterTable[]> {
     return this.withConnection(async (conn) => {
       const result = await conn.execute(
-        `SELECT table_name AS name, 'table' AS type, num_rows AS "rowCount"
+        `SELECT table_name AS "name", 'table' AS "type", num_rows AS "rowCount"
          FROM all_tables
          WHERE owner = UPPER(:owner)
          ORDER BY table_name`,
-        { owner: dbName },
-        { outFormat: 0x0002 }
+        { owner: dbName }
       );
       return (result.rows as { name: string; type: string; rowCount: number }[]).map((r) => ({
         name: r.name,
@@ -77,8 +75,7 @@ export class OracleAdapter implements IDbAdapter {
     return this.withConnection(async (conn) => {
       const result = await conn.execute(
         `SELECT * FROM "${dbName}"."${table}" FETCH FIRST :lim ROWS ONLY`,
-        { lim: limit },
-        { outFormat: 0x0002 }
+        { lim: limit }
       );
       return result.rows as unknown[];
     });
@@ -95,14 +92,10 @@ export class OracleAdapter implements IDbAdapter {
     return this.withConnection(async (conn) => {
       const [versionResult, instanceResult] = await Promise.allSettled([
         conn.execute(
-          `SELECT version FROM v$instance`,
-          [],
-          { outFormat: 0x0002 }
+          `SELECT version FROM v$instance`
         ),
         conn.execute(
-          `SELECT startup_time FROM v$instance`,
-          [],
-          { outFormat: 0x0002 }
+          `SELECT startup_time FROM v$instance`
         ),
       ]);
 

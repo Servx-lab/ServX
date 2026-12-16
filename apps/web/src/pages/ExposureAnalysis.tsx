@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState, useCallback } from 'react';
 import { motion } from 'framer-motion';
+import { toast } from 'sonner';
 import { PageLayout } from '@/components/layout/PageLayout';
 import apiClient from '@/lib/apiClient';
 import {
@@ -55,12 +56,6 @@ interface FindingRow {
 // time (see migration-supabase-exposure.sql — only exposure_assets/findings
 // exist as point-in-time state). This waveform is decorative until a real
 // score-history endpoint exists; everything else on this page is live.
-
-const MONITORED_TARGETS = [
-  { label: 'servx.io', sub: 'Primary Domain' },
-  { label: '34.122.10.4', sub: 'Edge Gateway' },
-  { label: 's3://servx-backups-prod', sub: 'Cloud Storage' },
-];
 
 const TIME_RANGES: TimeRange[] = ['1h', '24h', '1w', '1m', '6m', '1y'];
 
@@ -335,7 +330,9 @@ const ExposureAnalysis = () => {
   const [timeRange, setTimeRange] = useState<TimeRange>('1m');
   const [surfaceMode, setSurfaceMode] = useState<SurfaceMode>('external');
   const [targetOpen, setTargetOpen] = useState(false);
-  const [selectedTarget, setSelectedTarget] = useState(MONITORED_TARGETS[0]);
+  const [domains, setDomains] = useState<string[]>([]);
+  const [selectedTarget, setSelectedTarget] = useState('');
+  const [newDomain, setNewDomain] = useState('');
 
   const [summary, setSummary] = useState<ExposureSummary | null>(null);
   const [findings, setFindings] = useState<FindingRow[]>([]);
@@ -346,10 +343,14 @@ const ExposureAnalysis = () => {
   const fetchLiveData = useCallback(async (isBackground = false) => {
     if (!isBackground) setLoading(true);
     try {
-      const [summaryRes, findingsRes] = await Promise.all([
+      const [summaryRes, findingsRes, assetsRes] = await Promise.all([
         apiClient.get<ExposureSummary>('/exposure/summary'),
         apiClient.get<{ findings: FindingRow[] }>('/exposure/findings'),
+        apiClient.get<{ assets: { asset_type: string; value: string }[] }>('/exposure/assets'),
       ]);
+      const monitored = assetsRes.data.assets.filter((a) => a.asset_type === 'DOMAIN').map((a) => a.value);
+      setDomains(monitored);
+      setSelectedTarget((current) => current || monitored[0] || '');
       setSummary(summaryRes.data);
       setFindings(findingsRes.data.findings || []);
       setLastUpdated(new Date());
@@ -367,18 +368,25 @@ const ExposureAnalysis = () => {
   }, [fetchLiveData]);
 
   const handleRunScan = async () => {
-    const domainCandidate = /^(?!-)[A-Za-z0-9-]{1,63}(?<!-)(\.[A-Za-z0-9-]{1,63})+$/.test(selectedTarget.label)
-      ? selectedTarget.label
-      : 'servx.io';
     setScanning(true);
     try {
-      await apiClient.post('/exposure/scan', { domain: domainCandidate });
+      await apiClient.post('/exposure/scan', { domain: selectedTarget });
       await fetchLiveData(true);
-    } catch (err) {
+    } catch (err: any) {
       console.error('[ExposureAnalysis] Scan failed:', err);
+      toast.error(err.response?.data?.message || 'Scan failed. Please try again.');
     } finally {
       setScanning(false);
     }
+  };
+
+  const handleAddDomain = (e: React.FormEvent) => {
+    e.preventDefault();
+    const domain = newDomain.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '');
+    if (!domain) return;
+    setSelectedTarget(domain);
+    setNewDomain('');
+    setTargetOpen(false);
   };
 
   const trendData = useMemo(() => TREND_DATA[timeRange], [timeRange]);
@@ -422,24 +430,37 @@ const ExposureAnalysis = () => {
                   className="flex items-center gap-2 px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl hover:border-[#00C2CB]/50 transition-all"
                 >
                   <Globe className="h-3.5 w-3.5 text-[#00C2CB]" />
-                  <span className="text-xs font-bold text-slate-700">{selectedTarget.label}</span>
+                  <span className="text-xs font-bold text-slate-700">{selectedTarget || 'Choose a domain'}</span>
                   <ChevronDown className={`h-3.5 w-3.5 text-slate-400 transition-transform ${targetOpen ? 'rotate-180' : ''}`} />
                 </button>
                 {targetOpen && (
                   <div className="absolute top-[calc(100%+8px)] left-0 w-56 bg-white border border-slate-200 rounded-xl shadow-xl p-1.5 z-30">
-                    {MONITORED_TARGETS.map((t) => (
-                      <button
-                        key={t.label}
-                        onClick={() => {
-                          setSelectedTarget(t);
-                          setTargetOpen(false);
-                        }}
-                        className="w-full text-left px-3 py-2 rounded-lg hover:bg-slate-50 transition-colors"
-                      >
-                        <p className="text-xs font-bold text-slate-800">{t.label}</p>
-                        <p className="text-[10px] text-slate-400">{t.sub}</p>
+                    <div className="max-h-48 overflow-y-auto">
+                      {domains.map((domain) => (
+                        <button
+                          key={domain}
+                          onClick={() => {
+                            setSelectedTarget(domain);
+                            setTargetOpen(false);
+                          }}
+                          className="w-full text-left px-3 py-2 rounded-lg hover:bg-slate-50 transition-colors text-xs font-bold text-slate-800 truncate"
+                        >
+                          {domain}
+                        </button>
+                      ))}
+                    </div>
+                    <form onSubmit={handleAddDomain} className="flex gap-1.5 p-1.5">
+                      <input
+                        value={newDomain}
+                        onChange={(e) => setNewDomain(e.target.value)}
+                        placeholder="yourcompany.com"
+                        aria-label="Domain to scan"
+                        className="min-w-0 flex-1 px-2 py-1.5 text-xs text-slate-800 border border-slate-200 rounded-lg focus:outline-none focus:border-[#00C2CB]"
+                      />
+                      <button type="submit" className="px-2.5 py-1.5 text-xs font-bold text-white bg-slate-900 rounded-lg">
+                        Use
                       </button>
-                    ))}
+                    </form>
                   </div>
                 )}
               </div>
@@ -478,7 +499,7 @@ const ExposureAnalysis = () => {
               )}
             </div>
             <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wide mb-6">
-              Global Exposure Score · {selectedTarget.label}
+              Global Exposure Score · All monitored assets
             </p>
 
             {/* Chart — illustrative trend (no historical score data exists in the backend yet) */}
@@ -575,7 +596,7 @@ const ExposureAnalysis = () => {
             {/* CTAs */}
             <button
               onClick={handleRunScan}
-              disabled={scanning}
+              disabled={scanning || !selectedTarget}
               className="w-full py-3.5 rounded-xl bg-[#00C2CB] text-white text-sm font-black uppercase tracking-wide shadow-md hover:shadow-lg hover:brightness-105 transition-all duration-300 flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed"
             >
               {scanning && <RefreshCw className="h-4 w-4 animate-spin" />}

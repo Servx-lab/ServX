@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from '@/components/ui/button';
 import { AutoMedicPipeline } from '@/features/operations/AutoMedicPipeline';
 import DiagnosticPipeline from '@/features/operations/components/AutoMedicPipeline';
+import { useLatestIncident } from '@/features/operations/hooks';
 import apiClient from '@/lib/apiClient';
 import { PageLayout } from '@/components/layout/PageLayout';
 
@@ -12,6 +13,8 @@ const AutoMedic = () => {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const deploymentId = searchParams.get('deploymentId');
+  const { data: latest, isPending: loadingIncident } = useLatestIncident(deploymentId);
+  const incident = latest?.incident;
   const [showDiagnostic, setShowDiagnostic] = useState(false);
   const diagnosticRef = useRef<HTMLDivElement>(null);
   
@@ -91,24 +94,22 @@ const AutoMedic = () => {
     );
   }
 
-  const getDisplayId = (id: string | null): string => {
-    if (!id) return 'INC-2024-8972';
+  const getDisplayId = (id: string): string => {
     // If it's a full incident id like DEP-<uuid>-<deploymentId>, extract the deploymentId part
     const match = id.match(/^(?:DEP-)?[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}-(.+)$/);
     if (match) return match[1];
     return id;
   };
 
-  const displayId = getDisplayId(deploymentId);
-  const fullIncidentId = deploymentId ? (deploymentId.startsWith('DEP-') ? deploymentId : `DEP-${deploymentId}`) : 'INC-2024-8972';
-
   return (
     <PageLayout 
       title="Auto-Medic Pipeline" 
       subtitle={
-        <span title={fullIncidentId}>
-          ID: {displayId} • SEV-1
-        </span>
+        incident ? (
+          <span title={incident.id}>
+            ID: {getDisplayId(incident.id)} • {incident.severity.toUpperCase()}
+          </span>
+        ) : loadingIncident ? 'Loading incidents...' : 'No incidents recorded'
       }
       fullWidth={true}
       headerContent={
@@ -117,9 +118,11 @@ const AutoMedic = () => {
               <div className="w-2 h-2 rounded-full bg-green-500 animate-ping" />
               <span className="text-xs font-medium text-green-600">Monitoring Active</span>
           </div>
-          <Badge variant="outline" className="border-red-200 text-red-600 bg-red-50 text-[10px] uppercase tracking-wider">
-            Live Incident
-          </Badge>
+          {incident && (
+            <Badge variant="outline" className="border-red-200 text-red-600 bg-red-50 text-[10px] uppercase tracking-wider">
+              Latest Incident
+            </Badge>
+          )}
         </div>
       }
     >

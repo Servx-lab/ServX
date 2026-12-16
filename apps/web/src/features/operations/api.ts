@@ -35,8 +35,8 @@ export async function toggleMaintenance(
  */
 export async function executeTask(
   body: ExecuteTaskBody,
-): Promise<{ success: boolean }> {
-  const res = await apiClient.post<{ success: boolean }>('/tasks/execute', body);
+): Promise<{ success: boolean; message: string }> {
+  const res = await apiClient.post<{ success: boolean; message: string }>('/tasks/execute', body);
   return res.data;
 }
 

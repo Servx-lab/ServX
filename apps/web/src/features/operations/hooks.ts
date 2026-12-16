@@ -1,8 +1,7 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { useEffect, useState } from 'react';
-import { supabase } from '@/lib/supabase';
-import apiClient from '@/lib/apiClient';
+import { buildEventStreamUrl } from '@/lib/apiClient';
 import { executeTask, getProjects, toggleMaintenance, getLatestIncident, assessTask, logClientEvent } from './api';
 import type { ExecuteTaskBody, ToggleMaintenanceBody, AssessTaskBody, AuditLogPayload } from './types';
 
@@ -97,12 +96,8 @@ export function useAuditStream(isEnabled: boolean = true) {
       try {
         if (cancelled) return;
         setStatus('connecting');
-        const sessionRes = await supabase.auth.getSession();
-        const token = sessionRes.data.session?.access_token || '';
-        
-        // Resolve API base path
-        const base = apiClient.defaults.baseURL || '/api';
-        const url = `${base}/operations/audit/stream?token=${encodeURIComponent(token)}`;
+        const url = await buildEventStreamUrl('/operations/audit/stream');
+        if (!url) throw new Error('Not signed in');
 
         if (cancelled) return;
 

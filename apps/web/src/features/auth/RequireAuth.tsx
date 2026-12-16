@@ -11,7 +11,7 @@ interface RequireAuthProps {
 }
 
 export const RequireAuth = ({ children, requireGitHub = true }: RequireAuthProps) => {
-    const { user, loading, isGitHubLinked, isDevicePendingApproval, isDeviceSetupRequired } = useAuth();
+    const { user, loading, isGitHubLinked, isDevicePendingApproval, isDeviceSetupRequired, isDeviceDenied } = useAuth();
     const location = useLocation();
 
     const hasError = (window.location.hash && window.location.hash.includes('error=')) || window.location.search.includes('error=');
@@ -25,13 +25,8 @@ export const RequireAuth = ({ children, requireGitHub = true }: RequireAuthProps
 
     if (hasError) {
         // Extract the error_description for better debugging
-        let errorDesc = "OAuth failed. Please try again.";
-        try {
-            const params = new URLSearchParams(window.location.hash.substring(1) || window.location.search);
-            if (params.get('error_description')) {
-                errorDesc = params.get('error_description')!.replace(/\+/g, ' ');
-            }
-        } catch(e) {}
+        const params = new URLSearchParams(window.location.hash.substring(1) || window.location.search);
+        const errorDesc = params.get('error_description') || "OAuth failed. Please try again.";
         
         // Clear the URL and redirect back to auth so they aren't stuck forever
         return <Navigate to="/auth" state={{ from: location, error: errorDesc }} replace />;
@@ -41,19 +36,18 @@ export const RequireAuth = ({ children, requireGitHub = true }: RequireAuthProps
         return <div className="h-screen w-full flex items-center justify-center bg-orizons-void"><LoadingSpinner /></div>;
     }
 
-    // Device Zero-Trust Authorization (Onboarding vs Takeover)
-    // Temporarily disabled so you can work on the UI freely at /mobile
-    // if (isDeviceSetupRequired) {
-    //     return <DeviceOnboarding />;
-    // }
-
-    // if (isDevicePendingApproval) {
-    //     return <DevicePendingTakeover />;
-    // }
-
     if (!user) {
         // Not logged in -> Redirect to Auth page
         return <Navigate to="/auth" state={{ from: location }} replace />;
+    }
+
+    // The API refuses everything until the device is approved; these screens get it there
+    if (isDeviceSetupRequired) {
+        return <DeviceOnboarding />;
+    }
+
+    if (isDevicePendingApproval || isDeviceDenied) {
+        return <DevicePendingTakeover denied={isDeviceDenied} />;
     }
 
     if (requireGitHub && !isGitHubLinked) {

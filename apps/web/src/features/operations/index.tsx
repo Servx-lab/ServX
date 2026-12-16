@@ -33,7 +33,7 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useAdminList } from '../admin/hooks';
-import { logClientEvent } from './api';
+import { assessTask, executeTask as runRemoteTask, logClientEvent } from './api';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -654,11 +654,14 @@ const TargetSelect = ({ options, value, onChange, placeholder, disabled }: any) 
     );
 };
 
+// Providers the API can dump with native tools (see remoteTasks.ts)
+const BACKUP_PROVIDERS = ['PostgreSQL', 'AWS RDS', 'MySQL', 'MariaDB', 'MongoDB'];
+
 const TaskExecutor = () => {
     const [tasks, setTasks] = useState([
         { id: 1, taskKey: 'backup-db', name: 'Database Backup', desc: 'Trigger full backup of selected database to S3 storage', icon: Database, running: false, done: false },
-        { id: 2, taskKey: 'clear-redis', name: 'Clear Redis Cache', desc: 'Flush cache for selected hosting server environment', icon: Trash2, running: false, done: false },
-        { id: 3, taskKey: 'sync-github', name: 'Sync GitHub Stats', desc: 'Refresh local environment variables and GitHub repository tokens', icon: RefreshCw, running: false, done: false },
+        { id: 2, taskKey: 'clear-redis', name: 'Clear Redis Cache', desc: 'Delete every key in the selected Redis database', icon: Trash2, running: false, done: false },
+        { id: 3, taskKey: 'sync-github', name: 'Sync GitHub Stats', desc: 'Fetch the latest commits, contributors and deployments for a repository', icon: RefreshCw, running: false, done: false },
     ]);
 
     const [selections, setSelections] = useState<Record<number, string>>({ 1: '', 2: '', 3: '' });
@@ -666,7 +669,7 @@ const TaskExecutor = () => {
     const [preflightData, setPreflightData] = useState<Record<number, any>>({ 1: null, 2: null, 3: null });
 
     const [dbOptions, setDbOptions] = useState<{ id: string; label: string }[]>([]);
-    const [envOptions, setEnvOptions] = useState<{ id: string; label: string }[]>([]);
+    const [redisOptions, setRedisOptions] = useState<{ id: string; label: string }[]>([]);
     const [repoOptions, setRepoOptions] = useState<{ id: string; label: string }[]>([]);
     const [loadingOptions, setLoadingOptions] = useState(true);
 
@@ -679,9 +682,10 @@ const TaskExecutor = () => {
             ]);
 
             const connections = connRes?.data || [];
-            setDbOptions(connections.map((c: any) => ({ id: c.id, label: c.name || c.id })));
-            setEnvOptions([{ id: 'production', label: 'Production' }, { id: 'staging', label: 'Staging' }]);
-            setRepoOptions((githubRes?.data || []).map((r: any) => ({ id: r.id.toString(), label: r.full_name })));
+            const toOption = (c: any) => ({ id: c._id, label: c.name });
+            setDbOptions(connections.filter((c: any) => BACKUP_PROVIDERS.includes(c.provider)).map(toOption));
+            setRedisOptions(connections.filter((c: any) => c.provider === 'Redis').map(toOption));
+            setRepoOptions((githubRes?.data || []).map((r: any) => ({ id: r.full_name, label: r.full_name })));
         } catch (err) {
             console.warn("Failed to fetch task options");
         } finally {
@@ -695,14 +699,14 @@ const TaskExecutor = () => {
 
     const getOptionsForTask = (taskId: number) => {
         if (taskId === 1) return dbOptions;
-        if (taskId === 2) return envOptions;
+        if (taskId === 2) return redisOptions;
         if (taskId === 3) return repoOptions;
         return [];
     };
 
     const getPlaceholderForTask = (taskId: number) => {
         if (taskId === 1) return "Select Database Connection...";
-        if (taskId === 2) return "Select Hosting Environment...";
+        if (taskId === 2) return "Select Redis Connection...";
         if (taskId === 3) return "Select GitHub Repository...";
         return "Select Target...";
     };
@@ -714,11 +718,11 @@ const TaskExecutor = () => {
 
         setPreflightStates(prev => ({ ...prev, [taskId]: 'assessing' }));
         try {
-            const res = await apiClient.post('/tasks/assess', { task: task.taskKey, targetId });
-            setPreflightData(prev => ({ ...prev, [taskId]: res.data }));
+            const assessment = await assessTask({ task: task.taskKey, targetId });
+            setPreflightData(prev => ({ ...prev, [taskId]: assessment }));
             setPreflightStates(prev => ({ ...prev, [taskId]: 'preflight' }));
-        } catch (err) {
-            toast.error("Failed to assess blast radius. Script aborted.");
+        } catch (err: any) {
+            toast.error(err.response?.data?.message || "Failed to assess blast radius. Script aborted.");
             setPreflightStates(prev => ({ ...prev, [taskId]: 'idle' }));
         }
     };
@@ -732,21 +736,19 @@ const TaskExecutor = () => {
         setTasks(prev => prev.map(t => t.id === taskId ? { ...t, running: true } : t));
 
         try {
-            await apiClient.post('/tasks/execute', { task: task.taskKey, targetId });
-            setTimeout(() => {
-                setTasks(prev => prev.map(t => t.id === taskId ? { ...t, running: false, done: true } : t));
-                setPreflightStates(prev => ({ ...prev, [taskId]: 'done' }));
-                toast.success(`${task.name} completed successfully.`);
-            }, 2500);
+            const { message } = await runRemoteTask({ task: task.taskKey, targetId });
+            setTasks(prev => prev.map(t => t.id === taskId ? { ...t, running: false, done: true } : t));
+            setPreflightStates(prev => ({ ...prev, [taskId]: 'done' }));
+            toast.success(message);
             try {
                 await logClientEvent('task', `Admin triggered production task execution for '${task.taskKey}' against target connection`);
             } catch (err) {
                 console.warn('Failed to submit client event logging:', err);
             }
-        } catch {
+        } catch (err: any) {
             setTasks(prev => prev.map(t => t.id === taskId ? { ...t, running: false } : t));
             setPreflightStates(prev => ({ ...prev, [taskId]: 'preflight' }));
-            toast.error('Task failed. Please try again.');
+            toast.error(err.response?.data?.message || 'Task failed. Please try again.');
         }
     };
 

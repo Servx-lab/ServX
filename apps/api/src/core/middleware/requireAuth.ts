@@ -1,6 +1,7 @@
 import type { Request, Response, NextFunction } from 'express';
 import { supabaseAdmin } from '../../utils/supabaseAdmin';
 import { getLocalJwtValidAfter } from '../../domains/operations/defconService';
+import { decodeTokenPayload, getDeviceFingerprint, isDeviceApproved } from '../services/deviceTrust';
 
 declare global {
   namespace Express {
@@ -43,15 +44,18 @@ function setCachedAuth(token: string, user: CachedAuthEntry['user']): void {
   }
 }
 
-const requireAuth = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
-  let token: string | undefined;
-
+export function getRequestToken(req: Request): string | undefined {
   const authHeader = req.headers.authorization;
-  if (authHeader && authHeader.startsWith('Bearer ')) {
-    token = authHeader.split('Bearer ')[1];
-  } else if (req.query.token) {
-    token = String(req.query.token);
-  }
+  if (authHeader && authHeader.startsWith('Bearer ')) return authHeader.split('Bearer ')[1];
+  return req.query.token ? String(req.query.token) : undefined;
+}
+
+/**
+ * Signed in, but the device may still be waiting for approval. Only for the routes a
+ * new device needs to get approved; everything else uses the default export.
+ */
+export const requireSession = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  const token = getRequestToken(req);
 
   if (!token) {
     res.status(401).json({
@@ -87,21 +91,17 @@ const requireAuth = async (req: Request, res: Response, next: NextFunction): Pro
     const localJwtValidAfter = getLocalJwtValidAfter();
     if (localJwtValidAfter > 0) {
       try {
-        const payloadBase64 = token.split('.')[1];
-        if (payloadBase64) {
-          const payload = JSON.parse(Buffer.from(payloadBase64, 'base64').toString('utf8'));
-          const iatMs = (payload.iat || 0) * 1000;
-          if (iatMs < localJwtValidAfter) {
-            authCache.delete(token);
-            console.warn(
-              `[Auth] Rejected token for ${user.email} - issued at ${new Date(iatMs).toISOString()} before lockdown threshold ${new Date(localJwtValidAfter).toISOString()}`
-            );
-            res.status(401).json({
-              error: 'Unauthorized',
-              message: 'Session invalidated due to system lockdown. Please log in again.',
-            });
-            return;
-          }
+        const iatMs = (decodeTokenPayload(token).iat || 0) * 1000;
+        if (iatMs < localJwtValidAfter) {
+          authCache.delete(token);
+          console.warn(
+            `[Auth] Rejected token for ${user.email} - issued at ${new Date(iatMs).toISOString()} before lockdown threshold ${new Date(localJwtValidAfter).toISOString()}`
+          );
+          res.status(401).json({
+            error: 'Unauthorized',
+            message: 'Session invalidated due to system lockdown. Please log in again.',
+          });
+          return;
         }
       } catch (err: any) {
         console.warn('[Auth] Failed to parse JWT payload for lockdown verification:', err.message);
@@ -123,6 +123,21 @@ const requireAuth = async (req: Request, res: Response, next: NextFunction): Pro
     });
   }
 };
+
+/** Signed in, on a device the user has approved. */
+const requireAuth = (req: Request, res: Response, next: NextFunction): Promise<void> =>
+  requireSession(req, res, async (err?: unknown) => {
+    if (err) return next(err);
+    try {
+      if (await isDeviceApproved(req.user!.id, getDeviceFingerprint(req))) return next();
+      res.status(403).json({
+        error: 'device_not_approved',
+        message: 'Approve this device before using ServX.',
+      });
+    } catch (deviceError) {
+      next(deviceError);
+    }
+  });
 
 export default requireAuth;
 
