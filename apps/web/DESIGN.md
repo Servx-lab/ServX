@@ -354,3 +354,22 @@ SVG one-line diagrams draw systems as framed boxes. Each box has a 1.25px ink fr
 - **Don't** put drop shadows on panels, cards or nav to show emphasis; use a heavier or doubled line.
 - **Don't** use raw Tailwind palette colours (`gray-*`, `red-*`, `white`) or hex in components. Provider brand marks are the only exception.
 - **Don't** animate more than one orchestrated motion per surface, or animate without a reduced-motion path.
+
+## Component sources
+
+The app runs React 18, Tailwind 3 and shadcn/ui on Radix, with framer-motion and recharts. A library is used only when it fits that stack and this drawing world without a second motion or styling system. Checked 2026-12-18:
+
+| Source | Decision |
+|---|---|
+| Transitions.dev | Used. Menu dropdown timings on every Radix menu, popover and select: 250 ms open, 150 ms close, scale 0.97 in and 0.99 out, `cubic-bezier(0.22, 1, 0.36, 1)`, origin at the trigger. Toast open and close: rise 16 px with a 2 px blur and 0.97 scale, 350 ms in and 250 ms out (`animate-toast-in`, `animate-toast-out`). Modal timing on `dialog.tsx`. |
+| Arc UI | Pattern used. Its command-palette block is the model for the ⌘K menu (`components/CommandMenu.tsx`), built on the `cmdk` the app already ships. The block itself brings the `motion` package and CSS modules with their own tokens. |
+| EvilCharts | Look used. Its hatched chart style is drawn by hand in recharts with SVG patterns, because the package needs React 19. |
+| ReUI | Not installed. Its free components are MIT on Radix, but the ones worth having here (data grid, stepper, filters) bring TanStack Table or Base UI for screens the app already has. |
+| beUI | Not installed. MIT, but 191 of 245 items need the `motion` package, and the rest (sound kit, magnetic and metallic buttons, casino blocks) fight the drawing style. |
+| Devsloka UI, BoardUI | Not installed. Both need React 19 and Tailwind 4; BoardUI's charts are paid. |
+| Bencho, Kobra | Not installed. Licences for the free blocks are unclear or personal-use only, which a source-available product cannot ship. |
+| Koala UI, Fluid Functionalism | Not installed. Built for AI chat products (prompt input, tool calls, thinking indicators); ServX has no chat surface. |
+| Liquid Glass UI | Not used. WebGL glass contradicts the flat, drawn surfaces of this system. |
+| gluestack | Not used. React Native and Expo screens; this is a web app. |
+| HorizonX, Velox Themes | Not used. Paid or copy-limited libraries of generic marketing sections. |
+| Componova | Not used. Plain HTML and CSS snippets; every needed piece already exists as a shadcn component here. |

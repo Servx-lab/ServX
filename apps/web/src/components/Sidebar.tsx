@@ -19,11 +19,12 @@ import { useConnections } from "@/features/databases/hooks";
 import { useAuth } from "@/contexts/AuthContext";
 import ServXLogo from "@/components/ServXLogo";
 import { ThemeToggle } from "@/components/drawing";
+import { Kbd, MOD_KEY, openCommandMenu } from "@/components/CommandMenu";
 import { cn } from "@/lib/utils";
 
-type Item = { icon: typeof LayoutDashboard; label: string; to: string; soon?: boolean; needsDeploys?: boolean };
+export type Item = { icon: typeof LayoutDashboard; label: string; to: string; soon?: boolean; needsDeploys?: boolean };
 
-const groups: { label: string; items: Item[] }[] = [
+export const groups: { label: string; items: Item[] }[] = [
   { label: "Overview", items: [{ icon: LayoutDashboard, label: "Dashboard", to: "/dashboard" }] },
   {
     label: "Infrastructure",
@@ -104,6 +105,21 @@ export function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
         <NavLink to="/dashboard" onClick={onNavigate} aria-label="ServX dashboard">
           <ServXLogo size="sm" wordmark className="items-start" />
         </NavLink>
+      </div>
+
+      <div className="shrink-0 px-3 pt-3">
+        <button
+          type="button"
+          onClick={() => {
+            onNavigate?.();
+            openCommandMenu();
+          }}
+          className="flex h-9 w-full items-center gap-2.5 rounded-sm border border-sidebar-border bg-background/60 px-2.5 text-[13px] text-muted-foreground transition-colors hover:border-line-strong hover:text-foreground"
+        >
+          <Search className="h-4 w-4" />
+          <span className="flex-1 text-left">Jump to…</span>
+          <Kbd>{MOD_KEY}K</Kbd>
+        </button>
       </div>
 
       <nav aria-label="Console" className="flex-1 overflow-y-auto px-3 py-4">

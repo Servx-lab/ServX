@@ -107,6 +107,13 @@ export default {
           from: { strokeDashoffset: "var(--len, 400)" },
           to: { strokeDashoffset: "0" },
         },
+        "toast-in": {
+          from: { opacity: "0", transform: "translateY(16px) scale(0.97)", filter: "blur(2px)" },
+          to: { opacity: "1", transform: "translateY(0) scale(1)", filter: "blur(0)" },
+        },
+        "toast-out": {
+          to: { opacity: "0", transform: "translateY(16px) scale(0.97)", filter: "blur(2px)" },
+        },
         "sheet-in": {
           from: { opacity: "0", clipPath: "inset(0 0 100% 0)" },
           to: { opacity: "1", clipPath: "inset(0 0 0 0)" },
@@ -118,6 +125,8 @@ export default {
         "flow-dash": "flow-dash 1s linear infinite",
         "draw-line": "draw-line 0.9s cubic-bezier(0.16, 1, 0.3, 1) both",
         "sheet-in": "sheet-in 0.5s cubic-bezier(0.16, 1, 0.3, 1) both",
+        "toast-in": "toast-in 350ms cubic-bezier(0.22, 1, 0.36, 1) both",
+        "toast-out": "toast-out 250ms cubic-bezier(0.22, 1, 0.36, 1) both",
       },
     },
   },

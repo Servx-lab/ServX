@@ -1,6 +1,7 @@
 import { Outlet, useLocation } from "react-router-dom";
 import { Suspense, useEffect, useState } from "react";
-import { Menu } from "lucide-react";
+import { Menu, Search } from "lucide-react";
+import { CommandMenu, openCommandMenu } from "@/components/CommandMenu";
 import Sidebar, { SidebarNav } from "@/components/Sidebar";
 import ServXLogo from "@/components/ServXLogo";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
@@ -30,20 +31,31 @@ const DashboardLayout = () => {
   return (
     <div className="flex h-[100dvh] w-full overflow-hidden bg-background">
       <AttackPathsWarmup />
+      <CommandMenu />
       <Sidebar />
 
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         {/* Phone top bar */}
         <div className="flex h-12 shrink-0 items-center justify-between border-b bg-sidebar px-3 md:hidden">
           <ServXLogo size="sm" wordmark className="items-start" />
-          <button
-            type="button"
-            onClick={() => setOpen(true)}
-            className="grid h-9 w-9 place-items-center rounded-sm border border-border text-foreground"
-            aria-label="Open navigation"
-          >
-            <Menu className="h-4 w-4" />
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={openCommandMenu}
+              className="grid h-9 w-9 place-items-center rounded-sm border border-border text-foreground"
+              aria-label="Jump to a page"
+            >
+              <Search className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setOpen(true)}
+              className="grid h-9 w-9 place-items-center rounded-sm border border-border text-foreground"
+              aria-label="Open navigation"
+            >
+              <Menu className="h-4 w-4" />
+            </button>
+          </div>
         </div>
 
         <main className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
