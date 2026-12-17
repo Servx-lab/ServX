@@ -9,11 +9,10 @@ import {
   BarChart,
   Bar,
   Cell,
-  PieChart,
-  Pie,
 } from 'recharts';
-import { Caps, Panel, Status } from '@/components/drawing';
+import { Caps, Panel } from '@/components/drawing';
 import { ChartTooltip, ChartTooltipContent, TOOLTIP_GLIDE_MS } from '@/components/vendor/evilcharts/chart-tooltip';
+import { ShareMeter } from '@/components/vendor/bencho/share-meter';
 
 /** Markup tone for a provider state word (matches the tones of `Status`). */
 export type StateTone = 'redline' | 'hold' | 'approved' | 'note' | 'neutral';
@@ -26,15 +25,18 @@ interface HostingChartsProps {
   totalResources: number;
 }
 
-const TONES: StateTone[] = ['redline', 'hold', 'approved', 'note', 'neutral'];
-const TONE_VAR: Record<StateTone, string> = {
+/** `ink` draws a series that is a plain count, not a state: the markup tones stay for status. */
+type SeriesTone = StateTone | 'ink';
+const TONES: SeriesTone[] = ['redline', 'hold', 'approved', 'note', 'neutral', 'ink'];
+const TONE_VAR: Record<SeriesTone, string> = {
   redline: '--redline',
   hold: '--hold',
   approved: '--approved',
   note: '--note',
   neutral: '--muted-foreground',
+  ink: '--foreground',
 };
-const toneColor = (tone: StateTone) => `hsl(var(${TONE_VAR[tone]}))`;
+const toneColor = (tone: SeriesTone) => `hsl(var(${TONE_VAR[tone]}))`;
 
 /** 45-degree hatch in each markup tone: the fill texture of the drawing set. Returns a native <defs>, the only kind of child recharts passes through. */
 const hatchDefs = (prefix: string) => (
@@ -75,7 +77,7 @@ export const HostingCharts: React.FC<HostingChartsProps> = ({
     <div className="grid grid-cols-1 gap-5 xl:grid-cols-3">
       <Panel
         title="Deployments over time"
-        description="Deployments per day"
+        description="Last 7 days with a deploy"
         actions={<Caps>Total {deploymentTimeline.reduce((acc, curr) => acc + curr.count, 0)}</Caps>}
         className="flex flex-col"
         bodyClassName="flex flex-1 flex-col"
@@ -98,12 +100,12 @@ export const HostingCharts: React.FC<HostingChartsProps> = ({
                   type="linear"
                   dataKey="count"
                   name="Deployments"
-                  stroke={toneColor('note')}
+                  stroke={toneColor('ink')}
                   strokeWidth={1.5}
-                  fill="url(#hatch-deploys-note)"
+                  fill="url(#hatch-deploys-ink)"
                   fillOpacity={1}
-                  dot={{ r: 2.5, fill: 'hsl(var(--card))', stroke: toneColor('note'), strokeWidth: 1.5 }}
-                  activeDot={{ r: 3.5, fill: toneColor('note'), stroke: 'hsl(var(--card))', strokeWidth: 1.5 }}
+                  dot={{ r: 2.5, fill: 'hsl(var(--card))', stroke: toneColor('ink'), strokeWidth: 1.5 }}
+                  activeDot={{ r: 3.5, fill: toneColor('ink'), stroke: 'hsl(var(--card))', strokeWidth: 1.5 }}
                   isAnimationActive={false}
                 />
               </AreaChart>
@@ -158,53 +160,12 @@ export const HostingCharts: React.FC<HostingChartsProps> = ({
         </div>
       </Panel>
 
-      <Panel title="Health overview" description="Healthy vs errors" className="flex flex-col" bodyClassName="flex flex-1 flex-col justify-center">
-        <div className="relative h-44 w-full">
-          {health.length > 0 ? (
-            <>
-              <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  {hatchDefs('hatch-health')}
-                  <Pie
-                    key={`pie-${readyCount}-${errorCount}`}
-                    data={health}
-                    cx="50%"
-                    cy="50%"
-                    innerRadius={44}
-                    outerRadius={66}
-                    paddingAngle={2}
-                    dataKey="value"
-                    stroke="none"
-                    isAnimationActive={false}
-                  >
-                    {health.map((entry) => (
-                      <Cell
-                        key={entry.name}
-                        fill={`url(#hatch-health-${entry.tone})`}
-                        stroke={toneColor(entry.tone)}
-                        strokeWidth={1.5}
-                      />
-                    ))}
-                  </Pie>
-                  <ChartTooltip animationDuration={TOOLTIP_GLIDE_MS} content={<ChartTooltipContent hideLabel indicatorColor={entryTone} />} />
-                </PieChart>
-              </ResponsiveContainer>
-              <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-                <span className="font-mono text-xl font-semibold tabular-nums">{readyCount}</span>
-                <span className="label-caps text-muted-foreground">Healthy</span>
-              </div>
-            </>
-          ) : (
+      <Panel title="Health overview" description="Services and recent deploys, by state" className="flex flex-col" bodyClassName="flex flex-1 flex-col justify-center">
+        {health.length > 0 ? (
+          <ShareMeter parts={health.map((d) => ({ id: d.name, ...d }))} unit="Services and deploys" />
+        ) : (
+          <div className="relative h-44 w-full">
             <NoData />
-          )}
-        </div>
-        {health.length > 0 && (
-          <div className="mt-3 flex flex-wrap gap-2">
-            {health.map((d) => (
-              <Status key={d.name} tone={d.tone}>
-                {d.name} {d.value}
-              </Status>
-            ))}
           </div>
         )}
       </Panel>

@@ -452,7 +452,7 @@ const GitHubIntegration = () => {
                         <div className="min-w-0 flex-1">
                           <p className="flex flex-wrap items-center gap-2 text-sm font-medium capitalize">
                             {dep.environment}
-                            <Status tone={toneFor(dep.state)}>{dep.state}</Status>
+                            {dep.state && <Status tone={toneFor(dep.state)}>{dep.state}</Status>}
                           </p>
                           <p className="mt-0.5 truncate font-mono text-[11px] text-muted-foreground">
                             {format(new Date(dep.created_at), "MMM dd")} · {dep.creator || "bot"}

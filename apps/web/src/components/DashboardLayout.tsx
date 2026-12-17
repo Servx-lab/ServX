@@ -1,11 +1,12 @@
 import { Outlet, useLocation } from "react-router-dom";
 import { Suspense, useEffect, useState } from "react";
-import { Menu, Search } from "lucide-react";
+import { Menu, Search, WifiOff } from "lucide-react";
 import { CommandMenu, openCommandMenu } from "@/components/CommandMenu";
 import Sidebar, { SidebarNav } from "@/components/Sidebar";
 import ServXLogo from "@/components/ServXLogo";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import AttackPathsWarmup from "@/features/attack-paths/AttackPathsWarmup";
+import { useOnlineStatus } from "@/components/vendor/devsloka/use-online-status";
 
 export const InnerLoader = ({ label = "Loading" }: { label?: string }) => (
   <div className="flex h-full w-full items-center justify-center" role="status" aria-live="polite">
@@ -25,6 +26,7 @@ export const InnerLoader = ({ label = "Loading" }: { label?: string }) => (
 const DashboardLayout = () => {
   const [open, setOpen] = useState(false);
   const { pathname } = useLocation();
+  const online = useOnlineStatus();
 
   useEffect(() => setOpen(false), [pathname]);
 
@@ -57,6 +59,16 @@ const DashboardLayout = () => {
             </button>
           </div>
         </div>
+
+        {/* Panels keep their last data when the network drops; say so, rather than let them look current */}
+        {!online && (
+          <div role="status" className="flex shrink-0 items-center gap-2 border-b border-hold/50 bg-hold/10 px-4 py-2 text-[13px] text-hold">
+            <WifiOff className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden />
+            <span>
+              <span className="font-medium">Offline.</span> What you see may be out of date until the connection returns.
+            </span>
+          </div>
+        )}
 
         <main className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
           <Suspense fallback={<InnerLoader />}>

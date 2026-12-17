@@ -148,7 +148,7 @@
     --arc-background: hsl(var(--background));
     --arc-surface: hsl(var(--card));
     --arc-surface-muted: hsl(var(--accent));
-    --arc-accent: hsl(var(--note));
+    --arc-accent: hsl(var(--foreground)); /* emphasis is ink; note blue is a status */
     --arc-accent-foreground: hsl(var(--background));
     --arc-border: hsl(var(--border));
     --arc-border-strong: hsl(var(--line-strong));

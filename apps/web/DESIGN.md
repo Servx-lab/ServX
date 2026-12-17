@@ -357,7 +357,7 @@ SVG one-line diagrams draw systems as framed boxes. Each box has a 1.25px ink fr
 
 ## Component sources
 
-The app runs React 18, Tailwind 3 and shadcn/ui on Radix, with framer-motion and recharts. Library code is copied into `src/components/vendor/<library>/`, not installed: `motion/react` imports become `framer-motion` (the same API), React 19 hooks are replaced, and colours come from the drawing-set tokens (Arc UI's names are mapped to them as `--arc-*` in `src/index.css`). Each copied file names its source in its first line, and `apps/web/THIRD_PARTY_NOTICES.md` carries the MIT notices. Checked 2026-12-18:
+The app runs React 18, Tailwind 3 and shadcn/ui on Radix, with framer-motion and recharts. Library code is copied into `src/components/vendor/<library>/`, not installed: `motion/react` imports become `framer-motion` (the same API), React 19 APIs are replaced, and colours come from the drawing-set tokens (Arc UI's names are mapped to them as `--arc-*` in `src/index.css`). Each copied file names its source in its first line, and `apps/web/THIRD_PARTY_NOTICES.md` carries the MIT notices. Checked 2026-12-18:
 
 | Source | Decision |
 |---|---|
@@ -366,12 +366,13 @@ The app runs React 18, Tailwind 3 and shadcn/ui on Radix, with framer-motion and
 | Fluid Functionalism (MIT) | Used. Its fluid hover: one fill glides between sidebar rows instead of each row lighting on its own. |
 | EvilCharts (MIT) | Used. Its Recharts tooltip, rebuilt without its chart-config context: label, series rows with a hatched square or line, mono values, and the empty box that keeps the tooltip gliding from its last point. On every Recharts chart. Its chart components themselves need React 19. |
 | beUI (MIT) | Used. Its status icon on the Attack Paths scan badge: the arc spins while the scan runs, then closes into a check or a cross. |
-| ReUI | Not used. MIT and Radix-based, but its stepper would replace the connect form's working step header, and its data grid brings TanStack Table. |
-| Bencho | Not used. MIT, but its blocks are single playful controls (range dial, liquid toggle) with nothing in ServX to replace. |
-| Devsloka UI, BoardUI | Not used. Both need React 19 and Tailwind 4; BoardUI's charts are paid. |
+| Bencho (MIT) | Used. Its free "Context meter" block, bar style: the hosting health overview is one stacked bar of hatched parts instead of a donut. Point at a part or focus its tag and the rest fall back while the figure rolls from the total to that count. Its uptime bars would suit the hosting page, but they are a paid Pro block. |
+| BoardUI (MIT) | Used. Its Social Button, cut to GitHub and Google in the outlined style: the providers' real marks (CC0, from SVG Logos) replace a line-icon octocat, with GitHub's mark painted in the current ink so it holds on every sheet. Its other free components are built on React Aria and Tailwind 4. |
+| Devsloka UI (MIT) | Used. Its `use-online-status` hook drives the console's offline strip, so panels holding old data do not look current. Its components need React 19 and Tailwind 4. |
+| ReUI | Not used. MIT, but its components are now built on Base UI, and the pieces that would fit (stepper, timeline) would replace a connect-form header and a scan stepper that already work. |
 | Kobra | Not used. The free components are for personal use only, which a product cannot ship. |
 | Koala UI | Not used. Paid, and built for AI chat products; ServX has no chat surface. |
-| Liquid Glass UI | Not used. MIT, but WebGL glass contradicts the flat, drawn surfaces of this system. |
+| Liquid Glass UI | Not used. MIT, but it needs React 19 and Tailwind 4, its docs ask that the glass engine never be ported or simplified, and WebGL glass contradicts the flat, drawn surfaces of this system. |
 | gluestack | Not used. React Native and Expo screens; this is a web app. |
 | HorizonX, Velox Themes | Not used. Paid or copy-limited libraries of generic marketing sections. |
-| Componova | Not used. Plain HTML and CSS snippets; every needed piece already exists as a component here. |
+| Componova | Not used. No licence is stated, so its snippets cannot be shipped; every piece it offers already exists as a component here. |

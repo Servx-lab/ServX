@@ -1337,7 +1337,7 @@ const AttackPath = () => {
           actions={
             <div className="text-right font-mono text-[12px] text-muted-foreground">
               <span className="font-semibold text-foreground">
-                {quotaLoading ? "…" : quota ? `${quota.remaining}/${quota.limit} scans` : "—"}
+                {quotaLoading ? "…" : quota ? `${quota.remaining} of ${quota.limit} scans left` : "—"}
               </span>
               {quota?.resetAt && <span className="ml-2">Resets {formatTimeUntil(quota.resetAt)}</span>}
             </div>

@@ -87,10 +87,11 @@ export const ConnectedDashboard: React.FC<ConnectedDashboardProps> = ({
       : (providerUser?.name || config.label);
 
   const stats = [
-    { label: 'Active Services', value: services.length, alert: false },
-    { label: 'Total Deploys', value: deployments.length, alert: false },
-    { label: 'Healthy Nodes', value: readyCount, alert: false },
-    { label: 'Errors', value: errorCount, alert: errorCount > 0 },
+    { label: 'Services', value: services.length, alert: false },
+    { label: 'Recent deploys', value: deployments.length, alert: false },
+    // Ready and failing count services and recent deploys together, as the health overview does
+    { label: 'Ready', value: readyCount, alert: false },
+    { label: 'Failing', value: errorCount, alert: errorCount > 0 },
   ];
 
   return (
