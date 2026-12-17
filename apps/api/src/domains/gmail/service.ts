@@ -1,16 +1,18 @@
 import { randomUUID } from 'crypto';
 import { google } from 'googleapis';
 import { decrypt, encrypt } from '@servx/crypto';
+import { AppError } from '@servx/errors';
 
 import UserConnection from './model';
 import type { EmailMessage } from './types';
 
-const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID || process.env.VERCEL_CLIENT_ID;
-const GOOGLE_CLIENT_SECRET = process.env.GOOGLE_CLIENT_SECRET || process.env.VERCEL_CLIENT_SECRET;
-const GOOGLE_REDIRECT_URI = process.env.GOOGLE_REDIRECT_URI;
 
 function getOAuth2Client() {
-  return new google.auth.OAuth2(GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_REDIRECT_URI);
+  const clientId = process.env.GOOGLE_CLIENT_ID || process.env.VERCEL_CLIENT_ID;
+  const clientSecret = process.env.GOOGLE_CLIENT_SECRET || process.env.VERCEL_CLIENT_SECRET;
+  // A typed error skips Auto-Medic: missing Google keys are a server setup gap, not an incident
+  if (!clientId || !clientSecret) throw new AppError('Gmail is not set up on this server yet.', 503, 'NOT_CONFIGURED');
+  return new google.auth.OAuth2(clientId, clientSecret, process.env.GOOGLE_REDIRECT_URI);
 }
 
 export function getAuthUrl(): string {

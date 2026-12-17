@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 
 process.env.ENCRYPTION_KEY = 'a'.repeat(64);
+process.env.GOOGLE_CLIENT_ID = 'client-id';
+process.env.GOOGLE_CLIENT_SECRET = 'client-secret';
 
 let stored: Record<string, unknown> | null = null;
 let credentials: { refresh_token?: string } = {};
@@ -45,5 +47,16 @@ describe('gmail refresh token', () => {
     await getInboxMessages('user-1');
     expect(credentials.refresh_token).toBe('old-plain');
     expect(typeof stored!.token).toBe('object');
+  });
+
+  it('says Gmail is not set up when the server has no Google keys', async () => {
+    const id = process.env.GOOGLE_CLIENT_ID;
+    delete process.env.GOOGLE_CLIENT_ID;
+    stored = { _id: 'row-1', token: 'old-plain' };
+    try {
+      await expect(getInboxMessages('user-1')).rejects.toMatchObject({ statusCode: 503, code: 'NOT_CONFIGURED' });
+    } finally {
+      process.env.GOOGLE_CLIENT_ID = id;
+    }
   });
 });
