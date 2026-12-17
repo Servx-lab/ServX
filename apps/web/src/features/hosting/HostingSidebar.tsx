@@ -1,6 +1,5 @@
 import React from 'react';
 import { NavLink } from 'react-router-dom';
-import { FaAws } from 'react-icons/fa';
 import {
   SiDigitalocean,
   SiFlydotio,
@@ -11,22 +10,14 @@ import {
 import type { IconType } from 'react-icons';
 
 /** Brand-accurate colors (Simple Icons / official guidelines) */
-const CoolifyLogoSVG = ({ className = "h-4 w-4" }: { className?: string }) => (
-  <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" className={className}>
-    <path d="M12 2L2 7L12 12L2 17L12 22L22 17L12 12L22 7L12 2Z" fill="#6B16ED" fillOpacity="0.8"/>
-    <circle cx="12" cy="12" r="3" fill="#6B16ED" />
-  </svg>
-);
-
 const providers: {
   name: string;
   path: string;
-  Icon: IconType | React.FC<{ className?: string }>;
+  Icon: IconType;
   brandColor: string;
 }[] = [
     { name: 'Render', path: '/hosting/render/new', Icon: SiRender, brandColor: '#000000' },
     { name: 'Vercel', path: '/hosting/vercel/new', Icon: SiVercel, brandColor: '#000000' },
-    { name: 'AWS', path: '/hosting/aws/new', Icon: FaAws, brandColor: '#FF9900' },
     { name: 'Railway', path: '/hosting/railway/new', Icon: SiRailway, brandColor: '#0B0D0E' },
     {
       name: 'DigitalOcean',
@@ -35,7 +26,6 @@ const providers: {
       brandColor: '#0080FF',
     },
     { name: 'Fly.io', path: '/hosting/fly/new', Icon: SiFlydotio, brandColor: '#7B36ED' },
-    { name: 'Coolify', path: '/hosting/coolify/new', Icon: CoolifyLogoSVG, brandColor: '#6B16ED' },
   ];
 
 const HostingSidebar = () => {

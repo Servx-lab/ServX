@@ -12,12 +12,12 @@ import {
   Trash2
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { InputOTP, InputOTPGroup, InputOTPSlot } from '@/components/ui/input-otp';
 import { useToast } from '@/hooks/use-toast';
 import apiClient from '@/lib/apiClient';
 import { supabase } from '@/lib/supabase';
 import { getDeviceUUID } from '@/lib/deviceUtils';
 import { useAuth } from '@/features/auth/hooks';
+import { claimMainDevice } from '@/features/auth/api';
 import { approveDeviceApi, revokeDeviceApi } from '@/features/admin/api';
 import { connectHostingProvider, getConnections } from '@/features/hosting/api';
 
@@ -59,10 +59,10 @@ const FlyLogo = () => (
 // dbName is how GET /connections names the provider (HOSTING_PROVIDERS in @servx/config)
 const INTEGRATIONS = [
   { key: 'vercel', dbName: 'Vercel', Logo: VercelLogo, description: 'Enter your Personal Access Token to sync deployments and domains.', placeholder: 'vk1_xxxxxxxxxxxxxxxx', tokenUrl: 'https://vercel.com/account/tokens' },
-  { key: 'render', dbName: 'Render', Logo: RenderLogo, description: 'Enter your API key to manage web services and databases.', placeholder: 'rnd_QK9...', tokenUrl: 'https://dashboard.render.com/u/settings#api-keys' },
-  { key: 'digitalocean', dbName: 'DigitalOcean', Logo: DigitalOceanLogo, description: 'Enter your Personal Access Token to manage apps and droplets.', placeholder: 'dop_v1_...', tokenUrl: 'https://cloud.digitalocean.com/account/api/tokens' },
-  { key: 'railway', dbName: 'Railway', Logo: RailwayLogo, description: 'Enter your account token to sync projects and services.', placeholder: 'xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx', tokenUrl: 'https://railway.com/account/tokens' },
-  { key: 'fly', dbName: 'Fly.io', Logo: FlyLogo, description: 'Enter your Personal Access Token to deploy edge machines.', placeholder: 'fly_token...', tokenUrl: 'https://fly.io/user/personal_access_tokens' },
+  { key: 'render', dbName: 'Render', Logo: RenderLogo, description: 'Enter your API key to see your web services, deployments and logs.', placeholder: 'rnd_QK9...', tokenUrl: 'https://dashboard.render.com/u/settings#api-keys' },
+  { key: 'digitalocean', dbName: 'DigitalOcean', Logo: DigitalOceanLogo, description: 'Enter your Personal Access Token to see your apps and include your droplets in exposure scans.', placeholder: 'dop_v1_...', tokenUrl: 'https://cloud.digitalocean.com/account/api/tokens' },
+  { key: 'railway', dbName: 'Railway', Logo: RailwayLogo, description: 'Enter your account token to list your projects.', placeholder: 'xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx', tokenUrl: 'https://railway.com/account/tokens' },
+  { key: 'fly', dbName: 'Fly.io', Logo: FlyLogo, description: 'Enter your Personal Access Token to see your apps and their status.', placeholder: 'fly_token...', tokenUrl: 'https://fly.io/user/personal_access_tokens' },
 ];
 type Integration = (typeof INTEGRATIONS)[number];
 
@@ -83,15 +83,12 @@ const SettingsPage = () => {
   
   // Legacy Security State
   const [devices, setDevices] = useState<any[]>([]);
+  const [devicesFailed, setDevicesFailed] = useState(false);
   const [thisDevice, setThisDevice] = useState('');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   
-  // OTP State
-  const [otpSent, setOtpSent] = useState(false);
-  const [otpValue, setOtpValue] = useState('');
-  const [sendingOtp, setSendingOtp] = useState(false);
-  const [verifying, setVerifying] = useState(false);
+  const [changingEmail, setChangingEmail] = useState(false);
 
   // Integrations State
   const [keyCounts, setKeyCounts] = useState<Record<string, number>>({}); // saved API keys per provider dbName
@@ -125,8 +122,10 @@ const SettingsPage = () => {
     try {
       const res = await apiClient.get('/devices');
       setDevices(res.data || []);
+      setDevicesFailed(false);
     } catch (err: any) {
       console.error('Failed to load devices', err);
+      setDevicesFailed(true);
     }
   };
 
@@ -164,29 +163,24 @@ const SettingsPage = () => {
     }
   };
 
-  const handleSendOtp = async () => {
-    setSendingOtp(true);
+  const handleChangeEmail = async () => {
+    const newEmail = email.trim().toLowerCase();
+    setChangingEmail(true);
     try {
-      await apiClient.post('/profile/send-email-otp', { email });
-      setOtpSent(true);
-      toast({ title: 'OTP sent', description: `Check your inbox at ${email}.` });
+      const { data, error } = await supabase.auth.updateUser(
+        { email: newEmail },
+        { emailRedirectTo: `${window.location.origin}/settings` }
+      );
+      if (error) throw error;
+      if (data.user.email === newEmail) {
+        toast({ title: 'Email updated' });
+      } else {
+        toast({ title: 'Confirm the change', description: `Open the link sent to ${newEmail}, and the one sent to your current address if you get one. Your email stays the same until then.` });
+      }
     } catch (err: any) {
-      toast({ title: 'Failed to send OTP', variant: 'destructive' });
+      toast({ title: 'Could not change your email', description: err.message, variant: 'destructive' });
     } finally {
-      setSendingOtp(false);
-    }
-  };
-
-  const handleVerifyEmail = async () => {
-    setVerifying(true);
-    try {
-      await apiClient.post('/profile/verify-email', { email, otp: otpValue });
-      setOtpSent(false);
-      toast({ title: 'Email verified', description: 'Your email has been updated.' });
-    } catch (err: any) {
-      toast({ title: 'Verification failed', variant: 'destructive' });
-    } finally {
-      setVerifying(false);
+      setChangingEmail(false);
     }
   };
 
@@ -221,9 +215,11 @@ const SettingsPage = () => {
       const uploadData = await uploadRes.json();
       if (!uploadRes.ok) throw new Error(uploadData.error?.message || 'Upload failed');
 
-      await supabase.auth.updateUser({
+      // Not avatar_url: GitHub and Google overwrite that one at every sign-in
+      const { error } = await supabase.auth.updateUser({
         data: { photoURL: uploadData.secure_url }
       });
+      if (error) throw error;
       
       toast({ title: 'Profile Picture Updated', description: 'Your avatar has been updated successfully.' });
     } catch (err: any) {
@@ -242,6 +238,19 @@ const SettingsPage = () => {
       fetchDevices();
     } catch (err: any) {
       toast({ title: err.response?.data?.message || 'Failed to update device', variant: 'destructive' });
+    }
+  };
+
+  const handleLostMainDevice = async () => {
+    try {
+      if ((await claimMainDevice(thisDevice, user!.email!)) === 'email_sent') {
+        toast({ title: 'Check your email', description: 'Open the link in this browser, then come back here and press the button again.' });
+        return;
+      }
+      toast({ title: 'This is now your main device' });
+      fetchDevices();
+    } catch (err: any) {
+      toast({ title: err.response?.data?.message || err.message || 'Failed to update device', variant: 'destructive' });
     }
   };
 
@@ -329,7 +338,7 @@ const SettingsPage = () => {
                     <div className="lg:col-span-2 border border-gray-100 rounded-3xl p-8 space-y-6">
                         <div className="mb-6">
                             <h2 className="text-xl font-bold text-black mb-1">Basic Information</h2>
-                            <p className="text-xs text-gray-500">Your basic profile information visible to the community</p>
+                            <p className="text-xs text-gray-500">The name and email on your ServX account</p>
                         </div>
 
                         <div className="space-y-4">
@@ -349,32 +358,17 @@ const SettingsPage = () => {
                                     <input 
                                         type="email"
                                         value={email}
-                                        onChange={e => { setEmail(e.target.value); setOtpSent(false); }}
+                                        onChange={e => setEmail(e.target.value)}
                                         placeholder="johndoe@gmail.com"
                                         className="w-full h-12 px-4 rounded-xl border border-gray-200 focus:border-gray-900 focus:ring-1 focus:ring-gray-900 outline-none transition-all text-sm flex-1 bg-gray-50/50"
                                     />
-                                    {email !== user?.email && !otpSent && (
-                                        <Button onClick={handleSendOtp} disabled={sendingOtp} className="h-12 rounded-xl bg-gray-100 hover:bg-gray-200 text-black border border-gray-200 px-6">
-                                            {sendingOtp ? <Loader2 className="w-4 h-4 animate-spin" /> : "Verify"}
+                                    {email.trim().toLowerCase() !== user?.email && (
+                                        <Button onClick={handleChangeEmail} disabled={changingEmail} className="h-12 rounded-xl bg-gray-100 hover:bg-gray-200 text-black border border-gray-200 px-6">
+                                            {changingEmail ? <Loader2 className="w-4 h-4 animate-spin" /> : "Change"}
                                         </Button>
                                     )}
                                 </div>
                                 
-                                {otpSent && (
-                                    <div className="mt-4 p-4 bg-gray-50 border border-gray-200 rounded-xl space-y-3">
-                                        <p className="text-xs font-medium text-gray-600">Enter the 6-digit code sent to {email}</p>
-                                        <div className="flex gap-3">
-                                            <InputOTP maxLength={6} value={otpValue} onChange={setOtpValue}>
-                                                <InputOTPGroup className="gap-1">
-                                                    {[0, 1, 2, 3, 4, 5].map((i) => <InputOTPSlot key={i} index={i} className="h-12 w-12 border-gray-300 rounded-md bg-white text-lg font-bold" />)}
-                                                </InputOTPGroup>
-                                            </InputOTP>
-                                            <Button onClick={handleVerifyEmail} disabled={verifying || otpValue.length !== 6} className="h-12 bg-black text-white hover:bg-gray-800 rounded-xl px-6">
-                                                {verifying ? <Loader2 className="w-4 h-4 animate-spin" /> : "Verify Code"}
-                                            </Button>
-                                        </div>
-                                    </div>
-                                )}
                             </div>
                         </div>
                     </div>
@@ -420,7 +414,7 @@ const SettingsPage = () => {
                 <div className="mt-12">
                     <div className="mb-8">
                         <h2 className="text-xl font-bold text-black mb-1">Professional Details</h2>
-                        <p className="text-xs text-gray-500">Help others discover and connect with you.</p>
+                        <p className="text-xs text-gray-500">Optional details saved with your account.</p>
                     </div>
 
                     <div className="space-y-6 max-w-3xl">
@@ -532,7 +526,7 @@ const SettingsPage = () => {
             <div className="animate-in slide-in-from-bottom-4 duration-500">
                 <div className="mb-8">
                     <h2 className="text-xl font-bold text-black mb-1">Infrastructure Connections</h2>
-                    <p className="text-xs text-gray-500">Manage your cloud provider integrations. Connect your infrastructure to enable automated deployments, monitoring, and scaling.</p>
+                    <p className="text-xs text-gray-500">Manage your cloud provider integrations. ServX uses them to show your services and deployments and to record failed ones.</p>
                 </div>
 
                 <div className="space-y-6">
@@ -592,7 +586,7 @@ const SettingsPage = () => {
         {/* --- SECURITY & DEVICES TAB --- */}
         {activeTab === 'security' && (
             <div className="animate-in slide-in-from-bottom-4 duration-500">
-                {!hasMainDevice && (
+                {!hasMainDevice && !devicesFailed && (
                     <div className="bg-gradient-to-r from-blue-900 to-indigo-900 text-white p-6 rounded-2xl flex items-center justify-between mb-8 shadow-lg shadow-indigo-900/20">
                         <div className="flex items-center gap-4">
                             <ShieldAlert className="w-8 h-8 text-blue-300" />
@@ -612,7 +606,7 @@ const SettingsPage = () => {
                 {devices.length === 0 ? (
                     <div className="text-center py-12 text-gray-500 text-sm border-2 border-dashed border-gray-200 rounded-3xl">
                         <Laptop className="w-12 h-12 text-gray-300 mx-auto mb-3" />
-                        <p className="font-bold text-gray-400">No active devices found.</p>
+                        <p className="font-bold text-gray-400">{devicesFailed ? 'Could not load your devices.' : 'No active devices found.'}</p>
                     </div>
                 ) : (
                     <div className="space-y-4">
@@ -638,6 +632,16 @@ const SettingsPage = () => {
                                     </div>
                                 </div>
                                 
+                                {!canManageDevices && device.device_fingerprint === thisDevice && (
+                                    <Button
+                                        variant="outline"
+                                        size="sm"
+                                        onClick={handleLostMainDevice}
+                                        className="text-xs font-bold border-indigo-200 text-indigo-700 hover:bg-indigo-50 rounded-xl h-10 px-4 shrink-0"
+                                    >
+                                        Lost your main device? Use this one instead
+                                    </Button>
+                                )}
                                 {canManageDevices && !device.is_main_device && (
                                     <div className="flex items-center gap-2 shrink-0">
                                         {device.status === 'APPROVED' ? (

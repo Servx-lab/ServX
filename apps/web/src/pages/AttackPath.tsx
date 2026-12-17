@@ -1,8 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
 import {
   AlertTriangle,
-  ArrowRight,
   CheckCircle2,
   ChevronDown,
   ChevronRight,
@@ -21,7 +19,6 @@ import {
   ShieldCheck,
   Target,
   X,
-  Zap,
 } from "lucide-react";
 import apiClient from "@/lib/apiClient";
 import { supabase } from "@/lib/supabase";
@@ -39,7 +36,7 @@ interface RepoSummary {
 
 interface Vulnerability {
   id: string;
-  severity: "critical" | "medium" | "low";
+  severity: "critical" | "high" | "medium" | "low";
   title: string;
   detail: string;
   file?: string;
@@ -116,11 +113,20 @@ const STAGES = [
   { id: "report", label: "Report", detail: "Normalizing evidence for review" },
 ] as const;
 
+// The scanner behind each stage, so a finished scan does not tick a check that was skipped
+const STAGE_TOOL: Record<string, string> = { secrets: "gitleaks", code: "semgrep", dependencies: "trivy", inventory: "syft" };
+
+// Live-site scanners are always skipped in a repository scan, so only a failure or a missing stage is a gap
+function hasGaps(tools: ToolStatus[] = []): boolean {
+  return tools.some((t) => t.status === "failed" || (t.status !== "ran" && Object.values(STAGE_TOOL).includes(t.tool)));
+}
+
 /* ─── Normalizers ─── */
 
 function normalizeSeverity(value: unknown): Vulnerability["severity"] {
   const upper = String(value || "").toUpperCase();
-  if (upper === "CRITICAL" || upper === "HIGH") return "critical";
+  if (upper === "CRITICAL") return "critical";
+  if (upper === "HIGH") return "high";
   if (upper === "MODERATE" || upper === "MEDIUM") return "medium";
   return "low";
 }
@@ -291,7 +297,7 @@ function remediationFor(finding: Vulnerability): string {
 }
 
 function severityClass(severity: Vulnerability["severity"]): string {
-  if (severity === "critical") return "border-[#E5B6B4] bg-[#FFF4F3] text-[#B12926]";
+  if (severity === "critical" || severity === "high") return "border-[#E5B6B4] bg-[#FFF4F3] text-[#B12926]";
   if (severity === "medium") return "border-[#E8CE9C] bg-[#FFF9EA] text-[#A05B00]";
   return "border-[#B9D5DC] bg-[#F0FAFC] text-[#286778]";
 }
@@ -498,16 +504,18 @@ const ScanCommandMode = ({
                 Scan progress
               </p>
               <h2 className="mt-1 text-lg font-bold tracking-[-0.02em] text-[#17262D]">
-                Evidence in progress
+                {canCancel ? "Evidence in progress" : lifecycle === "completed" ? "Scan finished" : "Scan stopped"}
               </h2>
             </div>
             <span className="font-mono text-xs font-semibold text-[#008E9A]">{Math.max(0, Math.min(100, job.progressPct))}%</span>
           </div>
           <ol className="mt-1">
             {STAGES.map((stage, index) => {
-              const completed = lifecycle === "completed" || index < current;
+              const tool = lifecycle === "completed" ? job.toolStatuses?.find((t) => t.tool === STAGE_TOOL[stage.id]) : undefined;
+              const missed = Boolean(tool && tool.status !== "ran");
+              const completed = !missed && (lifecycle === "completed" || index < current);
               const active = index === current && !isTerminal(job.status);
-              const stopped = ["cancelled", "failed"].includes(lifecycle) && index === current;
+              const stopped = missed || (["cancelled", "failed"].includes(lifecycle) && index === current);
               return (
                 <li key={stage.id} className="grid grid-cols-[24px_minmax(0,1fr)] gap-3 border-b border-[#D4E0E3] py-2.5">
                   <div className="relative flex justify-center pt-0.5">
@@ -518,7 +526,7 @@ const ScanCommandMode = ({
                   </div>
                   <div className="min-w-0">
                     <p className={`text-sm font-semibold ${active ? "text-[#17262D]" : "text-[#53656D]"}`}>{stage.label}</p>
-                    <p className="mt-0.5 text-xs text-[#53656D]">{active ? job.phaseMessage || stage.detail : stage.detail}</p>
+                    <p className="mt-0.5 text-xs text-[#53656D]">{missed ? tool?.error || "Did not run." : active ? job.phaseMessage || stage.detail : stage.detail}</p>
                   </div>
                 </li>
               );
@@ -542,7 +550,7 @@ const ScanCommandMode = ({
             {job.completedAt && <p><span className="font-semibold text-[#16754B]">Completed:</span> {formatTimestamp(job.completedAt)}</p>}
           </div>
           <div className="mt-4 border-t border-[#D4E0E3] pt-3">
-            <p className="text-xs leading-relaxed text-[#53656D]">Coverage includes GitHub alerts, source secrets, Semgrep rules, Trivy dependency and IaC checks, and a software inventory. A clean result is not proof of security.</p>
+            <p className="text-xs leading-relaxed text-[#53656D]">A full scan tries GitHub alerts, source secrets, Semgrep rules, Trivy dependency and IaC checks, and a software inventory. The scanner evidence lists which of them ran. A clean result is not proof of security.</p>
             {canCancel && <button type="button" onClick={onCancel} className="mt-4 inline-flex min-h-9 items-center gap-2 rounded-lg border border-[#D4E0E3] px-3 text-xs font-semibold text-[#53656D] outline-none transition hover:border-[#B12926] hover:text-[#B12926] focus-visible:ring-2 focus-visible:ring-[#008E9A] focus-visible:ring-offset-2"><X className="h-3.5 w-3.5" />Cancel scan</button>}
           </div>
         </aside>
@@ -583,7 +591,7 @@ const CompletedScanRibbon = ({
       <span className="min-w-0 flex-1 truncate font-mono text-xs text-[#53656D]">
         <span className="font-semibold text-[#17262D]">{job.repoFullName}</span>
         <span className="mx-1.5 text-[#D4E0E3]">·</span>
-        {lifecycle === "completed" ? "Completed" : lifecycle === "failed" ? "Failed" : "Cancelled"}
+        {lifecycle === "completed" ? (hasGaps(job.toolStatuses) ? "Completed with gaps" : "Completed") : lifecycle === "failed" ? "Failed" : "Cancelled"}
         {job.completedAt && <> {formatRelativeTime(job.completedAt)}</>}
         {queueWait && <><span className="mx-1.5 text-[#D4E0E3]">·</span>Queue {queueWait}</>}
         {scanDuration && <><span className="mx-1.5 text-[#D4E0E3]">·</span>Scan {scanDuration}</>}
@@ -729,7 +737,7 @@ const FindingDetailDrawer = ({
         {activeTab === "fix" && (
           <div className="space-y-4">
             <div>
-              <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#53656D]">Suggested remediation</p>
+              <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#53656D]">General advice</p>
               <div className="mt-2 border-l-2 border-[#008E9A] pl-3">
                 <p className="text-sm leading-relaxed text-[#17262D]">{remediationFor(finding)}</p>
               </div>
@@ -806,7 +814,7 @@ const CoverageFooter = ({ tools, scanMetrics, lifecycle }: { tools: ToolStatus[]
                 <li key={tool.tool} className="grid gap-1 py-2 sm:grid-cols-[140px_80px_1fr_auto] sm:items-center sm:gap-3">
                   <span className="font-mono text-xs font-semibold text-[#17262D]">{tool.tool}</span>
                   <span className={`font-mono text-[10px] font-semibold uppercase ${status}`}>{tool.status}</span>
-                  <span className="text-xs text-[#53656D]">{tool.error || "Completed with recorded evidence."}</span>
+                  <span className="text-xs text-[#53656D]">{tool.error || (tool.status === "ran" ? "Finished." : "Did not run.")}</span>
                   <span className="font-mono text-xs text-[#53656D]">{tool.findingsCount} findings</span>
                 </li>
               );
@@ -823,7 +831,6 @@ const CoverageFooter = ({ tools, scanMetrics, lifecycle }: { tools: ToolStatus[]
    ═══════════════════════════════════════════════════════════════════ */
 
 const AttackPath = () => {
-  const navigate = useNavigate();
   const { user } = useAuth();
 
   /* ─── Core state ─── */
@@ -894,6 +901,7 @@ const AttackPath = () => {
 
   const severityTotals = useMemo(() => ({
     critical: findings.filter((f) => f.severity === "critical").length,
+    high: findings.filter((f) => f.severity === "high").length,
     medium: findings.filter((f) => f.severity === "medium").length,
     low: findings.filter((f) => f.severity === "low").length,
   }), [findings]);
@@ -1154,7 +1162,7 @@ const AttackPath = () => {
       `- **Source**: ${sourceLabel(finding.source)}`,
       finding.file ? `- **Location**: \`${finding.file}\`` : null,
       `- **Evidence**: ${finding.detail}`,
-      `- **Suggested Fix**: ${remediationFor(finding)}`,
+      `- **General Advice**: ${remediationFor(finding)}`,
     ].filter(Boolean).join("\n");
     await navigator.clipboard.writeText(text);
     setCopiedFinding(finding.id);
@@ -1168,7 +1176,7 @@ const AttackPath = () => {
       `# ServX Security Audit Report`,
       `**Repository**: ${repoName}`,
       `**Scan Date**: ${timestamp}`,
-      `**Total Findings**: ${findings.length} (Critical: ${severityTotals.critical}, Medium: ${severityTotals.medium}, Low: ${severityTotals.low})`,
+      `**Total Findings**: ${findings.length} (Critical: ${severityTotals.critical}, High: ${severityTotals.high}, Medium: ${severityTotals.medium}, Low: ${severityTotals.low})`,
       ``,
       `---`,
       ``,
@@ -1178,7 +1186,7 @@ const AttackPath = () => {
           `- **Source**: ${sourceLabel(finding.source)}`,
           `- **Location**: \`${finding.file || "Repository-wide"}\``,
           `- **Evidence**: ${finding.detail}`,
-          `- **Suggested Remediation**: ${remediationFor(finding)}`,
+          `- **General Advice**: ${remediationFor(finding)}`,
           ``,
         ].join("\n");
       }),
@@ -1309,6 +1317,11 @@ const AttackPath = () => {
                     </div>
                     <span className="h-4 w-px bg-[#D4E0E3]" />
                     <div className="flex items-center gap-1.5">
+                      <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[#53656D]">High</span>
+                      <span className="text-lg font-bold text-[#B12926]">{severityTotals.high}</span>
+                    </div>
+                    <span className="h-4 w-px bg-[#D4E0E3]" />
+                    <div className="flex items-center gap-1.5">
                       <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[#53656D]">Medium</span>
                       <span className="text-lg font-bold text-[#A05B00]">{severityTotals.medium}</span>
                     </div>
@@ -1323,13 +1336,6 @@ const AttackPath = () => {
                     <button type="button" onClick={() => void copyReport()} className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-[#D4E0E3] bg-[#FCFEFE] px-2.5 text-xs font-semibold text-[#53656D] outline-none transition hover:border-[#008E9A] focus-visible:ring-2 focus-visible:ring-[#008E9A] focus-visible:ring-offset-2">
                       {copiedReport ? <ClipboardCopy className="h-3 w-3 text-[#16754B]" /> : <Copy className="h-3 w-3" />}
                       {copiedReport ? "Copied" : "Copy report"}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => navigate(`/automedic?${new URLSearchParams({ source: "attack-path", repo: selectedRepo?.full_name || job?.repoFullName || "", vulns: JSON.stringify(findings.map((f) => ({ severity: f.severity, title: f.title, file: f.file }))) }).toString()}`)}
-                      className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-[#D4E0E3] bg-[#FCFEFE] px-2.5 text-xs font-semibold text-[#53656D] outline-none transition hover:border-[#008E9A] focus-visible:ring-2 focus-visible:ring-[#008E9A] focus-visible:ring-offset-2"
-                    >
-                      <Zap className="h-3 w-3" />Auto-Medic<ArrowRight className="h-3 w-3" />
                     </button>
                   </div>
                 </div>
@@ -1364,6 +1370,7 @@ const AttackPath = () => {
                 >
                   <option value="all">All severities</option>
                   <option value="critical">Critical</option>
+                  <option value="high">High</option>
                   <option value="medium">Medium</option>
                   <option value="low">Low</option>
                 </select>
@@ -1487,7 +1494,7 @@ const AttackPath = () => {
                 </p>
                 <p className="mx-auto mt-2 max-w-md text-center text-sm leading-relaxed text-[#53656D]">
                   {lifecycle === "completed"
-                    ? "The completed scan returned no findings. This does not prove the repository is secure."
+                    ? `${hasGaps(tools) || job?.lastError ? `Some checks did not finish, so this scan is incomplete. ${job?.lastError || ""}` : "The completed scan returned no findings."} This does not prove the repository is secure.`
                     : lifecycle === "failed"
                     ? `The scan encountered an error. ${job?.lastError || "Check the scan record for details."}`
                     : lifecycle === "cancelled"

@@ -9,10 +9,10 @@ This domain handles the Main-UI retrieval and initiation of codebase scans. It i
 
 | Method | Path | Auth | Description |
 |--------|------|------|-------------|
-| `GET`  | `/summary` | `requireAuth` | Aggregates high-level statistics of exposure findings for the tenant. |
+| `GET`  | `/summary` | `requireAuth` | Score, asset counts and finding counts for the tenant, plus `checkedCategories` (the categories a scan actually looks at) and `history`: one `{ openedAt, closedAt }` pair per finding. |
 | `GET`  | `/findings` | `requireAuth` | Retrieves the paginated list of vulnerability and configuration findings. |
 | `GET`  | `/assets` | `requireAuth` | Lists the cloud assets currently being monitored. |
 | `POST` | `/assets` | `requireAuth` | Registers a new cloud asset for exposure monitoring. |
-| `POST` | `/scan` | `requireAuth` | Manually triggers a remote scan against a monitored repository. |
+| `POST` | `/scan` | `requireAuth` | Scans a domain. Findings that are gone are marked resolved, but only for hosts the scan could reach. |
 
 *Note: All endpoints are strictly tenant-scoped and require a valid Supabase session.*

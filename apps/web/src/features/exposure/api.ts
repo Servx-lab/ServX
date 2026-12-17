@@ -28,6 +28,7 @@ export interface ExposureSummary {
     byCategory: Record<string, number>;
   };
   resolvedFindings: number;
+  checkedCategories: string[];
 }
 
 export interface Finding {

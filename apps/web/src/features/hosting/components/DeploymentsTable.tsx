@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Zap, ArrowRight, GitBranch, Activity } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { motion } from 'framer-motion';
@@ -17,6 +17,7 @@ export const DeploymentsTable: React.FC<DeploymentsTableProps> = ({
   getStateColor
 }) => {
   const navigate = useNavigate();
+  const [showAll, setShowAll] = useState(false);
 
   return (
     <div className="bg-white border border-gray-200 rounded-xl overflow-hidden flex flex-col shadow-sm">
@@ -24,9 +25,14 @@ export const DeploymentsTable: React.FC<DeploymentsTableProps> = ({
         <h4 className="text-sm font-semibold text-black flex items-center gap-2">
           <Zap size={14} className="text-yellow-500" /> Recent Deployments
         </h4>
-        <button className="text-xs text-gray-500 hover:text-black transition-colors flex items-center gap-1">
-          Show all <ArrowRight size={12} />
-        </button>
+        {deployments.length > 4 && (
+          <button
+            onClick={() => setShowAll(!showAll)}
+            className="text-xs text-gray-500 hover:text-black transition-colors"
+          >
+            {showAll ? 'Show fewer' : `Show all ${deployments.length}`}
+          </button>
+        )}
       </div>
       <div className="flex-1 overflow-auto max-h-[400px]">
         <table className="w-full text-left text-sm">
@@ -43,7 +49,7 @@ export const DeploymentsTable: React.FC<DeploymentsTableProps> = ({
               <tr>
                 <td colSpan={4} className="px-5 py-8 text-center text-xs text-gray-400">No deployments found</td>
               </tr>
-            ) : deployments.slice(0, 4).map(dep => (
+            ) : deployments.slice(0, showAll ? undefined : 4).map(dep => (
               <tr key={dep.id} className="hover:bg-gray-50 transition-colors group">
                 <td className="px-5 py-3">
                   <div className="flex items-center gap-2">
@@ -66,7 +72,7 @@ export const DeploymentsTable: React.FC<DeploymentsTableProps> = ({
                       return isFailed && (
                       <motion.button
                         onClick={() => navigate(`/auto-medic?deploymentId=${dep.id}`)}
-                        title="Run Auto-Medic"
+                        title="Open in Auto-Medic"
                         animate={{
                           boxShadow: [
                             "0 0 0 0 rgba(239, 68, 68, 0)",

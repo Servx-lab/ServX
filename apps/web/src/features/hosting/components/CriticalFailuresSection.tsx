@@ -1,5 +1,5 @@
-import React from 'react';
-import { Activity, ExternalLink, ShieldAlert, Clock, Layout } from 'lucide-react';
+import React, { useState } from 'react';
+import { Activity, ShieldAlert, Clock, Layout } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { useGlobalFailures } from '../hooks';
 import { Badge } from '@/components/ui/badge';
@@ -16,6 +16,13 @@ import {
   AWSLogo
 } from '../constants/providerLogos';
 
+// Failed deployments are stored with the path "<provider> - <service>"; API errors with the request path
+const describeIncident = (incident: { method: string; path: string }) => {
+  if (incident.method !== 'DEPLOY') return { provider: 'ServX API', name: `${incident.method} ${incident.path}` };
+  const [provider, ...name] = incident.path.split(' - ');
+  return { provider, name: name.join(' - ') };
+};
+
 interface CriticalFailuresSectionProps {
   timeAgo: (ts: number) => string;
   getStateColor: (state: string) => string;
@@ -26,7 +33,8 @@ export const CriticalFailuresSection: React.FC<CriticalFailuresSectionProps> = (
   getStateColor 
 }) => {
   const navigate = useNavigate();
-  const { data, isLoading } = useGlobalFailures();
+  const { data, isLoading, isError } = useGlobalFailures();
+  const [showAll, setShowAll] = useState(false);
   const failures = data?.history || [];
 
   const getProviderIcon = (provider: string) => {
@@ -59,16 +67,20 @@ export const CriticalFailuresSection: React.FC<CriticalFailuresSectionProps> = (
              <Activity className="animate-spin text-red-200 w-8 h-8" />
              <span className="text-[10px] uppercase tracking-widest text-gray-400 font-medium">Synchronizing History...</span>
           </div>
+        ) : isError ? (
+          <p className="py-20 text-center text-xs text-gray-500">Could not load incidents.</p>
         ) : failures.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-20 text-center">
             <div className="w-16 h-16 rounded-full bg-green-50 flex items-center justify-center mb-4">
               <Activity className="text-green-500 w-8 h-8 animate-pulse" />
             </div>
-            <p className="text-xs font-bold text-gray-600 uppercase tracking-widest">All Systems Nominal</p>
-            <p className="text-[10px] text-gray-400 mt-2 px-6 leading-relaxed">No historical critical incidents detected across connected providers.</p>
+            <p className="text-xs font-bold text-gray-600 uppercase tracking-widest">No incidents</p>
+            <p className="text-[10px] text-gray-400 mt-2 px-6 leading-relaxed">No failed deployments or critical errors recorded.</p>
           </div>
         ) : (
-          failures.slice(0, 4).map((fail, idx) => (
+          failures.slice(0, showAll ? undefined : 4).map((fail, idx) => {
+            const { provider, name } = describeIncident(fail);
+            return (
             <motion.div 
               key={fail.id}
               initial={{ opacity: 0, x: 20 }}
@@ -79,11 +91,11 @@ export const CriticalFailuresSection: React.FC<CriticalFailuresSectionProps> = (
               <div className="flex items-center justify-between mb-3">
                 <div className="flex items-center gap-2">
                    <div className="p-1.5 rounded bg-white border border-gray-100 shadow-sm group-hover:border-red-100 transition-colors flex items-center justify-center">
-                      {getProviderIcon(fail.provider)}
+                      {getProviderIcon(provider)}
                    </div>
                    <div className="flex flex-col">
-                      <span className="text-[10px] font-bold uppercase text-gray-400 tracking-wider leading-none">{fail.provider}</span>
-                      <span className="text-[11px] font-extrabold text-black mt-1 uppercase tracking-tight">{fail.path?.split('/')[1] || fail.project_name || 'System Root'}</span>
+                      <span className="text-[10px] font-bold uppercase text-gray-400 tracking-wider leading-none">{provider}</span>
+                      <span className="text-[11px] font-extrabold text-black mt-1 uppercase tracking-tight">{name}</span>
                    </div>
                 </div>
                 <Badge variant="outline" className={`text-[9px] font-bold px-1.5 py-0 ${getStateColor(fail.severity || 'ERROR')}`}>
@@ -106,20 +118,6 @@ export const CriticalFailuresSection: React.FC<CriticalFailuresSectionProps> = (
                   <TooltipProvider>
                     <Tooltip>
                       <TooltipTrigger asChild>
-                        <a 
-                          href={fail.deployment_url || '#'} 
-                          target="_blank" 
-                          rel="noopener noreferrer"
-                          className="w-8 h-8 rounded-full bg-white border border-gray-100 flex items-center justify-center text-gray-400 hover:text-blue-500 hover:border-blue-200 transition-all"
-                        >
-                          <ExternalLink size={12} />
-                        </a>
-                      </TooltipTrigger>
-                      <TooltipContent><p className="text-[10px]">Open Deployment URL</p></TooltipContent>
-                    </Tooltip>
-
-                    <Tooltip>
-                      <TooltipTrigger asChild>
                         <Button 
                           size="sm" 
                           variant="ghost" 
@@ -135,14 +133,15 @@ export const CriticalFailuresSection: React.FC<CriticalFailuresSectionProps> = (
                 </div>
               </div>
             </motion.div>
-          ))
+            );
+          })
         )}
       </div>
       
-      {failures.length > 0 && (
+      {failures.length > 4 && (
         <div className="p-3 bg-gray-50/50 border-t border-gray-100 flex justify-center">
-           <button className="text-[10px] font-bold text-gray-400 hover:text-red-500 transition-colors uppercase tracking-widest flex items-center gap-2">
-              <Layout size={10} /> Full Security Audit Log
+           <button onClick={() => setShowAll(!showAll)} className="text-[10px] font-bold text-gray-400 hover:text-red-500 transition-colors uppercase tracking-widest flex items-center gap-2">
+              <Layout size={10} /> {showAll ? 'Show fewer' : `Show all ${failures.length}`}
            </button>
         </div>
       )}

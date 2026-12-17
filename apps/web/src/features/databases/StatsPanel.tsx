@@ -9,6 +9,7 @@ interface StatsPanelProps {
 export function StatsPanel({ connectionId }: StatsPanelProps) {
   const [stats, setStats] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     let mounted = true;
@@ -18,9 +19,11 @@ export function StatsPanel({ connectionId }: StatsPanelProps) {
         const { stats: resStats } = await getStats(connectionId);
         if (mounted) {
           setStats(resStats);
+          setFailed(false);
         }
       } catch (err) {
         console.error('Failed to fetch stats', err);
+        if (mounted) setFailed(true);
       } finally {
         if (mounted) {
           setLoading(false);
@@ -45,7 +48,16 @@ export function StatsPanel({ connectionId }: StatsPanelProps) {
     );
   }
 
-  if (!stats) return null;
+  if (!stats) {
+    return (
+      <div className="px-4 py-2 border-b border-border/50 text-xs text-muted-foreground">Could not load server metrics.</div>
+    );
+  }
+
+  // Firebase and Supabase only return a note: there are no numbers to call live
+  const hasNumbers = [stats.uptime, stats.totalConnections, stats.memoryUsedBytes, stats.storageUsedBytes, stats.queryCount].some(
+    (v) => v !== undefined && v !== null
+  );
 
   const formatUptime = (seconds?: number) => {
     if (!seconds) return '-';
@@ -64,16 +76,15 @@ export function StatsPanel({ connectionId }: StatsPanelProps) {
 
   return (
     <div className="flex flex-wrap items-center gap-6 px-4 py-2 border-b border-border/50 text-xs bg-muted/20">
-      {/* Live Indicator */}
-      <div className="flex items-center gap-2 font-medium">
-        <span className="relative flex h-2 w-2">
-          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
-          <span className="relative inline-flex rounded-full h-2 w-2 bg-green-500"></span>
-        </span>
-        Live Metrics
-      </div>
-
-      <div className="w-px h-4 bg-border"></div>
+      {hasNumbers && (
+        <>
+          <div className="flex items-center gap-2 font-medium">
+            <span className={`inline-flex rounded-full h-2 w-2 ${failed ? 'bg-amber-500' : 'bg-green-500'}`}></span>
+            {failed ? 'Last refresh failed' : 'Server metrics'}
+          </div>
+          <div className="w-px h-4 bg-border"></div>
+        </>
+      )}
 
       {stats.version && (
         <div className="flex items-center gap-1.5 text-muted-foreground" title="Database Version">

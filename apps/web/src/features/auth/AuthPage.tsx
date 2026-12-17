@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { 
     Github, 
@@ -63,11 +63,8 @@ const AuthPage = () => {
     const handleGitHubLogin = async () => {
         setIsLoading(true);
         try {
+            // Leaves for GitHub; the result is only known once GitHub sends the user back
             await signInWithGitHub();
-            toast({
-                title: "Welcome aboard",
-                description: "GitHub connected successfully.",
-            });
         } catch (error: any) {
             toast({
                 variant: "destructive",
@@ -214,7 +211,7 @@ const AuthPage = () => {
                     <div className="mt-6 flex items-start gap-2 text-xs text-zinc-600 bg-zinc-50 p-3 rounded-lg border border-zinc-200/80">
                         <AlertCircle className="h-4 w-4 text-orizons-teal shrink-0 mt-0.5" />
                         <p>
-                            We request <span className="text-zinc-900 font-semibold">read-only access</span> to your repositories initially. You can manage integration settings later.
+                            GitHub will ask you to give ServX <span className="text-zinc-900 font-semibold">read and write access</span> to your public and private repositories. You can disconnect GitHub at any time.
                         </p>
                     </div>
 
@@ -222,7 +219,7 @@ const AuthPage = () => {
 
                 <div className="mt-8 text-center">
                     <p className="text-xs text-zinc-500 font-medium">
-                        By continuing, you agree to our Terms of Service and Privacy Policy.
+                        By continuing, you agree to our <Link to="/terms" className="underline hover:text-zinc-900">Terms of Service</Link> and <Link to="/privacy" className="underline hover:text-zinc-900">Privacy Policy</Link>.
                     </p>
                 </div>
             </motion.div>

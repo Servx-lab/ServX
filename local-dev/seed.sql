@@ -1119,3 +1119,17 @@ SET resolved = title NOT IN (
     'SPF Record Configured with SoftFail (~all) Instead of Strict (-all)'
 )
 WHERE user_id = '8f14e45f-ceea-467a-9c1e-2d3bfb4d1a11';
+
+-- Spread the demo findings over the last months so the open-findings chart has a history to draw.
+-- The updated_at trigger would overwrite the resolved dates, so it is off for this one statement.
+ALTER TABLE public.exposure_findings DISABLE TRIGGER trigger_exposure_findings_updated_at;
+UPDATE public.exposure_findings f
+SET created_at = now() - make_interval(days => 12 * n.rank::int),
+    updated_at = CASE WHEN f.resolved THEN now() - make_interval(days => 5 * n.rank::int) ELSE now() END
+FROM (
+    SELECT id, row_number() OVER (ORDER BY id) AS rank
+    FROM public.exposure_findings
+    WHERE user_id = '8f14e45f-ceea-467a-9c1e-2d3bfb4d1a11'
+) n
+WHERE f.id = n.id;
+ALTER TABLE public.exposure_findings ENABLE TRIGGER trigger_exposure_findings_updated_at;

@@ -123,6 +123,7 @@ export const DatabaseController = ({ initialSource }: DatabaseControllerProps) =
       if (!selectedSource || !selectedDatabase) return;
       
       setSelectedCollection(colName);
+      setExplorerDocuments([]);
       setLoadingDocuments(true);
       try {
           const res = await apiClient.post(`/db/explore/documents`, { 
@@ -253,7 +254,7 @@ export const DatabaseController = ({ initialSource }: DatabaseControllerProps) =
              {selectedSource ? (
                  <>
                      {/* Stats Panel */}
-                     <StatsPanel connectionId={selectedSource} />
+                     <StatsPanel key={selectedSource} connectionId={selectedSource} />
                      
                      {/* Database Selection Bar */}
                      <div className="flex items-center gap-1 px-4 py-2 border-b border-border/50 overflow-x-auto flex-none bg-muted/10">

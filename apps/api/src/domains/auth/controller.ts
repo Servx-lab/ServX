@@ -7,6 +7,7 @@ import {
 } from './service';
 import { prefetchHostingStatuses } from '../connections/service';
 import { cacheDelPattern, getRedisClient } from '../../core/services/redisCache';
+import { isIP } from 'node:net';
 import { userGhCachePattern } from '../github/controller';
 import { getDeviceFingerprint } from '../../core/services/deviceTrust';
 
@@ -17,25 +18,27 @@ function isMissingNetHttpPostError(error: unknown): boolean {
 
 function getDeviceNameFromUA(ua: string): string {
   if (/windows/i.test(ua)) {
-    return 'Chrome on Windows';
+    return 'Windows computer';
   } else if (/macintosh/i.test(ua)) {
-    return 'Safari on macOS';
+    return 'Mac';
   } else if (/iphone|ipad/i.test(ua)) {
     return 'Mobile Device (iOS)';
   } else if (/android/i.test(ua)) {
     return 'Mobile Device (Android)';
   } else if (/linux/i.test(ua)) {
-    return 'Linux Desktop';
+    return 'Linux computer';
   }
   return 'Web Browser';
 }
 
+const PRIVATE_IP = /^(::1$|::ffff:|f[cd]|fe80|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/i;
+
 /** Best-effort city and ISP for the approval prompt. */
 async function lookUpLocation(clientIp: string): Promise<{ location?: string; isp?: string }> {
   try {
-    const isLocal = clientIp === '::1' || clientIp === '127.0.0.1' || clientIp.startsWith('192.168.') || clientIp.startsWith('10.');
-    const url = isLocal ? 'http://ip-api.com/json/' : `http://ip-api.com/json/${clientIp}`;
-    const { data } = await axios.get(url, { timeout: 3000 });
+    // For a private address the service would answer with this server's own city
+    if (!isIP(clientIp) || PRIVATE_IP.test(clientIp)) return {};
+    const { data } = await axios.get(`http://ip-api.com/json/${clientIp}`, { timeout: 3000 });
     if (data?.status !== 'success') return {};
     return {
       location: data.city && data.regionName ? `${data.city}, ${data.regionName}` : undefined,
@@ -82,7 +85,9 @@ export async function syncUser(req: any, res: any, next: any): Promise<void> {
     if (deviceError) throw deviceError;
 
     const device = devices.find((d: any) => d.device_fingerprint === fingerprint);
-    const clientIp = String(req.ip || req.socket.remoteAddress || 'Unknown IP');
+    // Render puts Cloudflare in front of the API, and Cloudflare sets this header itself.
+    // shortcut: anywhere without Cloudflare a caller could fake it, switch to `trust proxy` if the API moves.
+    const clientIp = String(req.headers['cf-connecting-ip'] || req.ip || req.socket.remoteAddress || 'Unknown IP');
 
     if (device?.status === 'DENIED') {
       res.status(403).json({ error: 'device_denied', message: 'Access from this device has been explicitly denied.' });

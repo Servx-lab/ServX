@@ -5,7 +5,7 @@ import {
   fetchRepos,
   getGithubToken,
   refreshGithubToken,
-  updateCollaboratorRole as updateCollaboratorRoleService,
+  fetchCollaborators,
 } from './service';
 import { supabaseAdmin } from '../../utils/supabaseAdmin';
 import { cacheGet, cacheSet } from '../../core/services/redisCache';
@@ -216,31 +216,11 @@ export async function getGitHubStatus(req: any, res: any, next: any): Promise<vo
   }
 }
 
-export async function updateCollaboratorRole(req: any, res: any, next: any): Promise<void> {
-  const uid = req.user?.uid;
-
-  if (!uid) {
-    next(new AuthError('Missing authenticated user context'));
-    return;
-  }
-
-  const { repoName, githubUsername, status } = req.body || {};
-
-  if (!repoName || !githubUsername || !status) {
-    next(new ValidationError('Missing required fields'));
-    return;
-  }
-
+/** Who can access a repository, straight from GitHub: never cached, because it is a security answer. */
+export async function getCollaborators(req: any, res: any, next: any): Promise<void> {
   try {
-    await handleGithubRequest(uid, (token) => 
-      updateCollaboratorRoleService(token, repoName, githubUsername, status)
-    );
-    const permission = status === 'locked' ? 'pull' : 'push';
-
-    res.json({
-      success: true,
-      message: `Successfully updated ${githubUsername} to ${permission} access.`,
-    });
+    const { owner, repo } = req.params;
+    res.json(await handleGithubRequest(req.user.uid, (token) => fetchCollaborators(token, owner, repo)));
   } catch (error) {
     next(error);
   }

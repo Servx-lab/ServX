@@ -15,7 +15,7 @@ import { cn } from '@/lib/utils';
 import { DatabaseLogo } from './DatabaseLogo';
 import apiClient from '@/lib/apiClient';
 
-type Provider = 'Firebase' | 'MongoDB' | 'Supabase' | 'MySQL' | 'PostgreSQL' | 'AWS RDS' | 'Oracle' | 'Redis' | 'MariaDB' | 'Vercel';
+type Provider = 'Firebase' | 'MongoDB' | 'Supabase' | 'MySQL' | 'PostgreSQL' | 'AWS RDS' | 'Oracle' | 'Redis' | 'MariaDB';
 
 interface DatabaseConfig {
   apiKey?: string;
@@ -33,7 +33,6 @@ interface DatabaseConfig {
   host?: string;
   serviceName?: string;
   serviceAccountJson?: string;
-  token?: string; // For Vercel PAT
 }
 
 const AddDatabaseForm = ({ onSuccess }: { onSuccess?: () => void }) => {
@@ -57,7 +56,6 @@ const AddDatabaseForm = ({ onSuccess }: { onSuccess?: () => void }) => {
     { id: 'Oracle' },
     { id: 'Redis' },
     { id: 'MariaDB' },
-    { id: 'Vercel' },
   ];
 
   const handleInputChange = (field: keyof DatabaseConfig, value: string) => {
@@ -115,23 +113,13 @@ const AddDatabaseForm = ({ onSuccess }: { onSuccess?: () => void }) => {
                 }
             }
 
-            let endpoint = '/connections';
-            let payload: any = {
+            const payload = {
                 name: connectionName,
                 provider: selectedProvider,
                 config: formData
             };
 
-            // Custom handling for Vercel
-            if (selectedProvider === 'Vercel') {
-                endpoint = '/connections/vercel';
-                payload = {
-                    name: connectionName,
-                    token: formData.token
-                };
-            }
-
-            const res = await apiClient.post(endpoint, payload);
+            const res = await apiClient.post('/connections', payload);
             
             if (res.status !== 201 && res.status !== 200) {
                 throw new Error('Failed to save connection');
@@ -153,15 +141,6 @@ const AddDatabaseForm = ({ onSuccess }: { onSuccess?: () => void }) => {
 
     setIsTesting(true);
     setError(null);
-
-    // If it's Vercel, we can't test using the database ping, skipping or custom testing
-    if (selectedProvider === 'Vercel') {
-        // Just mock success for now as it's not a DB adapter
-        await new Promise(r => setTimeout(r, 500));
-        setIsTesting(false);
-        setTestSuccess(true);
-        return;
-    }
 
     try {
         const res = await apiClient.post('/db/test-connection', {
@@ -225,7 +204,7 @@ const AddDatabaseForm = ({ onSuccess }: { onSuccess?: () => void }) => {
               {jsonMasked && (
                 <div className="absolute top-2 right-3 flex items-center gap-1 text-[10px] text-blue-500 pointer-events-none">
                   <ShieldCheck size={10} />
-                  SECURED
+                  HIDDEN
                 </div>
               )}
             </div>
@@ -294,23 +273,6 @@ const AddDatabaseForm = ({ onSuccess }: { onSuccess?: () => void }) => {
               : `${selectedProvider?.toLowerCase()}://user:pass@host:port/db`,
             type: "password",
           })
-        );
-      case 'Vercel':
-        return (
-          <div className="space-y-4">
-            {renderInput({ label: "Vercel Personal Access Token", field: "token", type: "password", placeholder: "vk1_..." })}
-            <div className="bg-gray-50 border border-gray-200 rounded-lg p-4 space-y-2">
-                <p className="text-xs font-semibold text-gray-500 uppercase tracking-widest flex items-center gap-2">
-                   <HelpCircle size={12} className="text-blue-500" /> 
-                   How to get your token
-                </p>
-                <div className="text-[11px] text-gray-500 leading-relaxed space-y-1.5 list-decimal list-inside pl-1">
-                    <p>1. Click your profile picture in the top right of Vercel and select <span className="text-black">Account Settings</span>.</p>
-                    <p>2. Click <span className="text-black">Tokens</span> in the left sidebar menu.</p>
-                    <p>3. Click <span className="text-black">Create</span>, name it "ServX Dashboard", and it will give you a single long token (e.g., vk1_...).</p>
-                </div>
-            </div>
-          </div>
         );
       default:
         return null;

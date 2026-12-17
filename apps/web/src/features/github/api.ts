@@ -1,6 +1,6 @@
 import apiClient from '@/lib/apiClient';
 import type { RepoSummary } from '@servx/types';
-import type { Repository, RepoDetails, Commit } from './types';
+import type { Repository, RepoDetails, Commit, Collaborator } from './types';
 
 export interface GitHubConnectionStatus {
   connected: boolean;
@@ -59,10 +59,7 @@ export async function disconnectGitHub(): Promise<void> {
   await apiClient.post('/auth/github/disconnect');
 }
 
-export async function updateCollaboratorRole(
-  repoName: string,
-  githubUsername: string,
-  status: 'locked' | 'unlocked',
-): Promise<void> {
-  await apiClient.post('/github/collaborator/role', { repoName, githubUsername, status });
+export async function getCollaborators(repoFullName: string): Promise<Collaborator[]> {
+  const res = await apiClient.get(`/github/repos/${repoFullName}/collaborators`);
+  return res.data;
 }

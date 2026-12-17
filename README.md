@@ -115,7 +115,7 @@ All principal navigation routes managed securely within `apps/web/src/App.tsx`:
 | `/auth/v1/callback` | OAuth redirect callback handler | Public |
 | `/privacy` | Privacy & usage policies | Public |
 | `/terms` | Terms of Service agreements | Public |
-| `/sdk-test` | Development playground and SDK verification | Public |
+| `/sdk-test` | Development playground and SDK verification | Local development only |
 | `/onboarding` | Mandatory onboarding step for new users | Protected |
 | `/settings/connections` | Encryption Vault configurations | Protected |
 | `/bridge` | Link GitHub profiles for Google login users | Protected |
@@ -149,7 +149,7 @@ All backend control plane endpoints mapped within `apps/api/src/app.ts`:
 * `POST /api/github/link` – Connect a new GitHub installation.
 * `GET /api/github/repos` – Fetch user-accessible repositories.
 * `GET /api/github/repos/:owner/:repo/details` – Retrieve repo structure and vulnerability scans.
-* `POST /api/github/collaborator/role` – Update user privilege scopes in the target repo.
+* `GET /api/github/repos/:owner/:repo/collaborators` – List who can access the target repo and their role.
 
 ### 🗄️ Database Operations
 * `GET /api/db/explore/databases` – Enumerate configured databases.

@@ -291,7 +291,7 @@ const GitHubIntegration = () => {
                                 onClick={() => setIsAccessPanelOpen(true)}
                                 className="flex items-center gap-2 px-4 py-2 rounded-lg bg-blue-50 text-blue-600 hover:bg-blue-100 border border-blue-200 transition-colors text-sm font-medium"
                             >
-                                <Shield className="w-4 h-4" /> Manage Access
+                                <Shield className="w-4 h-4" /> View Access
                             </button>
                         )}
                         <a href={repoDetails.html_url} target="_blank" rel="noreferrer" className="flex items-center gap-2 px-4 py-2 rounded-lg bg-gray-50 hover:bg-gray-100 border border-gray-200 transition-colors text-sm font-medium text-black">
@@ -579,8 +579,6 @@ const GitHubIntegration = () => {
                     >
                         <RepositoryAccess 
                             repoName={repoDetails.full_name} 
-                            ownerLogin={repoDetails.owner?.login}
-                            contributors={repoDetails.contributors || []} 
                             onClose={() => setIsAccessPanelOpen(false)}
                         />
                     </motion.div>

@@ -70,14 +70,14 @@ Keep the dashboard open side-by-side with your terminal. Here is the exact seque
 
 1. **Initial State (Unverified)**:
    - Target Repository is selected. 
-   - Status bar shows **SYSTEM OPERATIONAL** (or **MAINTENANCE MODE** if preset), but the **Master Toggle (Kill Switch) is completely disabled**.
+   - Status bar shows **MAINTENANCE MODE OFF** (or **MAINTENANCE MODE** if preset), but the **Master Toggle (Kill Switch) is completely disabled**.
    - Stepper displays 3 hollow gray circles. Hovering over the Master Switch shows the tooltip: *"Pending E2E Verification Handshake"*.
 2. **Terminal Executes Step 1**:
    - The first step *"CLI Authenticated"* changes from a gray hollow circle to a blue loading spinner, then instantly ticks to a **green checkmark**.
 3. **Terminal Executes Step 2**:
    - The second step *"Environment Scanned"* changes to a loading spinner, then ticks to a **green checkmark**.
 4. **Terminal Executes Step 3 (Firewall check)**:
-   - The third step *"Persistent Link Active"* goes loading, and holds for exactly 3 seconds.
+   - The third step *"Connection Tested"* goes loading, and holds for exactly 3 seconds.
    - Once completed, the third box ticks to a **green checkmark**.
    - The Master Toggle (Kill Switch) instantly **unlocks (is no longer disabled)** and the tooltip disappears, giving you full command plane authority!
 
