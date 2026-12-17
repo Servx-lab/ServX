@@ -2,16 +2,20 @@ import React, { useState, useEffect } from 'react';
 import {
   User,
   Loader2,
-  ShieldCheck,
+  ShieldAlert,
   Smartphone,
   Laptop,
-  ShieldAlert,
-  Pencil,
   ExternalLink,
-  Key,
-  Trash2
+  Trash2,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { PageLayout } from '@/components/layout/PageLayout';
+import { EmptySheet, Panel, Status } from '@/components/drawing';
+import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
 import apiClient from '@/lib/apiClient';
 import { supabase } from '@/lib/supabase';
@@ -21,35 +25,36 @@ import { claimMainDevice } from '@/features/auth/api';
 import { approveDeviceApi, revokeDeviceApi } from '@/features/admin/api';
 import { connectHostingProvider, getConnections } from '@/features/hosting/api';
 
+// Provider logos keep their brand colours; the monochrome ones follow the ink so they show on both sheets.
 const VercelLogo = () => (
-  <svg viewBox="0 0 1155 1000" fill="none" className="w-8 h-8 fill-black">
-    <path d="M577.344 0L1154.69 1000H0L577.344 0Z" />
+  <svg viewBox="0 0 1155 1000" fill="none" aria-hidden className="h-4 w-4 text-foreground">
+    <path d="M577.344 0L1154.69 1000H0L577.344 0Z" fill="currentColor" />
   </svg>
 );
 
 const DigitalOceanLogo = () => (
-  <svg viewBox="0 0 24 24" fill="none" className="w-8 h-8 text-[#0080FF]">
+  <svg viewBox="0 0 24 24" fill="none" aria-hidden className="h-5 w-5 text-[#0080FF]">
     <path d="M12 12H16V16H12V12Z" fill="currentColor"/>
     <path fillRule="evenodd" clipRule="evenodd" d="M4 4H10V10H4V4ZM14 4H20V10H14V4ZM4 14H10V20H4V14Z" fill="currentColor"/>
   </svg>
 );
 
 const RenderLogo = () => (
-  <svg viewBox="0 0 24 24" fill="none" className="w-8 h-8 text-black">
-     <path d="M19.3333 13.3333H4.66667V20H19.3333V13.3333Z" fill="black" fillOpacity="0.9"/>
-     <path d="M19.3333 4H4.66667V10.6667H19.3333V4Z" fill="black" fillOpacity="0.5"/>
+  <svg viewBox="0 0 24 24" fill="none" aria-hidden className="h-5 w-5 text-foreground">
+     <path d="M19.3333 13.3333H4.66667V20H19.3333V13.3333Z" fill="currentColor" fillOpacity="0.9"/>
+     <path d="M19.3333 4H4.66667V10.6667H19.3333V4Z" fill="currentColor" fillOpacity="0.5"/>
   </svg>
 );
 
 const RailwayLogo = () => (
-  <svg viewBox="0 0 24 24" fill="none" className="w-8 h-8 text-black">
+  <svg viewBox="0 0 24 24" fill="none" aria-hidden className="h-5 w-5 text-foreground">
     <rect x="4" y="4" width="16" height="16" rx="2" stroke="currentColor" strokeWidth="2"/>
     <path d="M8 8L16 16M16 8L8 16" stroke="currentColor" strokeWidth="2"/>
   </svg>
 );
 
 const FlyLogo = () => (
-  <svg viewBox="0 0 24 24" fill="none" className="w-8 h-8 text-purple-600">
+  <svg viewBox="0 0 24 24" fill="none" aria-hidden className="h-5 w-5 text-purple-600">
      <path d="M12 2L2 7L12 12L22 7L12 2Z" fill="currentColor" fillOpacity="0.5"/>
      <path d="M2 17L12 22L22 17" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
      <path d="M2 12L12 17L22 12" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
@@ -66,11 +71,30 @@ const INTEGRATIONS = [
 ];
 type Integration = (typeof INTEGRATIONS)[number];
 
+type SettingsTab = 'profile' | 'integrations' | 'security';
+
+/** A labelled form field: label above, optional hint under. */
+const Field = ({ id, label, hint, className, children }: { id: string; label: string; hint?: React.ReactNode; className?: string; children: React.ReactNode }) => (
+  <div className={cn('space-y-1.5', className)}>
+    <Label htmlFor={id}>{label}</Label>
+    {children}
+    {hint && <p className="font-mono text-[11px] text-muted-foreground">{hint}</p>}
+  </div>
+);
+
+/** An input with a fixed mono prefix such as the profile URL, styled like Input. */
+const PrefixInput = ({ id, prefix, ...props }: { prefix: string } & React.ComponentProps<'input'>) => (
+  <div className="flex h-10 overflow-hidden rounded-md border border-input bg-card focus-within:border-foreground focus-within:ring-1 focus-within:ring-ring">
+    <span className="flex shrink-0 select-none items-center border-r bg-secondary px-3 font-mono text-[12px] text-muted-foreground">{prefix}</span>
+    <input id={id} type="text" className="h-full min-w-0 flex-1 bg-transparent px-3 text-sm outline-none placeholder:text-muted-foreground" {...props} />
+  </div>
+);
+
 const SettingsPage = () => {
   const { user, logout } = useAuth();
   const { toast } = useToast();
 
-  const [activeTab, setActiveTab] = useState<'profile' | 'integrations' | 'security'>('profile');
+  const [activeTab, setActiveTab] = useState<SettingsTab>('profile');
 
   // New Profile State
   const [fullName, setFullName] = useState('');
@@ -294,396 +318,344 @@ const SettingsPage = () => {
 
   if (loading) {
     return (
-      <div className="flex min-h-full items-center justify-center bg-background">
-        <Loader2 className="w-8 h-8 animate-spin text-gray-500" />
-      </div>
+      <PageLayout title="Settings">
+        <div className="grid flex-1 place-items-center" role="status" aria-label="Loading settings">
+          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+        </div>
+      </PageLayout>
     );
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-col overflow-y-auto bg-background p-5 text-slate-900 no-scrollbar md:p-7 animate-in fade-in duration-300">
-
-      {/* Settings Inline Navbar */}
-      <div className="mb-6 flex w-full justify-start border-b border-border/70">
-          <div className="flex gap-8">
-              <button
-                  onClick={() => setActiveTab('profile')}
-                  className={`pb-4 text-sm font-bold transition-all ${activeTab === 'profile' ? 'border-b-2 border-black text-black' : 'text-gray-400 hover:text-gray-600'}`}
-              >
-                  Profile Details
-              </button>
-              <button
-                  onClick={() => setActiveTab('integrations')}
-                  className={`pb-4 text-sm font-bold transition-all ${activeTab === 'integrations' ? 'border-b-2 border-black text-black' : 'text-gray-400 hover:text-gray-600'}`}
-              >
-                  Integrations
-              </button>
-              <button
-                  onClick={() => setActiveTab('security')}
-                  className={`pb-4 text-sm font-bold transition-all ${activeTab === 'security' ? 'border-b-2 border-black text-black' : 'text-gray-400 hover:text-gray-600'}`}
-              >
-                  Security & Devices
-              </button>
-          </div>
-      </div>
-
-      <div className="mx-auto w-full max-w-5xl space-y-6 pb-10">
+    <PageLayout title="Settings" subtitle="Your profile, provider API keys and the devices that can sign in.">
+      <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as SettingsTab)} className="animate-sheet-in">
+        <TabsList className="no-scrollbar flex w-full justify-start overflow-x-auto">
+          <TabsTrigger value="profile">Profile Details</TabsTrigger>
+          <TabsTrigger value="integrations">Integrations</TabsTrigger>
+          <TabsTrigger value="security">Security & Devices</TabsTrigger>
+        </TabsList>
 
         {/* --- PROFILE TAB --- */}
-        {activeTab === 'profile' && (
-            <div className="animate-in slide-in-from-bottom-4 duration-500">
-                <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-                    
-                    {/* Basic Information Block */}
-                    <div className="lg:col-span-2 border border-gray-100 rounded-3xl p-8 space-y-6">
-                        <div className="mb-6">
-                            <h2 className="text-xl font-bold text-black mb-1">Basic Information</h2>
-                            <p className="text-xs text-gray-500">The name and email on your ServX account</p>
-                        </div>
-
-                        <div className="space-y-4">
-                            <div>
-                                <label className="block text-sm font-bold text-black mb-1">Full Name</label>
-                                <input 
-                                    type="text"
-                                    value={fullName}
-                                    onChange={e => setFullName(e.target.value)}
-                                    placeholder="e.g. John Doe"
-                                    className="w-full h-12 px-4 rounded-xl border border-gray-200 focus:border-gray-900 focus:ring-1 focus:ring-gray-900 outline-none transition-all text-sm bg-gray-50/50"
-                                />
-                            </div>
-                            <div>
-                                <label className="block text-sm font-bold text-black mb-1">Email</label>
-                                <div className="flex gap-2">
-                                    <input 
-                                        type="email"
-                                        value={email}
-                                        onChange={e => setEmail(e.target.value)}
-                                        placeholder="johndoe@gmail.com"
-                                        className="w-full h-12 px-4 rounded-xl border border-gray-200 focus:border-gray-900 focus:ring-1 focus:ring-gray-900 outline-none transition-all text-sm flex-1 bg-gray-50/50"
-                                    />
-                                    {email.trim().toLowerCase() !== user?.email && (
-                                        <Button onClick={handleChangeEmail} disabled={changingEmail} className="h-12 rounded-xl bg-gray-100 hover:bg-gray-200 text-black border border-gray-200 px-6">
-                                            {changingEmail ? <Loader2 className="w-4 h-4 animate-spin" /> : "Change"}
-                                        </Button>
-                                    )}
-                                </div>
-                                
-                            </div>
-                        </div>
-                    </div>
-
-                    {/* Profile Picture Block */}
-                    <div className="border border-gray-100 rounded-3xl p-8 flex flex-col items-center text-center">
-                        <h2 className="text-xl font-bold text-black mb-1">Profile Picture</h2>
-                        <p className="text-xs text-gray-500 mb-8 max-w-[200px]">Upload a profile picture to personalize your account</p>
-                        
-                        <div 
-                            onClick={handleAvatarClick}
-                            className={`relative group cursor-pointer w-28 h-28 rounded-full border-2 ${uploadingAvatar ? 'border-cyan-500' : 'border-dashed border-gray-300 hover:border-gray-400'} flex items-center justify-center overflow-hidden transition-colors bg-gray-50`}
-                        >
-                            <input 
-                                type="file" 
-                                id="avatar-upload" 
-                                className="hidden" 
-                                accept="image/*" 
-                                onChange={handleFileChange} 
-                                disabled={uploadingAvatar}
-                            />
-                            {user?.photoURL ? (
-                                <img src={user.photoURL} alt="Profile" className={`w-full h-full object-cover ${uploadingAvatar ? 'opacity-50' : ''}`} />
-                            ) : (
-                                <User className={`w-10 h-10 text-gray-400 ${uploadingAvatar ? 'opacity-50' : ''}`} />
-                            )}
-                            
-                            {uploadingAvatar ? (
-                                <div className="absolute inset-0 flex items-center justify-center bg-black/20 backdrop-blur-sm">
-                                    <Loader2 className="w-6 h-6 text-white animate-spin" />
-                                </div>
-                            ) : (
-                                <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center backdrop-blur-sm">
-                                    <span className="text-white text-sm font-bold flex items-center gap-2"><Pencil className="w-3 h-3"/> Edit</span>
-                                </div>
-                            )}
-                        </div>
-                    </div>
-
-                </div>
-
-                {/* Professional Details Block */}
-                <div className="mt-12">
-                    <div className="mb-8">
-                        <h2 className="text-xl font-bold text-black mb-1">Professional Details</h2>
-                        <p className="text-xs text-gray-500">Optional details saved with your account.</p>
-                    </div>
-
-                    <div className="space-y-6 max-w-3xl">
-                        <div>
-                            <label className="block text-sm font-bold text-black mb-1">Professional Headline</label>
-                            <input 
-                                type="text"
-                                value={headline}
-                                onChange={e => setHeadline(e.target.value)}
-                                placeholder="e.g., Senior Product Designer at Google"
-                                className="w-full h-12 px-4 rounded-xl border border-gray-200 focus:border-gray-900 focus:ring-1 focus:ring-gray-900 outline-none transition-all text-sm bg-gray-50/50"
-                            />
-                            <p className="text-[10px] text-gray-400 mt-2 font-medium uppercase tracking-wider">{headline.length}/120 characters</p>
-                        </div>
-
-                        <div>
-                            <label className="block text-sm font-bold text-black mb-1">Bio</label>
-                            <textarea 
-                                value={bio}
-                                onChange={e => setBio(e.target.value)}
-                                placeholder="Tell us about yourself, your interests, and what you are passionate about"
-                                className="w-full h-28 p-4 rounded-xl border border-gray-200 focus:border-gray-900 focus:ring-1 focus:ring-gray-900 outline-none transition-all text-sm resize-none bg-gray-50/50"
-                            />
-                            <p className="text-[10px] text-gray-400 mt-2 font-medium uppercase tracking-wider">{bio.length}/500 characters</p>
-                        </div>
-
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                            <div className="md:col-span-2">
-                                <label className="block text-sm font-bold text-black mb-1">Location</label>
-                                <input 
-                                    type="text"
-                                    value={location}
-                                    onChange={e => setLocation(e.target.value)}
-                                    placeholder="City, Country"
-                                    className="w-full h-12 px-4 rounded-xl border border-gray-200 focus:border-gray-900 focus:ring-1 focus:ring-gray-900 outline-none transition-all text-sm bg-gray-50/50"
-                                />
-                            </div>
-                            <div>
-                                <label className="block text-sm font-bold text-black mb-1">LinkedIn Profile</label>
-                                <div className="flex rounded-xl border border-gray-200 overflow-hidden focus-within:border-gray-900 focus-within:ring-1 focus-within:ring-gray-900 bg-gray-50/50 transition-all h-12">
-                                    <div className="flex items-center px-3 bg-gray-100 border-r border-gray-200 text-gray-500 text-sm select-none shrink-0">
-                                        https://linkedin.com/in/
-                                    </div>
-                                    <input 
-                                        type="text"
-                                        value={linkedin}
-                                        onChange={(e) => {
-                                            let val = e.target.value;
-                                            if (val.includes('linkedin.com/in/')) {
-                                                val = val.split('linkedin.com/in/')[1].split('/')[0] || '';
-                                            } else if (val.includes('linkedin.com/')) {
-                                                val = val.split('linkedin.com/')[1].split('/')[0] || '';
-                                            }
-                                            setLinkedin(val.replace(/\/$/, ''));
-                                        }}
-                                        placeholder="username"
-                                        className="w-full h-full px-3 outline-none text-sm bg-transparent min-w-0"
-                                    />
-                                </div>
-                            </div>
-                            <div>
-                                <label className="block text-sm font-bold text-black mb-1">GitHub Profile</label>
-                                <div className="flex rounded-xl border border-gray-200 overflow-hidden focus-within:border-gray-900 focus-within:ring-1 focus-within:ring-gray-900 bg-gray-50/50 transition-all h-12">
-                                    <div className="flex items-center px-3 bg-gray-100 border-r border-gray-200 text-gray-500 text-sm select-none shrink-0">
-                                        https://github.com/
-                                    </div>
-                                    <input 
-                                        type="text"
-                                        value={github}
-                                        onChange={(e) => {
-                                            let val = e.target.value;
-                                            if (val.includes('github.com/')) {
-                                                val = val.split('github.com/')[1].split('/')[0] || '';
-                                            }
-                                            setGithub(val.replace(/\/$/, ''));
-                                        }}
-                                        placeholder="username"
-                                        className="w-full h-full px-3 outline-none text-sm bg-transparent min-w-0"
-                                    />
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div className="mt-12 pt-8 border-t border-gray-100 flex justify-between">
-                        <Button 
-                            onClick={logout}
-                            variant="outline"
-                            className="text-red-500 border-red-200 hover:bg-red-50 hover:text-red-600 rounded-xl px-8 h-12 text-sm font-bold transition-all"
-                        >
-                            Sign Out
+        <TabsContent value="profile" className="mt-5 space-y-5">
+          <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
+            <div className="min-w-0 space-y-5">
+              <Panel title="Basic Information" description="The name and email on your ServX account">
+                <div className="space-y-4">
+                  <Field id="full-name" label="Full Name">
+                    <Input
+                      id="full-name"
+                      type="text"
+                      value={fullName}
+                      onChange={e => setFullName(e.target.value)}
+                      placeholder="e.g. John Doe"
+                    />
+                  </Field>
+                  <Field id="account-email" label="Email">
+                    <div className="flex gap-2">
+                      <Input
+                        id="account-email"
+                        type="email"
+                        value={email}
+                        onChange={e => setEmail(e.target.value)}
+                        placeholder="johndoe@gmail.com"
+                        className="flex-1"
+                      />
+                      {email.trim().toLowerCase() !== user?.email && (
+                        <Button variant="outline" onClick={handleChangeEmail} disabled={changingEmail} className="shrink-0">
+                          {changingEmail ? <Loader2 className="h-4 w-4 animate-spin" /> : "Change"}
                         </Button>
-                        <Button 
-                            onClick={handleSaveProfile}
-                            disabled={saving}
-                            className="bg-[#0A0A0A] hover:bg-black text-white rounded-xl px-8 h-12 text-sm font-bold shadow-lg shadow-black/5 hover:scale-[1.02] transition-all"
-                        >
-                            {saving ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
-                            Save Profile Details
-                        </Button>
+                      )}
                     </div>
-
+                  </Field>
                 </div>
+              </Panel>
+
+              <Panel title="Professional Details" description="Optional details saved with your account.">
+                <div className="space-y-4">
+                  <Field id="headline" label="Professional Headline" hint={`${headline.length}/120 characters`}>
+                    <Input
+                      id="headline"
+                      type="text"
+                      value={headline}
+                      onChange={e => setHeadline(e.target.value)}
+                      placeholder="e.g., Senior Product Designer at Google"
+                    />
+                  </Field>
+
+                  <Field id="bio" label="Bio" hint={`${bio.length}/500 characters`}>
+                    <Textarea
+                      id="bio"
+                      value={bio}
+                      onChange={e => setBio(e.target.value)}
+                      placeholder="Tell us about yourself, your interests, and what you are passionate about"
+                      className="h-28 resize-none"
+                    />
+                  </Field>
+
+                  <div className="grid gap-4 md:grid-cols-2">
+                    <Field id="location" label="Location" className="md:col-span-2">
+                      <Input
+                        id="location"
+                        type="text"
+                        value={location}
+                        onChange={e => setLocation(e.target.value)}
+                        placeholder="City, Country"
+                      />
+                    </Field>
+                    <Field id="linkedin" label="LinkedIn Profile">
+                      <PrefixInput
+                        id="linkedin"
+                        prefix="linkedin.com/in/"
+                        value={linkedin}
+                        onChange={(e) => {
+                          let val = e.target.value;
+                          if (val.includes('linkedin.com/in/')) {
+                            val = val.split('linkedin.com/in/')[1].split('/')[0] || '';
+                          } else if (val.includes('linkedin.com/')) {
+                            val = val.split('linkedin.com/')[1].split('/')[0] || '';
+                          }
+                          setLinkedin(val.replace(/\/$/, ''));
+                        }}
+                        placeholder="username"
+                      />
+                    </Field>
+                    <Field id="github" label="GitHub Profile">
+                      <PrefixInput
+                        id="github"
+                        prefix="github.com/"
+                        value={github}
+                        onChange={(e) => {
+                          let val = e.target.value;
+                          if (val.includes('github.com/')) {
+                            val = val.split('github.com/')[1].split('/')[0] || '';
+                          }
+                          setGithub(val.replace(/\/$/, ''));
+                        }}
+                        placeholder="username"
+                      />
+                    </Field>
+                  </div>
+                </div>
+              </Panel>
             </div>
-        )}
+
+            <Panel title="Profile Picture" description="Upload a profile picture to personalize your account" className="self-start">
+              <div className="flex flex-col items-center gap-4">
+                <input
+                  type="file"
+                  id="avatar-upload"
+                  className="hidden"
+                  accept="image/*"
+                  onChange={handleFileChange}
+                  disabled={uploadingAvatar}
+                />
+                <button
+                  type="button"
+                  onClick={handleAvatarClick}
+                  disabled={uploadingAvatar}
+                  aria-label="Change profile picture"
+                  className={cn(
+                    'group relative grid h-28 w-28 place-items-center overflow-hidden rounded-full border-2 bg-secondary transition-colors duration-150 hover:border-foreground',
+                    user?.photoURL && !uploadingAvatar ? 'border-line-strong' : uploadingAvatar ? 'border-foreground' : 'border-dashed border-line-strong',
+                  )}
+                >
+                  {user?.photoURL ? (
+                    <img src={user.photoURL} alt="Profile" className={cn('h-full w-full object-cover', uploadingAvatar && 'opacity-50')} />
+                  ) : (
+                    <User className={cn('h-10 w-10 text-muted-foreground', uploadingAvatar && 'opacity-50')} />
+                  )}
+                  {uploadingAvatar ? (
+                    <span className="absolute inset-0 grid place-items-center bg-background/70">
+                      <Loader2 className="h-6 w-6 animate-spin" />
+                    </span>
+                  ) : (
+                    <span className="absolute inset-0 grid place-items-center bg-background/80 text-sm font-medium opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100">
+                      Edit
+                    </span>
+                  )}
+                </button>
+                <Button variant="outline" size="sm" onClick={handleAvatarClick} disabled={uploadingAvatar}>
+                  {uploadingAvatar ? 'Uploading...' : user?.photoURL ? 'Change picture' : 'Upload picture'}
+                </Button>
+              </div>
+            </Panel>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-5">
+            <Button onClick={logout} variant="outline">
+              Sign Out
+            </Button>
+            <Button onClick={handleSaveProfile} disabled={saving}>
+              {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+              Save Profile Details
+            </Button>
+          </div>
+        </TabsContent>
 
         {/* --- INTEGRATIONS TAB --- */}
-        {activeTab === 'integrations' && (
-            <div className="animate-in slide-in-from-bottom-4 duration-500">
-                <div className="mb-8">
-                    <h2 className="text-xl font-bold text-black mb-1">Infrastructure Connections</h2>
-                    <p className="text-xs text-gray-500">Manage your cloud provider integrations. ServX uses them to show your services and deployments and to record failed ones.</p>
-                </div>
+        <TabsContent value="integrations" className="mt-5 space-y-5">
+          <div>
+            <h2 className="text-[15px] font-semibold">Infrastructure Connections</h2>
+            <p className="mt-1 max-w-[70ch] text-[13px] text-muted-foreground">
+              Manage your cloud provider integrations. ServX uses them to show your services and deployments and to record failed ones.
+            </p>
+          </div>
 
-                <div className="space-y-6">
-                    <div className="flex items-center gap-2 border-b border-gray-100 pb-2">
-                        <Key className="w-5 h-5 text-gray-500" />
-                        <h3 className="text-lg font-bold text-black">API Key Connections</h3>
+          <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
+            {INTEGRATIONS.map((integration) => {
+              const { key, dbName, Logo, description, placeholder, tokenUrl } = integration;
+              const isConnected = Boolean(keyCounts[dbName]);
+              const isBusy = isConnecting === key;
+              return (
+                <Panel
+                  key={key}
+                  as="div"
+                  className={cn('flex flex-col', !isConnected && 'border-dashed border-line-strong')}
+                  bodyClassName="flex flex-1 flex-col"
+                  title={
+                    <span className="flex items-center gap-2.5">
+                      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-sm border bg-background"><Logo /></span>
+                      {dbName}
+                    </span>
+                  }
+                  actions={<Status tone={isConnected ? 'approved' : 'neutral'}>{isConnected ? 'Connected' : 'Not connected'}</Status>}
+                >
+                  <p className="mb-4 flex-1 text-sm text-muted-foreground">{description}</p>
+
+                  {isConnected ? (
+                    <Button variant="destructive" onClick={() => handleDisconnectProvider(integration)} disabled={isBusy} className="w-full">
+                      {isBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <><Trash2 className="h-4 w-4" /> Delete API Key</>}
+                    </Button>
+                  ) : (
+                    <div className="space-y-3">
+                      <Input
+                        type="password"
+                        autoComplete="off"
+                        aria-label={`${dbName} API key`}
+                        value={apiKeys[key] || ''}
+                        onChange={(e) => setApiKeys(p => ({ ...p, [key]: e.target.value }))}
+                        placeholder={placeholder}
+                        className="font-mono text-[12px]"
+                      />
+                      <Button onClick={() => handleConnectProvider(integration)} disabled={isBusy || !apiKeys[key]?.trim()} className="w-full">
+                        {isBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : "Connect Key"}
+                      </Button>
+                      <a
+                        href={tokenUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="flex items-center justify-center gap-1 text-xs underline decoration-line-strong underline-offset-4 hover:decoration-foreground"
+                      >
+                        Get Token <ExternalLink className="h-3 w-3" />
+                      </a>
                     </div>
-
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                        {INTEGRATIONS.map((integration) => {
-                            const { key, dbName, Logo, description, placeholder, tokenUrl } = integration;
-                            const isConnected = Boolean(keyCounts[dbName]);
-                            const isBusy = isConnecting === key;
-                            return (
-                                <div key={key} className={`border rounded-3xl p-6 flex flex-col transition-all ${isConnected ? 'border-green-200 bg-green-50/10' : 'border-gray-100 bg-gray-50/30 hover:border-gray-300'}`}>
-                                    <div className="flex justify-between items-start mb-4">
-                                        <Logo />
-                                        <div className={`flex items-center gap-1.5 px-3 py-1 rounded-full border ${isConnected ? 'bg-green-100 border-green-200' : 'bg-gray-100 border-gray-200'}`}>
-                                            <div className={`h-2 w-2 rounded-full ${isConnected ? 'bg-green-600' : 'bg-gray-400'}`} />
-                                            <span className={`text-xs font-bold ${isConnected ? 'text-green-800' : 'text-gray-600'}`}>{isConnected ? 'Connected' : 'Disconnected'}</span>
-                                        </div>
-                                    </div>
-                                    <h4 className="font-bold text-black mb-2">{dbName}</h4>
-                                    <p className="text-sm text-gray-500 mb-6 flex-grow">{description}</p>
-
-                                    {isConnected ? (
-                                        <Button onClick={() => handleDisconnectProvider(integration)} disabled={isBusy} className="w-full bg-white hover:bg-red-50 text-red-600 font-bold rounded-xl h-11 border border-red-200 transition-colors flex items-center justify-center gap-2">
-                                            {isBusy ? <Loader2 className="w-4 h-4 animate-spin" /> : <><Trash2 className="w-4 h-4"/> Delete API Key</>}
-                                        </Button>
-                                    ) : (
-                                        <div className="space-y-3">
-                                            <input
-                                                type="password"
-                                                autoComplete="off"
-                                                aria-label={`${dbName} API key`}
-                                                value={apiKeys[key] || ''}
-                                                onChange={(e) => setApiKeys(p => ({ ...p, [key]: e.target.value }))}
-                                                placeholder={placeholder}
-                                                className="w-full h-11 px-4 rounded-xl border border-gray-200 focus:border-gray-900 outline-none transition-all text-sm font-mono bg-white"
-                                            />
-                                            <Button onClick={() => handleConnectProvider(integration)} disabled={isBusy || !apiKeys[key]?.trim()} className="w-full bg-black hover:bg-gray-800 text-white font-bold rounded-xl h-11">
-                                                {isBusy ? <Loader2 className="w-4 h-4 animate-spin" /> : "Connect Key"}
-                                            </Button>
-                                            <a href={tokenUrl} target="_blank" rel="noreferrer" className="text-xs text-blue-500 hover:underline flex items-center justify-center gap-1">
-                                                Get Token <ExternalLink className="w-3 h-3" />
-                                            </a>
-                                        </div>
-                                    )}
-                                </div>
-                            );
-                        })}
-                    </div>
-                </div>
-            </div>
-        )}
+                  )}
+                </Panel>
+              );
+            })}
+          </div>
+        </TabsContent>
 
         {/* --- SECURITY & DEVICES TAB --- */}
-        {activeTab === 'security' && (
-            <div className="animate-in slide-in-from-bottom-4 duration-500">
-                {!hasMainDevice && !devicesFailed && (
-                    <div className="bg-gradient-to-r from-blue-900 to-indigo-900 text-white p-6 rounded-2xl flex items-center justify-between mb-8 shadow-lg shadow-indigo-900/20">
-                        <div className="flex items-center gap-4">
-                            <ShieldAlert className="w-8 h-8 text-blue-300" />
-                            <div>
-                                <h4 className="font-bold text-lg mb-1">Elevate your security to Zero-Trust</h4>
-                                <p className="text-sm text-blue-200 opacity-90">Set a Mobile Device as your Main Authenticator to remotely approve logins.</p>
-                            </div>
-                        </div>
-                    </div>
-                )}
-                
-                <div className="flex items-center gap-3 mb-8">
-                    <ShieldCheck className="w-6 h-6 text-indigo-600" />
-                    <h2 className="text-xl font-bold text-black">Security & Devices</h2>
-                </div>
-                
-                {devices.length === 0 ? (
-                    <div className="text-center py-12 text-gray-500 text-sm border-2 border-dashed border-gray-200 rounded-3xl">
-                        <Laptop className="w-12 h-12 text-gray-300 mx-auto mb-3" />
-                        <p className="font-bold text-gray-400">{devicesFailed ? 'Could not load your devices.' : 'No active devices found.'}</p>
-                    </div>
-                ) : (
-                    <div className="space-y-4">
-                        {devices.map((device) => {
-                        const isMobile = device.device_name?.toLowerCase().includes('iphone') || device.device_name?.toLowerCase().includes('android') || device.device_name?.toLowerCase().includes('mobile');
-                        return (
-                            <div key={device.id} className="flex items-center justify-between p-5 rounded-2xl border border-gray-100 bg-gray-50/50 hover:bg-gray-50 transition-colors">
-                                <div className="flex items-center gap-4">
-                                    <div className={`w-12 h-12 rounded-2xl flex items-center justify-center ${device.is_main_device ? 'bg-indigo-100 text-indigo-600 shadow-inner' : 'bg-white border border-gray-200 text-gray-600'}`}>
-                                        {isMobile ? <Smartphone className="w-6 h-6" /> : <Laptop className="w-6 h-6" />}
-                                    </div>
-                                    <div>
-                                        <p className="font-bold text-sm text-gray-900 flex items-center gap-2 mb-1">
-                                            {device.device_name || 'Unknown Device'}
-                                            {device.is_main_device && (
-                                            <span className="text-[10px] bg-indigo-600 text-white px-2 py-0.5 rounded-full font-bold tracking-wide uppercase">Main Authenticator</span>
-                                            )}
-                                            {device.status !== 'APPROVED' && (
-                                            <span className="text-[10px] bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full font-bold tracking-wide uppercase">{device.status === 'DENIED' ? 'Denied' : 'Waiting for approval'}</span>
-                                            )}
-                                        </p>
-                                        <p className="text-xs text-gray-500 font-mono">ID: {device.device_fingerprint}</p>
-                                    </div>
-                                </div>
-                                
-                                {!canManageDevices && device.device_fingerprint === thisDevice && (
-                                    <Button
-                                        variant="outline"
-                                        size="sm"
-                                        onClick={handleLostMainDevice}
-                                        className="text-xs font-bold border-indigo-200 text-indigo-700 hover:bg-indigo-50 rounded-xl h-10 px-4 shrink-0"
-                                    >
-                                        Lost your main device? Use this one instead
-                                    </Button>
-                                )}
-                                {canManageDevices && !device.is_main_device && (
-                                    <div className="flex items-center gap-2 shrink-0">
-                                        {device.status === 'APPROVED' ? (
-                                            <Button
-                                                variant="outline"
-                                                size="sm"
-                                                onClick={() => runDeviceAction(() => apiClient.post('/devices/set-main', { device_fingerprint: device.device_fingerprint }), 'Main Device Updated')}
-                                                className="text-xs font-bold border-indigo-200 text-indigo-700 hover:bg-indigo-50 rounded-xl h-10 px-4"
-                                            >
-                                                Set as Main Device
-                                            </Button>
-                                        ) : (
-                                            <Button
-                                                variant="outline"
-                                                size="sm"
-                                                onClick={() => runDeviceAction(() => approveDeviceApi({ device_fingerprint: device.device_fingerprint, status: 'APPROVED' }), 'Device Approved')}
-                                                className="text-xs font-bold border-green-200 text-green-700 hover:bg-green-50 rounded-xl h-10 px-4"
-                                            >
-                                                Approve
-                                            </Button>
-                                        )}
-                                        <Button
-                                            variant="outline"
-                                            size="sm"
-                                            aria-label={`Remove ${device.device_name || 'device'}`}
-                                            onClick={() => runDeviceAction(() => revokeDeviceApi(device.id), 'Device Removed')}
-                                            className="border-red-200 text-red-600 hover:bg-red-50 rounded-xl h-10 px-3"
-                                        >
-                                            <Trash2 className="w-4 h-4" />
-                                        </Button>
-                                    </div>
-                                )}
-                            </div>
-                        );
-                        })}
-                    </div>
-                )}
+        <TabsContent value="security" className="mt-5 space-y-5">
+          {!hasMainDevice && !devicesFailed && (
+            <div className="flex items-start gap-3 rounded-md border border-hold/50 bg-hold/10 p-4">
+              <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-hold" />
+              <div>
+                <h3 className="text-[15px] font-semibold">No main device set</h3>
+                <p className="mt-1 text-sm text-muted-foreground">Set a Mobile Device as your Main Authenticator to remotely approve logins.</p>
+              </div>
             </div>
-        )}
+          )}
 
-      </div>
-    </div>
+          <Panel
+            title="Security & Devices"
+            description="Devices that can sign in to your account. New devices wait for approval from your main device."
+            bodyClassName="p-0"
+          >
+            {devices.length === 0 ? (
+              <div className="p-4">
+                <EmptySheet icon={Laptop} title={devicesFailed ? 'Could not load your devices.' : 'No active devices found.'} />
+              </div>
+            ) : (
+              <ul>
+                {devices.map((device) => {
+                  const isMobile = device.device_name?.toLowerCase().includes('iphone') || device.device_name?.toLowerCase().includes('android') || device.device_name?.toLowerCase().includes('mobile');
+                  return (
+                    <li key={device.id} className="flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3 last:border-b-0">
+                      <div className="flex min-w-0 items-center gap-3">
+                        <span
+                          className={cn(
+                            'grid h-8 w-8 shrink-0 place-items-center rounded-sm border',
+                            device.is_main_device ? 'border-primary bg-primary text-primary-foreground' : 'bg-background text-muted-foreground',
+                          )}
+                        >
+                          {isMobile ? <Smartphone className="h-4 w-4" /> : <Laptop className="h-4 w-4" />}
+                        </span>
+                        <div className="min-w-0">
+                          <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
+                            {device.device_name || 'Unknown Device'}
+                            {device.is_main_device && <Status tone="note">Main Authenticator</Status>}
+                            {device.status !== 'APPROVED' && (
+                              <Status tone={device.status === 'DENIED' ? 'redline' : 'hold'}>
+                                {device.status === 'DENIED' ? 'Denied' : 'Waiting for approval'}
+                              </Status>
+                            )}
+                            {device.device_fingerprint === thisDevice && <Status tone="neutral" dot={false}>This device</Status>}
+                          </p>
+                          <p className="mt-1 break-all font-mono text-[11px] text-muted-foreground">ID: {device.device_fingerprint}</p>
+                        </div>
+                      </div>
+
+                      {!canManageDevices && device.device_fingerprint === thisDevice && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={handleLostMainDevice}
+                          className="h-auto whitespace-normal py-1.5 text-left"
+                        >
+                          Lost your main device? Use this one instead
+                        </Button>
+                      )}
+                      {canManageDevices && !device.is_main_device && (
+                        <div className="flex shrink-0 items-center gap-2">
+                          {device.status === 'APPROVED' ? (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => runDeviceAction(() => apiClient.post('/devices/set-main', { device_fingerprint: device.device_fingerprint }), 'Main Device Updated')}
+                            >
+                              Set as Main Device
+                            </Button>
+                          ) : (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => runDeviceAction(() => approveDeviceApi({ device_fingerprint: device.device_fingerprint, status: 'APPROVED' }), 'Device Approved')}
+                            >
+                              Approve
+                            </Button>
+                          )}
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            aria-label={`Remove ${device.device_name || 'device'}`}
+                            onClick={() => runDeviceAction(() => revokeDeviceApi(device.id), 'Device Removed')}
+                            className="px-2 text-redline hover:border-redline hover:bg-redline/10 hover:text-redline"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </Panel>
+        </TabsContent>
+      </Tabs>
+    </PageLayout>
   );
 };
 

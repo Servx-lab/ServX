@@ -1,10 +1,12 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { Loader2, AlertCircle } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import apiClient from '@/lib/apiClient';
 import { useLocalCache } from '@/hooks/useLocalCache';
 import { useConnections } from '@/features/databases/hooks';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Panel } from '@/components/drawing';
+import type { StateTone } from './components/HostingCharts';
 
 import { 
   ServiceItem, 
@@ -358,12 +360,12 @@ const HostingIntegrationCard: React.FC<HostingIntegrationCardProps> = ({
     return `${Math.floor(hours / 24)}d ago`;
   };
 
-  const getStateColor = (state: string) => {
+  const getStateTone = (state: string): StateTone => {
     const s = (state || '').toUpperCase();
-    if (['READY', 'ACTIVE', 'RUNNING', 'LIVE', 'DEPLOYED', 'HEALTHY', 'SUCCESS'].includes(s) || s.includes('SUCC')) return 'bg-green-50 text-green-600 border-green-200';
-    if (['BUILDING', 'INITIALIZING', 'CONNECTING', 'WAITING', 'PENDING'].includes(s) || s.includes('PROG')) return 'bg-blue-50 text-blue-600 border-blue-200';
-    if (['ERROR', 'FAILED', 'CRASHED', 'DOWN', 'UNHEALTHY'].includes(s) || s.includes('FAIL') || s.includes('ERR')) return 'bg-red-50 text-red-600 border-red-200';
-    return 'bg-gray-50 text-gray-600 border-gray-200';
+    if (['READY', 'ACTIVE', 'RUNNING', 'LIVE', 'DEPLOYED', 'HEALTHY', 'SUCCESS'].includes(s) || s.includes('SUCC')) return 'approved';
+    if (['BUILDING', 'INITIALIZING', 'CONNECTING', 'WAITING', 'PENDING'].includes(s) || s.includes('PROG')) return 'hold';
+    if (['ERROR', 'FAILED', 'CRASHED', 'DOWN', 'UNHEALTHY'].includes(s) || s.includes('FAIL') || s.includes('ERR')) return 'redline';
+    return 'neutral';
   };
 
   // --- Main Render States ---
@@ -371,35 +373,36 @@ const HostingIntegrationCard: React.FC<HostingIntegrationCardProps> = ({
     // If we have cached data, show a skeleton that matches the dashboard layout
     if (cachedData?.hostingStatuses?.[config.key]) {
         return (
-            <div className="p-8 space-y-8 rounded-xl border border-gray-100 bg-white animate-in fade-in duration-500">
-                <div className="flex items-center gap-4 mb-8">
-                    <Skeleton className="h-12 w-12 rounded-xl" />
-                    <div className="space-y-2">
-                        <Skeleton className="h-5 w-32" />
-                        <Skeleton className="h-3 w-48" />
+            <div className="space-y-5" aria-busy="true" aria-label={`Loading ${config.label}`}>
+                <Panel>
+                    <div className="flex items-center gap-4">
+                        <Skeleton className="h-10 w-10" />
+                        <div className="space-y-2">
+                            <Skeleton className="h-5 w-32" />
+                            <Skeleton className="h-3 w-48" />
+                        </div>
                     </div>
+                </Panel>
+                <div className="grid grid-cols-2 gap-5 md:grid-cols-4">
+                    {[1,2,3,4].map(i => <Skeleton key={i} className="h-20" />)}
                 </div>
-                <div className="grid grid-cols-4 gap-4">
-                    {[1,2,3,4].map(i => <Skeleton key={i} className="h-24 rounded-xl" />)}
+                <div className="grid gap-5 xl:grid-cols-3">
+                    <Skeleton className="h-52" />
+                    <Skeleton className="h-52" />
+                    <Skeleton className="h-52" />
                 </div>
-                <div className="grid grid-cols-3 gap-6">
-                    <Skeleton className="h-[200px] rounded-xl" />
-                    <Skeleton className="h-[200px] rounded-xl" />
-                    <Skeleton className="h-[200px] rounded-xl" />
-                </div>
-                <div className="space-y-4">
-                    <Skeleton className="h-8 w-full" />
-                    <Skeleton className="h-32 w-full" />
-                </div>
+                <Skeleton className="h-40 w-full" />
             </div>
         );
     }
 
     return (
-      <div className="flex flex-col items-center justify-center rounded-xl border border-gray-100 bg-white animate-in fade-in duration-500">
-        <Loader2 className="h-8 w-8 text-blue-500 animate-spin mb-4" />
-        <p className="text-sm text-gray-500 font-medium">Communicating with {config.label}...</p>
-      </div>
+      <Panel>
+        <div className="flex flex-col items-center justify-center gap-3 py-12" role="status">
+          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+          <p className="text-sm text-muted-foreground">Communicating with {config.label}…</p>
+        </div>
+      </Panel>
     );
   }
 
@@ -418,7 +421,7 @@ const HostingIntegrationCard: React.FC<HostingIntegrationCardProps> = ({
             onRefresh={handleRefresh}
             onDisconnect={handleDisconnect}
             timeAgo={timeAgo}
-            getStateColor={getStateColor}
+            getStateTone={getStateTone}
         />
     );
   }

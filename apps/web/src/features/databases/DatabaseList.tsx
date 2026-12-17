@@ -21,6 +21,8 @@ import { DatabaseLogo } from './DatabaseLogo';
 import DataGrid from './DataGrid';
 import { StatsPanel } from './StatsPanel';
 import apiClient from '@/lib/apiClient';
+import { EmptySheet, Panel } from '@/components/drawing';
+import { cn } from '@/lib/utils';
 
 interface DatabaseControllerProps {
     initialSource?: DatabaseType;
@@ -163,7 +165,7 @@ export const DatabaseController = ({ initialSource }: DatabaseControllerProps) =
   const HOSTING_PROVIDERS = ['vercel', 'render', 'railway', 'digitalocean', 'fly.io', 'aws'];
 
   const connectionOptions = useMemo(() => {
-      const options: { id: string, label: string, provider: string }[] = [];
+      const options: { id: string, label: string, provider: string, shared?: boolean }[] = [];
 
       connections
           .filter(conn => {
@@ -175,7 +177,8 @@ export const DatabaseController = ({ initialSource }: DatabaseControllerProps) =
               options.push({ 
                   id: conn._id, 
                   label: conn.name, 
-                  provider: conn.provider
+                  provider: conn.provider,
+                  shared: conn.shared,
               });
           });
 
@@ -184,13 +187,28 @@ export const DatabaseController = ({ initialSource }: DatabaseControllerProps) =
 
 
   return (
-    <div className="flex flex-col h-full gap-6">
-      <div className="flex items-center gap-2 justify-end w-full">
+    <div className="grid min-w-0 items-start gap-5 lg:grid-cols-[16rem_minmax(0,1fr)]">
+      {/* Connections */}
+      <Panel
+        title="Connections"
+        bodyClassName="p-0"
+        actions={
+          <>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-8 w-8 text-muted-foreground"
+              onClick={fetchConnections}
+              disabled={loadingConnections}
+              aria-label="Refresh connections"
+            >
+              <RefreshCw className={cn('h-3.5 w-3.5', loadingConnections && 'animate-spin')} />
+            </Button>
             <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
                 <DialogTrigger asChild>
-                    <Button variant="default" className="gap-2">
-                        <Plus className="h-4 w-4" />
-                        <span className="hidden sm:inline">Add Connection</span>
+                    <Button variant="default" size="sm" aria-label="Add Connection">
+                        <Plus />
+                        Add
                     </Button>
                 </DialogTrigger>
                 <DialogContent className="sm:max-w-[500px] max-h-[85vh] overflow-y-auto">
@@ -203,147 +221,168 @@ export const DatabaseController = ({ initialSource }: DatabaseControllerProps) =
                     <AddDatabaseForm onSuccess={handleConnectionAdded} />
                 </DialogContent>
             </Dialog>
-      </div>
+          </>
+        }
+      >
+        {connectionOptions.length === 0 && !loadingConnections ? (
+          <div className="p-4">
+            <EmptySheet icon={Database} title="No databases connected">
+              Add a connection to explore its schemas and rows here.
+            </EmptySheet>
+          </div>
+        ) : (
+          <ul>
+            {connectionOptions.map((option) => {
+              const active = selectedSource === option.id;
+              return (
+                <li
+                  key={option.id}
+                  className={cn(
+                    'group/item flex items-center border-b border-l-2 transition-colors duration-150 last:border-b-0',
+                    active ? 'border-l-foreground bg-accent' : 'border-l-transparent hover:bg-accent/60',
+                  )}
+                >
+                  <button
+                    type="button"
+                    aria-pressed={active}
+                    className="flex min-w-0 flex-1 items-center gap-3 px-4 py-2.5 text-left"
+                    onClick={() => handleSourceSelect(option)}
+                  >
+                    <span className="grid h-8 w-8 shrink-0 place-items-center rounded-sm border bg-background">
+                      <DatabaseLogo type={option.provider} className="h-4 w-4" />
+                    </span>
+                    <span className="min-w-0">
+                      <span className={cn('block truncate text-sm', active ? 'font-semibold' : 'text-muted-foreground group-hover/item:text-foreground')}>{option.label}</span>
+                      <span className="block truncate font-mono text-[11px] text-muted-foreground">{option.provider}</span>
+                    </span>
+                  </button>
 
-     <div className="flex flex-1 gap-6 overflow-hidden">
-         {/* Right Sidebar: Connection Selection - kept on the left for DB controller natively? Let's keep it on the right to match layout context */}
-         <div className="w-64 flex-none border-r pr-6 pt-1 hidden md:block overflow-y-auto no-scrollbar order-first">
-             <div className="flex items-center justify-between mb-4 pr-2">
-                 <div className="text-sm font-medium text-muted-foreground uppercase tracking-wider">
-                     Connections
+                  {option.shared ? (
+                    <span className="label-caps shrink-0 pr-3 text-muted-foreground" title="A team owner shared this database with you">
+                      Shared
+                    </span>
+                  ) : (
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="mr-2 h-7 w-7 shrink-0 text-muted-foreground hover:bg-redline/10 hover:text-redline focus-visible:opacity-100 md:opacity-0 md:group-hover/item:opacity-100"
+                      onClick={(e) => initiateDelete(e, option)}
+                      aria-label={`Delete connection ${option.label}`}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </Button>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </Panel>
+
+      {/* Explorer */}
+      <Panel bodyClassName="p-0" className="min-w-0">
+         {selectedSource ? (
+             <>
+                 {/* Stats Panel */}
+                 <StatsPanel key={selectedSource} connectionId={selectedSource} />
+                 
+                 {/* Database Selection Bar */}
+                 <div className="flex items-center gap-2 overflow-x-auto border-b px-4 py-2.5">
+                     <span className="label-caps flex shrink-0 items-center gap-1.5 text-muted-foreground">
+                        <HardDrive className="h-3 w-3" /> Databases
+                        {loadingDatabases && <Loader2 className="h-3 w-3 animate-spin" aria-label="Loading databases" />}
+                     </span>
+                     {databases.map(db => (
+                         <Button 
+                            key={db.name} 
+                            variant="outline"
+                            size="sm" 
+                            aria-pressed={selectedDatabase === db.name}
+                            className={cn(
+                              'h-7 shrink-0 px-3 font-mono text-[12px]',
+                              selectedDatabase === db.name ? 'border-foreground bg-accent' : 'border-border text-muted-foreground',
+                            )}
+                            onClick={() => handleDatabaseSelect(db.name)}
+                         >
+                             {db.name}
+                         </Button>
+                     ))}
+                     {databases.length === 0 && !loadingDatabases && (
+                         <span className="text-[13px] text-muted-foreground">No schemas/databases found.</span>
+                     )}
                  </div>
-                 <Button 
-                    variant="ghost" 
-                    size="icon" 
-                    className="h-6 w-6 text-muted-foreground hover:text-foreground"
-                    onClick={fetchConnections}
-                    disabled={loadingConnections}
-                 >
-                    <RefreshCw className={`h-3 w-3 ${loadingConnections ? 'animate-spin' : ''}`} />
-                 </Button>
-             </div>
-             <div className="flex flex-col gap-1">
-                {connectionOptions.map((option) => (
-                    <div key={option.id} className="relative group/item">
-                        <Button
-                            variant={selectedSource === option.id ? "secondary" : "ghost"}
-                            className={`w-full justify-start gap-3 h-auto py-2 px-3 pr-8 ${selectedSource === option.id ? 'bg-secondary font-medium shadow-sm border-blue-500/20' : 'text-muted-foreground'}`}
-                            onClick={() => handleSourceSelect(option)}
-                        >
-                            <div className="flex-shrink-0">
-                                <DatabaseLogo type={option.provider} className="w-5 h-5" />
-                            </div>
-                            <span className="truncate text-sm">{option.label}</span>
-                        </Button>
-                        
-                        <Button
-                            variant="ghost" 
-                            size="icon"
-                            className="absolute right-1 top-1/2 -translate-y-1/2 h-6 w-6 opacity-0 group-hover/item:opacity-100 transition-opacity text-destructive hover:text-destructive hover:bg-destructive/10"
-                            onClick={(e) => initiateDelete(e, option)}
-                        >
-                            <Trash2 className="h-3 w-3" />
-                        </Button>
-                    </div>
-                ))}
-            </div>
-         </div>
 
-         {/* Center Content: Explorer */}
-         <div className="flex-1 overflow-hidden h-full flex flex-col gap-0 border rounded-xl bg-card/50">
-             {selectedSource ? (
-                 <>
-                     {/* Stats Panel */}
-                     <StatsPanel key={selectedSource} connectionId={selectedSource} />
-                     
-                     {/* Database Selection Bar */}
-                     <div className="flex items-center gap-1 px-4 py-2 border-b border-border/50 overflow-x-auto flex-none bg-muted/10">
-                         <div className="text-[10px] font-bold text-muted-foreground/60 uppercase tracking-wider mr-2 flex-shrink-0 flex items-center gap-1.5">
-                            <HardDrive className="w-3 h-3" /> Databases
-                            {loadingDatabases && <Loader2 className="h-3 w-3 animate-spin"/>}
-                         </div>
-                         {databases.map(db => (
-                             <Button 
-                                key={db.name} 
-                                variant={selectedDatabase === db.name ? "secondary" : "outline"} 
-                                size="sm" 
-                                className={`h-7 px-3 text-xs flex-shrink-0 ${selectedDatabase === db.name ? 'bg-secondary font-medium shadow-sm' : 'text-muted-foreground border-border/50 bg-background/50'}`}
-                                onClick={() => handleDatabaseSelect(db.name)}
-                             >
-                                 {db.name}
-                             </Button>
-                         ))}
-                         {databases.length === 0 && !loadingDatabases && (
-                             <span className="text-[11px] text-muted-foreground">No schemas/databases found.</span>
-                         )}
-                     </div>
-
-                     <div className="flex flex-1 overflow-hidden">
-                         {/* Collections Sidebar */}
-                         {selectedDatabase && (
-                             <div className="w-52 border-r overflow-y-auto pt-3 px-2 flex-none bg-muted/5">
-                                 <div className="text-[10px] font-bold text-muted-foreground/60 mb-2 px-1 uppercase tracking-wider flex items-center justify-between">
-                                    <span>Tables / Collections</span>
-                                    {loadingCollections && <Loader2 className="h-3 w-3 animate-spin"/>}
-                                 </div>
-                                 <div className="flex flex-col gap-0.5">
-                                     {collections.map(col => (
-                                         <Button 
-                                            key={col.name} 
-                                            variant={selectedCollection === col.name ? "secondary" : "ghost"} 
-                                            size="sm" 
-                                            className={`justify-start h-8 px-2 text-xs ${selectedCollection === col.name ? 'bg-secondary font-medium' : 'text-muted-foreground'}`}
+                 <div className="flex flex-col md:flex-row">
+                     {/* Collections Sidebar */}
+                     {selectedDatabase && (
+                         <div className="max-h-60 flex-none overflow-y-auto border-b md:max-h-[60vh] md:w-56 md:border-b-0 md:border-r">
+                             <div className="label-caps flex items-center justify-between px-4 py-2.5 text-muted-foreground">
+                                <span>Tables / Collections</span>
+                                {loadingCollections && <Loader2 className="h-3 w-3 animate-spin" aria-label="Loading collections" />}
+                             </div>
+                             <ul>
+                                 {collections.map(col => {
+                                     const active = selectedCollection === col.name;
+                                     return (
+                                       <li key={col.name}>
+                                         <button
+                                            type="button"
+                                            aria-pressed={active}
+                                            className={cn(
+                                              'flex w-full items-center gap-2 border-l-2 px-4 py-2 text-left text-[13px] transition-colors duration-150',
+                                              active
+                                                ? 'border-l-foreground bg-accent font-medium'
+                                                : 'border-l-transparent text-muted-foreground hover:bg-accent/60 hover:text-foreground',
+                                            )}
                                             onClick={() => handleCollectionSelect(col.name)}
                                          >
-                                             <TableIcon className="w-3.5 h-3.5 mr-2 opacity-50 flex-shrink-0" />
+                                             <TableIcon className="h-3.5 w-3.5 shrink-0" aria-hidden />
                                              <span className="truncate" title={col.name}>{col.name}</span>
                                              {col.rowCount !== undefined && (
-                                                <span className="ml-auto text-[9px] opacity-50 font-mono">{col.rowCount}</span>
+                                                <span className="ml-auto font-mono text-[11px] text-muted-foreground">{col.rowCount}</span>
                                              )}
-                                         </Button>
-                                     ))}
-                                     {collections.length === 0 && !loadingCollections && (
-                                         <div className="text-[11px] text-muted-foreground px-2 py-1">No collections.</div>
-                                     )}
-                                 </div>
-                             </div>
-                         )}
-
-                         {/* Documents Viewer */}
-                         <div className="flex-1 overflow-hidden h-full">
-                             {selectedCollection ? (
-                                 loadingDocuments ? (
-                                     <div className="flex items-center justify-center h-full text-muted-foreground gap-2">
-                                         <Loader2 className="h-4 w-4 animate-spin"/> Querying rows...
-                                     </div>
-                                 ) : (
-                                     <DataGrid data={explorerDocuments} collectionName={selectedCollection} />
-                                 )
-                             ) : (
-                                 <div className="flex flex-col items-center justify-center h-full text-muted-foreground p-8">
-                                     <Database className="h-12 w-12 opacity-20 mb-4" />
-                                     <p className="text-sm">{!selectedDatabase ? 'Select a database' : 'Select a table to view data'}</p>
-                                 </div>
+                                         </button>
+                                       </li>
+                                     );
+                                 })}
+                             </ul>
+                             {collections.length === 0 && !loadingCollections && (
+                                 <div className="px-4 py-2 text-[13px] text-muted-foreground">No collections.</div>
                              )}
                          </div>
+                     )}
+
+                     {/* Documents Viewer */}
+                     <div className="min-w-0 flex-1">
+                         {selectedCollection ? (
+                             loadingDocuments ? (
+                                 <div className="flex items-center justify-center gap-2 p-12 text-sm text-muted-foreground" role="status">
+                                     <Loader2 className="h-4 w-4 animate-spin"/> Querying rows...
+                                 </div>
+                             ) : (
+                                 <DataGrid data={explorerDocuments} collectionName={selectedCollection} />
+                             )
+                         ) : (
+                             <div className="p-4">
+                                 <EmptySheet icon={Database} title={!selectedDatabase ? 'Select a database' : 'Select a table to view data'} />
+                             </div>
+                         )}
                      </div>
-                 </>
-             ) : (
-                 <div className="flex flex-col items-center justify-center h-full text-muted-foreground p-8 bg-muted/10">
-                     <Database className="h-16 w-16 opacity-20 mb-4 text-blue-500" />
-                     <h3 className="text-lg font-medium text-foreground">Universal Database Controller</h3>
-                     <p className="text-sm mt-2 max-w-md text-center opacity-80">
-                         Select a connection from the sidebar to monitor live stats, view schemas, and query data directly from your database.
-                     </p>
                  </div>
-             )}
-         </div>
-     </div>
+             </>
+         ) : (
+             <div className="p-4">
+                 <EmptySheet icon={Database} title="Select a connection">
+                     Pick a connection to see its live stats, schemas and rows. Data is read-only.
+                 </EmptySheet>
+             </div>
+         )}
+      </Panel>
 
         <AlertDialog open={!!deleteTarget} onOpenChange={(open) => !open && setDeleteTarget(null)}>
             <AlertDialogContent className="sm:max-w-[425px]">
                 <AlertDialogHeader>
-                    <AlertDialogTitle className="flex items-center gap-2 text-destructive">
+                    <AlertDialogTitle className="flex items-center gap-2 text-redline">
                         <AlertTriangle className="h-5 w-5" />
                         Delete Connection?
                     </AlertDialogTitle>

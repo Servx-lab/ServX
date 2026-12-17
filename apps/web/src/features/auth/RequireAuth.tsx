@@ -1,7 +1,7 @@
 import React, { useEffect } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from './hooks';
-import { LoadingSpinner } from '@/components/ui/loading-spinner';
+import { Loader2 } from 'lucide-react';
 import DevicePendingTakeover from './DevicePendingTakeover';
 import DeviceOnboarding from './DeviceOnboarding';
 
@@ -35,7 +35,13 @@ export const RequireAuth = ({ children, requireGitHub = true }: RequireAuthProps
     }
 
     if (loading) {
-        return <div className="h-screen w-full flex items-center justify-center bg-orizons-void"><LoadingSpinner /></div>;
+        return (
+            <div role="status" aria-label="Loading" className="sheet-grid grid min-h-[100dvh] w-full place-items-center bg-background text-muted-foreground">
+                <span className="grid h-12 w-12 place-items-center border bg-card">
+                    <Loader2 className="h-5 w-5 animate-spin" />
+                </span>
+            </div>
+        );
     }
 
     if (!user) {

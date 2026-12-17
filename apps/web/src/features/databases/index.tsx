@@ -1,4 +1,3 @@
-import { motion } from "framer-motion";
 import { useSearchParams } from "react-router-dom";
 import { DatabaseController } from "./DatabaseList";
 import type { DatabaseType } from "./types";
@@ -14,14 +13,9 @@ const Databases = () => {
       subtitle="Manage and analyze data from multiple connected sources."
       fullWidth={true}
     >
-        <motion.div
-            className="flex-1 overflow-auto pr-2"
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6, delay: 0.1 }}
-        >
+        <div className="flex min-w-0 flex-1 animate-sheet-in flex-col">
             <DatabaseController key={sourceParam} initialSource={sourceParam as DatabaseType} />
-        </motion.div>
+        </div>
     </PageLayout>
   );
 };

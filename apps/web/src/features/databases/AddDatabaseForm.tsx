@@ -1,5 +1,4 @@
 import React, { useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
 import { 
   Database,
   Cloud, 
@@ -12,6 +11,11 @@ import {
   ShieldCheck 
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import { EmptySheet } from '@/components/drawing';
 import { DatabaseLogo } from './DatabaseLogo';
 import apiClient from '@/lib/apiClient';
 
@@ -164,45 +168,42 @@ const AddDatabaseForm = ({ onSuccess }: { onSuccess?: () => void }) => {
     switch (selectedProvider) {
       case 'Firebase':
         return (
-          <div className="space-y-3">
-            <div className="flex items-center justify-between">
-              <label className="text-xs font-medium text-gray-500 uppercase tracking-wider flex items-center gap-2">
-                <Cloud size={14} className="text-blue-500" />
+          <div className="space-y-2">
+            <div className="flex items-center justify-between gap-3">
+              <Label htmlFor="db-service-account-json" className="flex items-center gap-2">
+                <Cloud size={14} className="text-muted-foreground" />
                 Paste Service Account JSON
-              </label>
-              <button
+              </Label>
+              <Button
                 type="button"
+                variant="outline"
+                size="sm"
+                aria-pressed={jsonMasked}
+                className={cn('h-7 gap-1.5 px-2 text-[12px]', jsonMasked && 'border-foreground bg-accent')}
                 onClick={() => setJsonMasked(!jsonMasked)}
-                className={cn(
-                  "flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-md transition-all border",
-                  jsonMasked
-                    ? "bg-blue-50 text-blue-600 border-blue-200"
-                    : "text-gray-500 hover:text-black border-transparent hover:border-gray-200"
-                )}
               >
                 {jsonMasked ? <EyeOff size={12} /> : <Eye size={12} />}
                 {jsonMasked ? 'Masked' : 'Mask JSON'}
-              </button>
+              </Button>
             </div>
-            <div className="relative rounded-lg border-2 border-blue-200 shadow-sm focus-within:border-blue-500 focus-within:shadow-md transition-all">
-              <textarea
+            <div className="relative">
+              <Textarea
+                id="db-service-account-json"
                 value={formData.serviceAccountJson || ''}
                 onChange={(e) => handleInputChange('serviceAccountJson', e.target.value)}
                 placeholder={'{\n  "type": "service_account",\n  "project_id": "your-project-id",\n  "private_key_id": "...",\n  "private_key": "-----BEGIN PRIVATE KEY-----\\n...\\n-----END PRIVATE KEY-----\\n",\n  "client_email": "firebase-adminsdk-...@your-project.iam.gserviceaccount.com",\n  ...\n}'}
                 rows={10}
                 spellCheck={false}
                 className={cn(
-                  "w-full bg-white text-sm rounded-lg px-4 py-3 focus:outline-none transition-all placeholder:text-gray-400 resize-none font-mono leading-relaxed",
-                  jsonMasked
-                    ? "text-transparent caret-gray-400 selection:bg-blue-100 selection:text-transparent"
-                    : "text-black"
+                  "resize-none font-mono text-[12px] leading-relaxed",
+                  jsonMasked && "text-transparent caret-foreground selection:bg-highlight/40 selection:text-transparent",
                 )}
                 style={jsonMasked ? {
                   WebkitTextSecurity: 'disc',
                 } as React.CSSProperties : {}}
               />
               {jsonMasked && (
-                <div className="absolute top-2 right-3 flex items-center gap-1 text-[10px] text-blue-500 pointer-events-none">
+                <div className="pointer-events-none absolute right-3 top-2 flex items-center gap-1 font-mono text-[10.5px] text-muted-foreground">
                   <ShieldCheck size={10} />
                   HIDDEN
                 </div>
@@ -213,15 +214,15 @@ const AddDatabaseForm = ({ onSuccess }: { onSuccess?: () => void }) => {
                 const parsed = JSON.parse(formData.serviceAccountJson);
                 const hasRequired = parsed.project_id && parsed.private_key && parsed.client_email;
                 return hasRequired ? (
-                  <div className="flex items-center gap-2 text-xs text-green-600">
+                  <div className="flex items-center gap-2 text-[13px] text-approved">
                     <Check size={12} />
-                    Valid: project <span className="font-mono text-green-600">{parsed.project_id}</span>
+                    Valid: project <span className="font-mono">{parsed.project_id}</span>
                   </div>
                 ) : (
-                  <div className="text-xs text-yellow-600">Missing required fields: project_id, private_key, or client_email</div>
+                  <div className="text-[13px] text-hold">Missing required fields: project_id, private_key, or client_email</div>
                 );
               } catch {
-                return <div className="text-xs text-red-600">Invalid JSON format</div>;
+                return <div className="text-[13px] text-redline">Invalid JSON format</div>;
               }
             })()}
           </div>
@@ -296,23 +297,27 @@ const AddDatabaseForm = ({ onSuccess }: { onSuccess?: () => void }) => {
   const renderInput = ({ label, field, type = 'text', placeholder }: { label: string, field: keyof DatabaseConfig, type?: string, placeholder?: string }) => {
     const isPassword = type === 'password';
     const isVisible = showPassword[field];
+    const id = `db-field-${field}`;
     
     return (
       <div className="space-y-1.5">
-        <label className="text-xs font-medium text-gray-500 uppercase tracking-wider">{label}</label>
-        <div className="relative group">
-          <input
+        <Label htmlFor={id}>{label}</Label>
+        <div className="relative">
+          <Input
+            id={id}
             type={isPassword && !isVisible ? 'password' : 'text'}
             value={formData[field] || ''}
             onChange={(e) => handleInputChange(field, e.target.value)}
             placeholder={placeholder}
-            className={`w-full bg-white border border-gray-200 text-black text-sm rounded-lg pl-4 pr-10 py-3 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all placeholder:text-gray-400`}
+            autoComplete="off"
+            className={cn('font-mono text-[13px]', isPassword && 'pr-10')}
           />
           {isPassword && (
             <button
               type="button"
               onClick={() => togglePasswordVisibility(field)}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-blue-500 transition-colors bg-white pl-2"
+              aria-label={isVisible ? `Hide ${label}` : `Show ${label}`}
+              className="absolute right-1 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-sm text-muted-foreground transition-colors duration-150 hover:bg-accent hover:text-foreground"
             >
               {isVisible ? <EyeOff size={16} /> : <Eye size={16} />}
             </button>
@@ -323,170 +328,132 @@ const AddDatabaseForm = ({ onSuccess }: { onSuccess?: () => void }) => {
   };
 
   return (
-    <div className="w-full bg-white text-black p-4 flex flex-col font-sans">
-        {/* 1. Selection Logic: Grid of Database Cards */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
+    <div className="flex w-full flex-col gap-5">
+        {/* 1. Selection Logic: one tile per database type */}
+        <div className="grid grid-cols-3 gap-2">
             {providers.map((p) => (
-                <motion.button
+                <button
                     key={p.id}
-                    whileHover={{ scale: 1.02 }}
-                    whileTap={{ scale: 0.98 }}
+                    type="button"
+                    aria-pressed={selectedProvider === p.id}
                     onClick={() => { setSelectedProvider(p.id); setFormData({}); setTestSuccess(false); setShowHelp(false); }}
                     className={cn(
-                        "relative flex flex-col items-center justify-center gap-2 p-4 rounded-xl border transition-all duration-300 bg-gray-50",
+                        "relative flex flex-col items-center justify-center gap-2 rounded-sm border bg-card px-2 py-3 transition-colors duration-150",
                         selectedProvider === p.id 
-                            ? "border-blue-500 shadow-sm z-10" 
-                            : "border-transparent hover:border-gray-200"
+                            ? "border-foreground bg-accent" 
+                            : "border-border hover:border-line-strong"
                     )}
                 >
-                    <div className={cn(
-                        "p-2 rounded-full bg-white border border-gray-100", 
-                        selectedProvider === p.id ? "text-blue-500" : "text-gray-500"
-                    )}>
-                        <DatabaseLogo type={p.id} className="w-8 h-8" />
-                    </div>
+                    <span className="grid h-9 w-9 place-items-center rounded-sm border bg-background">
+                        <DatabaseLogo type={p.id} className="h-5 w-5" />
+                    </span>
                     <span className={cn(
-                        "font-medium text-xs",
-                        selectedProvider === p.id ? "text-black" : "text-gray-500"
+                        "text-[12px] font-medium",
+                        selectedProvider === p.id ? "text-foreground" : "text-muted-foreground"
                     )}>{p.id}</span>
                     
                     {selectedProvider === p.id && (
-                        <motion.div 
-                            layoutId="active-check"
-                            className="absolute top-2 right-2 text-blue-500"
-                        >
-                            <ShieldCheck size={14} />
-                        </motion.div>
+                        <Check size={12} className="absolute right-1.5 top-1.5 text-foreground" aria-hidden />
                     )}
-                </motion.button>
+                </button>
             ))}
         </div>
 
         {/* 2. Smart Input Logic */}
-        <AnimatePresence mode="wait">
-            {selectedProvider ? (
-                <motion.div
-                    initial={{ opacity: 0, y: 10 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -10 }}
-                    className="bg-white rounded-xl p-6 border border-gray-200 shadow-sm"
-                >
-                    <div className="flex items-center justify-between mb-6">
-                        <div className="flex items-center gap-3">
-                            <span className="h-6 w-1 bg-blue-500 rounded-full"></span>
-                            <h2 className="text-lg font-semibold">{selectedProvider} Configuration</h2>
-                        </div>
-                        
-                        <label className="flex items-center gap-2 text-xs text-gray-500 cursor-pointer hover:text-black transition-colors">
-                            <input 
-                                type="checkbox" 
-                                checked={showHelp} 
-                                onChange={(e) => setShowHelp(e.target.checked)}
-                                className="w-3.5 h-3.5 rounded border-gray-300 bg-white text-blue-500 focus:ring-blue-500" 
-                            />
-                            <span>Show Help</span>
-                            <HelpCircle size={14} />
-                        </label>
-                    </div>
+        {selectedProvider ? (
+            <section className="border-t pt-5">
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="text-[15px] font-semibold">{selectedProvider} Configuration</h3>
+                    
+                    <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        aria-pressed={showHelp}
+                        className="h-7 gap-1.5 px-2 text-[12px]"
+                        onClick={() => setShowHelp(!showHelp)}
+                    >
+                        <HelpCircle size={14} />
+                        {showHelp ? 'Hide Help' : 'Show Help'}
+                    </Button>
+                </div>
 
-                    {/* Help Section Animation */}
-                    <AnimatePresence>
-                        {showHelp && (
-                            <motion.div
-                                initial={{ height: 0, opacity: 0 }}
-                                animate={{ height: 'auto', opacity: 1 }}
-                                exit={{ height: 0, opacity: 0 }}
-                                className="overflow-hidden"
-                            >
-                                <div className="bg-blue-50 border border-blue-100 rounded-lg p-4 mb-6 text-blue-600 text-xs flex items-start gap-3">
-                                    <HelpCircle size={16} className="mt-0.5 shrink-0" />
-                                    <p>{renderHelpText()}</p>
-                                </div>
-                            </motion.div>
+                {showHelp && (
+                    <div className="mb-4 flex items-start gap-3 rounded-sm border border-note/50 bg-note/10 p-3 text-[13px]">
+                        <HelpCircle size={16} className="mt-0.5 shrink-0 text-note" />
+                        <p className="break-words">{renderHelpText()}</p>
+                    </div>
+                )}
+
+                {/* Dynamic Fields */}
+                <div className="mb-5 grid gap-4">
+                    <div className="space-y-1.5">
+                        <Label htmlFor="db-connection-name">Connection Name</Label>
+                        <Input
+                            id="db-connection-name"
+                            type="text"
+                            value={connectionName}
+                            onChange={(e) => setConnectionName(e.target.value)}
+                            placeholder="e.g. Production Cluster"
+                        />
+                    </div>
+                    {renderFields()}
+                </div>
+
+                {error && (
+                    <div role="alert" className="mb-4 rounded-sm border border-redline/50 bg-redline/10 p-3 text-[13px] text-redline">
+                        {error}
+                    </div>
+                )}
+
+                {/* 3. Action Buttons */}
+                <div className="flex flex-wrap justify-end gap-2 border-t pt-4">
+                    <Button
+                        type="button"
+                        variant="ghost"
+                        onClick={() => { setSelectedProvider(null); if (onSuccess) onSuccess(); }} 
+                    >
+                        Cancel
+                    </Button>
+                    
+                    <Button
+                        type="button"
+                        variant="outline"
+                        onClick={handleTestConnection}
+                        disabled={isTesting || testSuccess}
+                        className={cn(
+                            "min-w-[140px]",
+                            testSuccess && "border-approved/50 bg-approved/10 text-approved disabled:opacity-100"
                         )}
-                    </AnimatePresence>
+                    >
+                        {isTesting ? (
+                            <>
+                                <Loader2 className="animate-spin" />
+                                Testing...
+                            </>
+                        ) : testSuccess ? (
+                            <>
+                                <Check />
+                                Connected
+                            </>
+                        ) : (
+                            <>
+                                <Wifi />
+                                Test Connection
+                            </>
+                        )}
+                    </Button>
 
-                    {/* Dynamic Fields */}
-                    <div className="grid gap-4 mb-6">
-                        <div className="space-y-1.5">
-                            <label className="text-xs font-medium text-gray-500 uppercase tracking-wider">Connection Name</label>
-                            <input
-                                type="text"
-                                value={connectionName}
-                                onChange={(e) => setConnectionName(e.target.value)}
-                                placeholder="e.g. Production Cluster"
-                                className="w-full bg-white border border-gray-200 text-black text-sm rounded-lg px-4 py-3 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all placeholder:text-gray-400"
-                            />
-                        </div>
-                        {renderFields()}
-                    </div>
-
-                    {error && (
-                        <div className="bg-red-50 border border-red-200 text-red-600 text-xs p-3 rounded-lg mb-4">
-                            {error}
-                        </div>
+                    {testSuccess && (
+                        <Button type="button" onClick={handleSaveConnection}>
+                            Save
+                        </Button>
                     )}
-
-                    {/* 3. Action Buttons */}
-                    <div className="flex justify-end gap-3 pt-4 border-t border-gray-200">
-                        <button 
-                            className="px-4 py-2 rounded-lg text-xs font-medium text-gray-500 hover:text-black transition-colors hover:bg-gray-100"
-                            onClick={() => { setSelectedProvider(null); if (onSuccess) onSuccess(); }} 
-                        >
-                            Cancel
-                        </button>
-                        
-                        <button
-                            onClick={handleTestConnection}
-                            disabled={isTesting || testSuccess}
-                            className={cn(
-                                "px-4 py-2 rounded-lg text-xs font-medium transition-all duration-300 flex items-center gap-2 min-w-[140px] justify-center",
-                                testSuccess 
-                                    ? "bg-green-50 text-green-600 border border-green-200 cursor-default"
-                                    : "bg-blue-500 text-white hover:bg-blue-600"
-                            )}
-                        >
-                            {isTesting ? (
-                                <>
-                                    <Loader2 size={14} className="animate-spin" />
-                                    Testing...
-                                </>
-                            ) : testSuccess ? (
-                                <>
-                                    <Check size={14} />
-                                    Connected
-                                </>
-                            ) : (
-                                <>
-                                    <Wifi size={14} />
-                                    Test Connection
-                                </>
-                            )}
-                        </button>
-
-                         {testSuccess && (
-                            <motion.button
-                                initial={{ opacity: 0, x: 10 }}
-                                animate={{ opacity: 1, x: 0 }}
-                                onClick={handleSaveConnection}
-                                className="px-6 py-2 rounded-lg text-xs font-bold bg-black text-white hover:bg-gray-800 transition-colors"
-                            >
-                                Save
-                            </motion.button>
-                         )}
-                    </div>
-                </motion.div>
-            ) : (
-                 <motion.div 
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    className="flex flex-col items-center justify-center p-8 text-gray-400 border-2 border-dashed border-gray-200 rounded-xl bg-gray-50"
-                >
-                    <Database size={32} className="mb-2 opacity-50" />
-                    <p className="text-sm">Select a provider above to get started</p>
-                </motion.div>
-            )}
-        </AnimatePresence>
+                </div>
+            </section>
+        ) : (
+            <EmptySheet icon={Database} title="Select a provider above to get started" className="py-6" />
+        )}
     </div>
   );
 };

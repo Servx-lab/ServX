@@ -29,8 +29,8 @@ const HostingRender = () => {
             subtitle="Connect your cloud hosting providers to manage deployments."
             fullWidth={true}
         >
-            <div className="flex flex-col lg:flex-row gap-8 w-full">
-                <div className="flex-1 min-w-0">
+            <div className="grid w-full animate-sheet-in gap-5 lg:grid-cols-[minmax(0,1fr)_16rem] lg:items-start">
+                <div className="min-w-0">
                     <HostingIntegrationCard 
                         key={connectionId || providerName} 
                         provider={providerName} 
@@ -38,7 +38,7 @@ const HostingRender = () => {
                     />
                 </div>
                 
-                <aside className="w-full lg:w-64 shrink-0 lg:sticky lg:top-8 h-fit flex flex-col gap-6">
+                <aside className="flex min-w-0 flex-col gap-5">
                     <HostingAccountsList activeConnectionId={connectionId} />
                     <HostingSidebar />
                 </aside>

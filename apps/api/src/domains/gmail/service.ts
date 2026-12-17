@@ -1,5 +1,6 @@
 import { randomUUID } from 'crypto';
 import { google } from 'googleapis';
+import { decrypt, encrypt } from '@servx/crypto';
 
 import UserConnection from './model';
 import type { EmailMessage } from './types';
@@ -23,9 +24,8 @@ export function getAuthUrl(): string {
   });
 }
 
-// DATA MIGRATION NOTE: existing rows may store refresh tokens in legacy "iv:content"
-// string format. New writes store token as { iv, content } object. Run a one-time data
-// migration before deployment, or keep the format-detection shim in getRefreshToken().
+// The refresh token is stored encrypted as { iv, content }. Older rows hold it as plain text;
+// getRefreshToken() encrypts those the next time it reads them.
 export async function connectGmail(code: string, uid: string): Promise<void> {
   const oauth2Client = getOAuth2Client();
   const { tokens } = await oauth2Client.getToken(code);
@@ -37,7 +37,7 @@ export async function connectGmail(code: string, uid: string): Promise<void> {
       { ownerUid: uid, provider: 'Google' },
       {
         name: 'Gmail Integration',
-        token: refreshToken,
+        token: encrypt(refreshToken),
         updatedAt: new Date(),
       },
       { upsert: true, new: true, strict: false }
@@ -103,27 +103,26 @@ export async function disconnectGmail(uid: string): Promise<void> {
 }
 
 async function getRefreshToken(uid: string): Promise<string> {
-  const connection = await (UserConnection as any).findOne({ ownerUid: uid, provider: 'Google' });
+  // lean: token is not a schema path, so a hydrated document would hide it
+  const connection = await (UserConnection as any).findOne({ ownerUid: uid, provider: 'Google' }).lean();
   if (!connection || !connection.token) {
     throw new Error('gmail_not_connected');
   }
 
   const tokenValue = connection.token as unknown;
 
-  // If it's a string, it's either legacy or the new plain text format
   if (typeof tokenValue === 'string') {
-    // If it contains a colon and we want to support legacy decryption during transition:
-    // but the migration script should have handled it if it were in Supabase.
-    // For MongoDB, I haven't run a migration script.
-    // However, the user said "proceed" after I warned about data loss.
+    // Stored before tokens were encrypted: encrypt it now so it does not stay in plain text
+    await (UserConnection as any).updateOne({ _id: connection._id }, { token: encrypt(tokenValue) }, { strict: false });
     return tokenValue;
   }
 
-  // If it's an object {iv, content}, it's legacy
-  if (typeof tokenValue === 'object' && tokenValue !== null) {
-      const payload = tokenValue as { iv?: string; content?: string };
-      if (payload.content) return payload.content; // Return content as is (best effort)
+  const payload = tokenValue as { iv?: string; content?: string };
+  if (!payload?.iv || !payload.content) throw new Error('gmail_not_connected');
+  try {
+    return decrypt({ iv: payload.iv, content: payload.content });
+  } catch {
+    // Early rows kept the token itself in content
+    return payload.content;
   }
-
-  return String(tokenValue);
 }

@@ -2,7 +2,7 @@ import React from 'react';
 import { Server } from 'lucide-react';
 
 export const VercelLogoSVG = ({ className = "w-7 h-7" }: { className?: string }) => (
-  <svg viewBox="0 0 1155 1000" fill="none" xmlns="http://www.w3.org/2000/svg" className={`${className} fill-black`}>
+  <svg viewBox="0 0 1155 1000" fill="none" xmlns="http://www.w3.org/2000/svg" className={`${className} fill-foreground`}>
     <path d="M577.344 0L1154.69 1000H0L577.344 0Z" />
   </svg>
 );
@@ -14,7 +14,7 @@ export const RenderLogoSVG = ({ className = "w-7 h-7" }: { className?: string })
 );
 
 export const RailwayLogoSVG = ({ className = "w-7 h-7" }: { className?: string }) => (
-  <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" className={`${className} text-black`}>
+  <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" className={`${className} text-foreground`}>
     <rect x="4" y="4" width="16" height="16" rx="2" stroke="currentColor" strokeWidth="2" />
     <path d="M8 8L16 16M16 8L8 16" stroke="currentColor" strokeWidth="2" />
   </svg>

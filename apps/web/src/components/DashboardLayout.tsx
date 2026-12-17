@@ -1,41 +1,64 @@
-import { Outlet } from "react-router-dom";
-import { Suspense } from "react";
-import Sidebar from "@/components/Sidebar";
+import { Outlet, useLocation } from "react-router-dom";
+import { Suspense, useEffect, useState } from "react";
+import { Menu } from "lucide-react";
+import Sidebar, { SidebarNav } from "@/components/Sidebar";
+import ServXLogo from "@/components/ServXLogo";
+import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import AttackPathsWarmup from "@/features/attack-paths/AttackPathsWarmup";
 
-const InnerLoader = () => (
-  <div className="flex h-full w-full items-center justify-center bg-transparent">
+export const InnerLoader = ({ label = "Loading" }: { label?: string }) => (
+  <div className="flex h-full w-full items-center justify-center" role="status" aria-live="polite">
     <div className="flex flex-col items-center gap-3">
-      <div className="h-8 w-8 animate-spin rounded-full border-4 border-slate-200 border-t-indigo-500" />
-      <span className="text-xs font-semibold text-slate-400 tracking-wider">
-        Loading...
-      </span>
+      <svg viewBox="0 0 48 12" className="h-3 w-12 text-foreground" aria-hidden>
+        <line x1="0" y1="6" x2="48" y2="6" stroke="currentColor" strokeWidth="1.5" strokeDasharray="48" className="animate-[draw-line_1.1s_cubic-bezier(0.16,1,0.3,1)_infinite]" style={{ ["--len" as string]: 48 }} />
+      </svg>
+      <span className="label-caps text-muted-foreground">{label}</span>
     </div>
   </div>
 );
 
 /**
- * Shared layout for all dashboard pages. Keeps the Sidebar mounted
- * across navigations so it doesn't blink when switching routes.
- *
- * Shell geometry: dark outer frame → rounded inner track → white main panel with
- * its own radius so the dark layer fills the curved gaps at every corner.
+ * Console shell: a drawing index on the left (a sheet on phones) and the working sheet on the right.
+ * The sidebar stays mounted across navigations so it never blinks.
  */
 const DashboardLayout = () => {
+  const [open, setOpen] = useState(false);
+  const { pathname } = useLocation();
+
+  useEffect(() => setOpen(false), [pathname]);
+
   return (
-    <div className="box-border flex h-[100dvh] w-full overflow-hidden bg-black p-2 sm:p-3">
+    <div className="flex h-[100dvh] w-full overflow-hidden bg-background">
       <AttackPathsWarmup />
-      <div className="flex h-full min-h-0 w-full min-w-0 overflow-hidden rounded-[2rem] bg-zinc-950 transition-all duration-300">
-        <Sidebar />
-        {/* Dark gutter: lets the white panel’s rounded corners read against the frame */}
-        <div className="flex min-h-0 min-w-0 flex-1 bg-zinc-950 py-2 pr-2 pl-2 pt-2">
-          <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-[2rem] bg-background shadow-lg ring-1 ring-black/[0.04]">
-            <Suspense fallback={<InnerLoader />}>
-              <Outlet />
-            </Suspense>
-          </div>
+      <Sidebar />
+
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+        {/* Phone top bar */}
+        <div className="flex h-12 shrink-0 items-center justify-between border-b bg-sidebar px-3 md:hidden">
+          <ServXLogo size="sm" wordmark className="items-start" />
+          <button
+            type="button"
+            onClick={() => setOpen(true)}
+            className="grid h-9 w-9 place-items-center rounded-sm border border-border text-foreground"
+            aria-label="Open navigation"
+          >
+            <Menu className="h-4 w-4" />
+          </button>
         </div>
+
+        <main className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+          <Suspense fallback={<InnerLoader />}>
+            <Outlet />
+          </Suspense>
+        </main>
       </div>
+
+      <Sheet open={open} onOpenChange={setOpen}>
+        <SheetContent side="left" className="w-[280px] border-r border-sidebar-border bg-sidebar p-0">
+          <SheetTitle className="sr-only">Navigation</SheetTitle>
+          <SidebarNav onNavigate={() => setOpen(false)} />
+        </SheetContent>
+      </Sheet>
     </div>
   );
 };

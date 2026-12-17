@@ -152,6 +152,8 @@ export async function getLatestIncident(
       .from('incidents')
       .select('*')
       .eq('user_id', req.user.uid)
+      // Only the user's failed deployments: ServX's own API errors are logged for us, not shown to them
+      .eq('method', 'DEPLOY')
       .order('timestamp', { ascending: false });
       
     if (deploymentId) {

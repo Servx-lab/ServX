@@ -22,9 +22,9 @@ export default defineConfig(({ mode }) => ({
     __BUNDLED_DEV__: mode === "development",
   },
   build: {
-    // Let Rollup derive chunk boundaries from the lazy route imports. The former
-    // package-name split produced a vendor-three ↔ vendor-radix cycle, which can
-    // evaluate React-dependent modules before React is initialized in production.
+    // Let Rollup derive chunk boundaries from the lazy route imports. A package-name
+    // split once produced a chunk cycle that evaluated React-dependent modules
+    // before React was initialized in production.
     chunkSizeWarningLimit: 900,
   },
   resolve: {
@@ -32,6 +32,5 @@ export default defineConfig(({ mode }) => ({
       "@": path.resolve(__dirname, "./src"),
       "@servx/types": path.resolve(__dirname, "../../packages/types/index.ts"),
     },
-    dedupe: ["three", "@react-three/fiber", "@react-three/drei"],
   },
 }));

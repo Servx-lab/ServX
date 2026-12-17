@@ -1,70 +1,80 @@
-import { motion } from "framer-motion";
-import { AlertCircle, CheckCircle2 } from "lucide-react";
 import { Link } from "react-router-dom";
+import { ArrowRight } from "lucide-react";
 import { useExposureSummary } from "@/features/exposure/hooks";
+import { Figure, Panel } from "@/components/drawing";
+import { cn } from "@/lib/utils";
 
 const SEVERITIES = [
-  { key: "CRITICAL", label: "Critical", color: "text-destructive" },
-  { key: "HIGH", label: "High", color: "text-orange-500" },
-  { key: "MEDIUM", label: "Medium", color: "text-amber-500" },
-  { key: "LOW", label: "Low", color: "text-emerald-500" },
-  { key: "INFO", label: "Info", color: "text-primary" },
+  { key: "CRITICAL", label: "Critical", mark: "bg-redline" },
+  { key: "HIGH", label: "High", mark: "bg-redline/70" },
+  { key: "MEDIUM", label: "Medium", mark: "bg-hold" },
+  { key: "LOW", label: "Low", mark: "bg-approved" },
+  { key: "INFO", label: "Info", mark: "bg-note" },
 ] as const;
 
-const MetricCard = ({ value, label, color, delay }: { value: number | string; label: string; color: string; delay: number }) => (
-  <motion.div
-    className="glass-card px-5 py-4 grid grid-cols-[4rem_1fr] items-baseline gap-2 bg-white border-gray-200 shadow-sm"
-    initial={{ opacity: 0, x: 20 }}
-    animate={{ opacity: 1, x: 0 }}
-    transition={{ duration: 0.5, delay }}
-  >
-    <span className={`text-cyber-stat text-2xl ${color}`}>{value}</span>
-    <span className="text-muted-foreground text-sm font-medium">{label}</span>
-  </motion.div>
-);
-
+/** Findings schedule: one ruled row per severity, read like a drawing's door schedule. */
 const MetricCards = () => {
-  const { data: summary, isError } = useExposureSummary();
+  const { data: summary, isError, isLoading } = useExposureSummary();
   const notScanned = summary?.assets.total === 0;
   const data = notScanned ? undefined : summary;
 
   return (
-    <div className="flex flex-col gap-10 w-72 pt-10">
-      <div>
-        <div className="flex items-center gap-2 mb-4 ml-1">
-          <AlertCircle className="w-4 h-4 text-destructive" />
-          <span className="text-sm font-semibold text-foreground tracking-wide">
-            Open Findings ({data ? data.openFindings.total : "–"})
-          </span>
-        </div>
-        <div className="flex flex-col gap-4">
-          {SEVERITIES.map(({ key, label, color }, i) => (
-            <MetricCard
-              key={key}
-              value={data ? data.openFindings.bySeverity[key] ?? 0 : "–"}
-              label={label}
-              color={color}
-              delay={0.4 + i * 0.1}
-            />
-          ))}
-        </div>
-      </div>
-
-      <div>
-        <div className="flex items-center gap-2 mb-4 ml-1">
-          <CheckCircle2 className="w-4 h-4 text-primary" />
-          <span className="text-sm font-semibold text-foreground tracking-wide">Resolved Findings</span>
-        </div>
-        <MetricCard value={data ? data.resolvedFindings : "–"} label="Resolved" color="text-primary" delay={0.9} />
-      </div>
-
-      <p className="ml-1 text-sm text-gray-500">
-        {isError ? "Could not load your findings. " : notScanned ? "Nothing scanned yet. " : data?.openFindings.total === 0 ? "No open findings. " : ""}
-        <Link to="/exposure" className="font-medium text-blue-600 hover:underline">
+    <Panel
+      title="Findings schedule"
+      description={
+        isError
+          ? "Could not load your findings."
+          : isLoading
+            ? "Loading findings…"
+            : notScanned
+              ? "Nothing scanned yet. Add a domain in Exposure Analysis."
+              : data?.openFindings.total === 0
+                ? "No open findings."
+                : `Grade ${data?.score.grade ?? "–"} · ${data?.assets.total ?? 0} assets watched`
+      }
+      bodyClassName="p-0"
+    >
+      <table className="w-full text-sm">
+        <thead>
+          <tr className="border-b border-line-strong">
+            <th className="label-caps px-4 py-2 text-left font-medium text-muted-foreground">Severity</th>
+            <th className="label-caps px-4 py-2 text-right font-medium text-muted-foreground">Open</th>
+          </tr>
+        </thead>
+        <tbody>
+          {SEVERITIES.map(({ key, label, mark }) => {
+            const n = data ? data.openFindings.bySeverity[key] ?? 0 : null;
+            return (
+              <tr key={key} className="border-b last:border-b-0">
+                <td className="px-4 py-2.5">
+                  <span className="flex items-center gap-2.5">
+                    <span aria-hidden className={cn("h-2.5 w-2.5", mark)} />
+                    {label}
+                  </span>
+                </td>
+                <td className={cn("px-4 py-2.5 text-right font-mono text-[15px] font-semibold", n ? "text-foreground" : "text-muted-foreground")}>
+                  <Figure value={n} />
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+        <tfoot>
+          <tr className="border-t border-line-strong bg-secondary/60">
+            <td className="px-4 py-2.5 font-medium">Resolved</td>
+            <td className="px-4 py-2.5 text-right font-mono text-[15px] font-semibold">
+              <Figure value={data ? data.resolvedFindings : null} />
+            </td>
+          </tr>
+        </tfoot>
+      </table>
+      <div className="border-t px-4 py-3">
+        <Link to="/exposure" className="group inline-flex items-center gap-1.5 text-sm font-medium underline decoration-line-strong underline-offset-4 hover:decoration-foreground">
           Open Exposure Analysis
+          <ArrowRight className="h-3.5 w-3.5 transition-transform duration-150 group-hover:translate-x-0.5" />
         </Link>
-      </p>
-    </div>
+      </div>
+    </Panel>
   );
 };
 
