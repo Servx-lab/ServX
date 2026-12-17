@@ -37,10 +37,10 @@ const AccessControlSchema = new mongoose.Schema({
      * repoKeys: GitHub full_name; serverIds/databaseIds: UserConnection _id strings.
      */
     granularAllow: {
-      repoKeys: [{ type: String }],
-      serverIds: [{ type: String }],
-      databaseIds: [{ type: String }],
-      maintenancePins: [{ type: String }]
+      repoKeys: { type: [String], default: undefined },
+      serverIds: { type: [String], default: undefined },
+      databaseIds: { type: [String], default: undefined },
+      maintenancePins: { type: [String], default: undefined }
     }
   },
   ownerLogoUrl: {

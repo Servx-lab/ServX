@@ -17,6 +17,6 @@ Validates the `X-Hub-Signature` via the `verifyGitHubSignature` middleware.
 - **`POST /render/deploy`:** Records failed Render deployments.
 - **`POST /vercel/deploy`:** Records failed Vercel deployments.
 
-ServX registers these webhooks when a user connects a Vercel or Render API key, stores the signing secret the provider issues, and removes the webhook on disconnect. A request that no stored secret signed gets `401`; so does a Render request older than five minutes.
+ServX registers these webhooks when a user connects a Vercel or Render API key, stores the signing secret the provider issues, and removes the webhook on disconnect. A failure event gets `401` if no stored secret signed it, or if a Render request is older than five minutes. Other events are ignored.
 
 Connections saved before this registration worked have no valid secret. Until they are reconnected, the five-minute incident poller finds their failures.

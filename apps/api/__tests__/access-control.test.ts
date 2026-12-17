@@ -12,6 +12,8 @@ interface Device {
 let devices: Device[] = [];
 let teamMember: { role: string } | null = null;
 let permissions: object | null = null;
+let deleted: string[] = [];
+let authPages: { id: string }[][] = [];
 
 // Just enough of the Supabase query builder for user_devices
 const mockQuery = () => {
@@ -20,32 +22,50 @@ const mockQuery = () => {
   const query: any = {
     select: () => query,
     eq: (key: string, value: unknown) => (filters.push([key, value]), query),
+    neq: () => query,
+    update: () => query,
     maybeSingle: async () => ({ data: rows()[0] ?? null, error: null }),
+    single: async () => ({ data: rows()[0] ?? null, error: null }),
     then: (resolve: (result: unknown) => void) => resolve({ data: rows(), error: null }),
   };
   return query;
 };
 
 const mockPermissions = () => {
-  const query: any = { select: () => query, eq: () => query, single: async () => ({ data: { permissions }, error: null }) };
+  const query: any = {
+    select: () => query,
+    eq: () => query,
+    delete: () => (deleted.push('team_access_control'), { eq: async () => ({ error: null }) }),
+    single: async () => ({ data: { permissions }, error: null }),
+  };
   return query;
 };
 
 jest.mock('../src/utils/supabaseAdmin', () => ({
-  supabaseAdmin: { from: (table: string) => (table === 'team_access_control' ? mockPermissions() : mockQuery()) },
+  supabaseAdmin: {
+    from: (table: string) => (table === 'team_access_control' ? mockPermissions() : mockQuery()),
+    auth: { admin: { listUsers: async ({ page }: { page: number }) => ({ data: { users: authPages[page - 1] }, error: null }) } },
+  },
 }));
 jest.mock('../src/core/services/redisCache', () => ({ getRedisClient: async () => null }));
 jest.mock('../src/domains/github/service', () => ({})); // pulls in ESM-only Octokit
 jest.mock('../models/Admin', () => ({
   findOne: () => Object.assign(Promise.resolve(teamMember), { select: async () => teamMember }),
   find: () => ({ select: async () => [{ id: 'owner-1', role: 'owner' }] }),
+  countDocuments: async () => 1,
+  deleteOne: async () => deleted.push('Admin'),
 }));
-jest.mock('../models/AccessControl', () => ({ find: () => ({ select: async () => [{ ownerId: 'owner-1' }] }) }));
+jest.mock('../models/AccessControl', () => ({
+  find: () => ({ select: async () => [{ ownerId: 'owner-1' }] }),
+  deleteMany: async () => deleted.push('AccessControl'),
+}));
 
 import { hasRecentEmailProof, isDeviceApproved } from '../src/core/services/deviceTrust';
 import { requireRole } from '../src/core/middleware/isAdmin';
 import requireRepoEditorOrAdmin from '../src/core/middleware/requireRepoEditorOrAdmin';
+import { revokeAdmin } from '../src/domains/admin/service';
 import { approveDevice, setMainDevice } from '../src/domains/devices/controller';
+import { listAuthUsers } from '../src/domains/users/service';
 import { isSignedByRender, isSignedByVercel, registerProviderWebhook } from '../src/domains/webhooks/providerWebhooks';
 
 const NOW_S = Math.floor(Date.now() / 1000);
@@ -92,6 +112,18 @@ describe('device approval', () => {
     expect(await run(setMainDevice, { ...asNewDevice, body: { device_fingerprint: 'new' } })).toBe(403);
   });
 
+  it('lets an approved second device take over only itself, and only with proof of the account email', async () => {
+    devices = [device('main', 'APPROVED', true), device('second', 'APPROVED'), device('third', 'APPROVED')];
+    const choose = (target: string, method: string) =>
+      run(setMainDevice, {
+        headers: { 'x-device-uuid': 'second', authorization: `Bearer ${tokenWith({ amr: [{ method, timestamp: NOW_S }] })}` },
+        body: { device_fingerprint: target },
+      });
+    expect(await choose('second', 'password')).toBe(403);
+    expect(await choose('third', 'otp')).toBe(403);
+    expect(await choose('second', 'otp')).toBe(200);
+  });
+
   it('treats only a recent emailed link as proof of the account email', () => {
     expect(hasRecentEmailProof(tokenWith({ amr: [{ method: 'otp', timestamp: NOW_S - 60 }] }))).toBe(true);
     expect(hasRecentEmailProof(tokenWith({ amr: [{ method: 'otp', timestamp: NOW_S - 3600 }] }))).toBe(false);
@@ -108,6 +140,31 @@ describe('team roles', () => {
     expect(await run(requireRole('owner'), {})).toBe(403);
     teamMember = null;
     expect(await run(requireRole('owner', 'editor', 'viewer'), {})).toBe(403);
+  });
+});
+
+describe('removing a teammate', () => {
+  beforeEach(() => {
+    deleted = [];
+  });
+
+  it('removes their permissions too', async () => {
+    teamMember = { role: 'viewer' };
+    await revokeAdmin('u1');
+    expect(deleted).toEqual(['team_access_control', 'AccessControl', 'Admin']);
+  });
+
+  it('keeps the last owner', async () => {
+    teamMember = { role: 'owner' };
+    await expect(revokeAdmin('u1')).rejects.toThrow('at least one owner');
+    expect(deleted).toEqual([]);
+  });
+});
+
+describe('finding accounts', () => {
+  it('reads every page', async () => {
+    authPages = [[{ id: 'a' }], [{ id: 'b' }], []];
+    expect(await listAuthUsers()).toEqual([{ id: 'a' }, { id: 'b' }]);
   });
 });
 

@@ -305,9 +305,12 @@ export async function setMainDevice(req: Request, res: Response, next: NextFunct
     if (!target) throw new NotFoundError('Device not found.');
 
     const caller = getDeviceFingerprint(req);
-    const isFirstDevice = !devices.some((d) => d.status === 'APPROVED');
-    if (caller === device_fingerprint && target.status !== 'APPROVED') {
-      // A device may promote itself only as the first one, or with proof of the account's email
+    if (!canManageDevices(devices, caller)) {
+      // Any other device may only promote itself: as the first one, or with proof of the account's email
+      if (caller !== device_fingerprint) {
+        throw new ForbiddenError('Only your main device can choose a new main device.');
+      }
+      const isFirstDevice = !devices.some((d) => d.status === 'APPROVED');
       if (!isFirstDevice && !hasRecentEmailProof(getRequestToken(req)!)) {
         res.status(403).json({
           error: 'email_confirmation_required',
@@ -315,8 +318,6 @@ export async function setMainDevice(req: Request, res: Response, next: NextFunct
         });
         return;
       }
-    } else if (!canManageDevices(devices, caller)) {
-      throw new ForbiddenError('Only your main device can choose a new main device.');
     } else if (target.status !== 'APPROVED') {
       throw new ValidationError('Approve this device before making it the main device.');
     }
