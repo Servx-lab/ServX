@@ -5,8 +5,6 @@ import {
   Check,
   ChevronDown,
   ChevronRight,
-  ClipboardCopy,
-  Copy,
   Crosshair,
   FileWarning,
   Github,
@@ -26,6 +24,8 @@ import { useAuth } from "@/features/auth/AuthContext";
 import { PageLayout } from "@/components/layout/PageLayout";
 import { Caps, EmptySheet, Panel, Status, toneFor, toneText } from "@/components/drawing";
 import { Button } from "@/components/ui/button";
+import { CopyButton } from "@/components/vendor/arc/copy-button";
+import { StatusIcon, type StatusIconStatus } from "@/components/vendor/beui/status-icon";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -500,20 +500,20 @@ const RepoSelect = ({
 
 /* ─── LifecycleBadge ─── */
 
+// One icon for the whole scan: the arc spins while it works, then closes into a check or a cross (beUI status icon).
 const LifecycleBadge = ({ lifecycle }: { lifecycle: ScanLifecycle }) => {
   const details = {
-    idle: { label: "Ready", tone: "neutral", icon: ShieldCheck },
-    warming: { label: "Waking executor", tone: "hold", icon: Loader2 },
-    queued: { label: "Queued", tone: "hold", icon: Loader2 },
-    running: { label: "Scanning", tone: "hold", icon: Loader2 },
-    completed: { label: "Evidence ready", tone: "approved", icon: Check },
-    cancelled: { label: "Cancelled", tone: "neutral", icon: X },
-    failed: { label: "Needs attention", tone: "redline", icon: AlertTriangle },
-  }[lifecycle] as { label: string; tone: Tone; icon: typeof Loader2 };
-  const Icon = details.icon;
+    idle: { label: "Ready", tone: "neutral", icon: "idle" },
+    warming: { label: "Waking executor", tone: "hold", icon: "syncing" },
+    queued: { label: "Queued", tone: "hold", icon: "syncing" },
+    running: { label: "Scanning", tone: "hold", icon: "syncing" },
+    completed: { label: "Evidence ready", tone: "approved", icon: "success" },
+    cancelled: { label: "Cancelled", tone: "neutral", icon: "idle" },
+    failed: { label: "Needs attention", tone: "redline", icon: "error" },
+  }[lifecycle] as { label: string; tone: Tone; icon: StatusIconStatus };
   return (
     <Status tone={details.tone} dot={false} className="gap-1.5">
-      <Icon className={cn("h-3 w-3", ["warming", "queued", "running"].includes(lifecycle) && "animate-spin")} />
+      <StatusIcon status={details.icon} size={12} decorative />
       {details.label}
     </Status>
   );
@@ -711,14 +711,12 @@ const DetailBlock = ({ label, children }: { label: React.ReactNode; children: Re
 const FindingDetail = ({
   finding,
   candidates,
-  copiedFinding,
-  onCopy,
+  copyText,
   onClose,
 }: {
   finding: Vulnerability;
   candidates: AttackPathCandidate[];
-  copiedFinding: string | null;
-  onCopy: (finding: Vulnerability) => void;
+  copyText: string;
   onClose: () => void;
 }) => {
   // Mapped routes for this specific finding
@@ -796,10 +794,7 @@ const FindingDetail = ({
       </div>
 
       <footer className="border-t p-3">
-        <Button type="button" variant="outline" size="sm" className="w-full" onClick={() => onCopy(finding)}>
-          {copiedFinding === finding.id ? <ClipboardCopy className="text-approved" /> : <Copy />}
-          {copiedFinding === finding.id ? "Copied finding" : "Copy finding"}
-        </Button>
+        <CopyButton value={copyText} label="Copy finding" className="!w-full" />
       </footer>
     </div>
   );
@@ -970,8 +965,6 @@ const AttackPath = () => {
   const [selectedFindingId, setSelectedFindingId] = useState<string | null>(null);
   const [severityFilter, setSeverityFilter] = useState<"all" | Vulnerability["severity"]>("all");
   const [domainTab, setDomainTab] = useState("all");
-  const [copiedFinding, setCopiedFinding] = useState<string | null>(null);
-  const [copiedReport, setCopiedReport] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
   const [actionError, setActionError] = useState("");
   const [quota, setQuota] = useState<ScanAllowance | null>(null);
@@ -1285,7 +1278,7 @@ const AttackPath = () => {
     }
   }, [job, loadJob]);
 
-  const copyFinding = async (finding: Vulnerability) => {
+  const findingMarkdown = (finding: Vulnerability) => {
     const text = [
       `### [${finding.severity.toUpperCase()}] ${finding.title}`,
       `- **Repository**: ${job?.repoFullName || selectedRepo?.full_name || "Repository"}`,
@@ -1294,12 +1287,10 @@ const AttackPath = () => {
       `- **Evidence**: ${finding.detail}`,
       `- **General Advice**: ${remediationFor(finding)}`,
     ].filter(Boolean).join("\n");
-    await navigator.clipboard.writeText(text);
-    setCopiedFinding(finding.id);
-    setTimeout(() => setCopiedFinding(null), 1_500);
+    return text;
   };
 
-  const copyReport = async () => {
+  const reportMarkdown = () => {
     const repoName = selectedRepo?.full_name || job?.repoFullName || "Repository";
     const timestamp = formatTimestamp(job?.completedAt || job?.updatedAt) || "Latest scan";
     const reportLines = [
@@ -1321,9 +1312,7 @@ const AttackPath = () => {
         ].join("\n");
       }),
     ];
-    await navigator.clipboard.writeText(reportLines.join("\n"));
-    setCopiedReport(true);
-    setTimeout(() => setCopiedReport(false), 1_500);
+    return reportLines.join("\n");
   };
 
   /* ═══════════════════════════════════════════════════════════════════
@@ -1432,10 +1421,7 @@ const AttackPath = () => {
             title="Findings"
             description={<span className="font-mono text-[12px]">{job?.repoFullName}</span>}
             actions={
-              <Button type="button" variant="outline" size="sm" onClick={() => void copyReport()}>
-                {copiedReport ? <ClipboardCopy className="text-approved" /> : <Copy />}
-                {copiedReport ? "Copied" : "Copy report"}
-              </Button>
+              <CopyButton value={reportMarkdown()} label="Copy report" />
             }
             bodyClassName="p-0"
           >
@@ -1554,8 +1540,7 @@ const AttackPath = () => {
                   <FindingDetail
                     finding={selectedFinding}
                     candidates={attackPathCandidates}
-                    copiedFinding={copiedFinding}
-                    onCopy={copyFinding}
+                    copyText={findingMarkdown(selectedFinding)}
                     onClose={() => setSelectedFindingId(null)}
                   />
                 </div>

@@ -135,6 +135,46 @@
   }
 }
 
+/*
+ * Vendored components (src/components/vendor) read their library's own token names.
+ * These map them onto the drawing set. Declared on every element that redefines the
+ * base tokens, so a component inside a blue sheet or the dark theme picks up that sheet.
+ */
+@layer base {
+  :root,
+  .dark,
+  [data-sheet] {
+    --arc-foreground: hsl(var(--foreground));
+    --arc-background: hsl(var(--background));
+    --arc-surface: hsl(var(--card));
+    --arc-surface-muted: hsl(var(--accent));
+    --arc-accent: hsl(var(--note));
+    --arc-accent-foreground: hsl(var(--background));
+    --arc-border: hsl(var(--border));
+    --arc-border-strong: hsl(var(--line-strong));
+    --arc-text-secondary: hsl(var(--muted-foreground));
+    --arc-text-muted: hsl(var(--muted-foreground));
+    --arc-danger: hsl(var(--redline));
+    --arc-success: hsl(var(--approved));
+    --arc-radius-control: 2px;
+    --arc-shadow-raised: var(--shadow-float);
+    --arc-space-2: 0.5rem;
+    --arc-space-3: 0.75rem;
+    --arc-space-4: 1rem;
+    --arc-space-5: 1.25rem;
+    --arc-text-xs: 0.75rem;
+    --arc-text-sm: 0.875rem;
+    --arc-leading-body: 1.5;
+    --arc-control-height-sm: 2rem;
+    --arc-control-height-md: 2.5rem;
+    --arc-duration-fast: 150ms;
+    --arc-duration-spring: 320ms;
+    --arc-ease-standard: cubic-bezier(0.22, 1, 0.36, 1);
+    --arc-ease-enter: cubic-bezier(0.16, 1, 0.3, 1);
+    --arc-ease-spring: cubic-bezier(0.16, 1, 0.3, 1);
+  }
+}
+
 @layer base {
   /* Landing only: saturated cyanotype sheet with white linework */
   [data-sheet="blue"] {

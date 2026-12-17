@@ -1,4 +1,5 @@
-import { RefreshCw, Trash2, ExternalLink, Clock } from 'lucide-react';
+import { RefreshCw, Unplug, ExternalLink, Clock } from 'lucide-react';
+import { HoldToConfirm } from '@/components/vendor/arc/hold-to-confirm';
 import { Button } from '@/components/ui/button';
 import { Figure, Panel, Status } from '@/components/drawing';
 import { cn } from '@/lib/utils';
@@ -138,15 +139,15 @@ export const ConnectedDashboard: React.FC<ConnectedDashboardProps> = ({
 
           {/* A teammate cannot disconnect an account a team owner shared with them */}
           {!activeAccount?.shared && (
-            <Button
-              variant="destructive"
-              size="sm"
-              onClick={onDisconnect}
-              disabled={disconnecting}
-            >
-              <Trash2 />
-              Disconnect
-            </Button>
+            // Held, not clicked: the account it removes is the one on screen.
+            <HoldToConfirm
+              label="Hold to disconnect"
+              confirmedLabel="Disconnecting"
+              tone="danger"
+              icon={<Unplug strokeWidth={1.75} />}
+              confirmed={disconnecting}
+              onConfirm={onDisconnect}
+            />
           )}
         </div>
       </Panel>

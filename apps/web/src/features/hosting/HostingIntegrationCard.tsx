@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { Loader2 } from 'lucide-react';
+import { toast } from 'sonner';
 import { useNavigate } from 'react-router-dom';
 import apiClient from '@/lib/apiClient';
 import { useLocalCache } from '@/hooks/useLocalCache';
@@ -321,7 +322,6 @@ const HostingIntegrationCard: React.FC<HostingIntegrationCardProps> = ({
   };
 
   const handleDisconnect = async () => {
-    if (!confirm(`Are you sure you want to disconnect ${config.label}?`)) return;
     setDisconnecting(true);
     try {
       await apiClient.delete(`/connections/hosting/${config.key}`);
@@ -339,7 +339,7 @@ const HostingIntegrationCard: React.FC<HostingIntegrationCardProps> = ({
       
       window.dispatchEvent(new Event('servx-connection-updated'));
     } catch (err) {
-      alert('Failed to disconnect. Please try again.');
+      toast.error(`Could not disconnect ${config.label}. Try again.`);
     } finally {
       setDisconnecting(false);
     }

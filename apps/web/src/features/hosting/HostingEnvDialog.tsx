@@ -1,6 +1,5 @@
 import React, { useEffect, useState, useCallback } from 'react';
-import { Brackets, Copy, Loader2 } from 'lucide-react';
-import { toast } from 'sonner';
+import { Brackets, Loader2 } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -15,6 +14,7 @@ import { Label } from '@/components/ui/label';
 
 import { fetchHostingEnvVariables } from './api';
 import type { HostingEnvVariable } from './types';
+import { CopyButton } from "@/components/vendor/arc/copy-button";
 
 function maskValue(v: string): string {
   if (!v) return '—';
@@ -87,16 +87,6 @@ export function HostingEnvDialog({
     }
   }, [open, load]);
 
-  const copyAll = async () => {
-    const text = formatEnvFile(variables);
-    await navigator.clipboard.writeText(text);
-    toast.success('Copied environment block');
-  };
-
-  const copyLine = async (v: HostingEnvVariable) => {
-    await navigator.clipboard.writeText(formatLine(v));
-    toast.success(`Copied ${v.key}`);
-  };
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -130,17 +120,12 @@ export function HostingEnvDialog({
               Show values
             </Label>
           </div>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
+          <CopyButton
+            value={formatEnvFile(variables)}
+            label="Copy all"
             className="ml-auto"
             disabled={loading || variables.length === 0}
-            onClick={() => void copyAll()}
-          >
-            <Copy className="h-3.5 w-3.5" />
-            Copy app
-          </Button>
+          />
         </div>
 
         <p className="px-6 pt-3 text-[12px] text-muted-foreground">
@@ -172,17 +157,7 @@ export function HostingEnvDialog({
                       {showValues ? v.value || '—' : maskValue(v.value)}
                     </div>
                   </div>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    className="h-8 w-8 shrink-0"
-                    title="Copy line"
-                    aria-label={`Copy ${v.key}`}
-                    onClick={() => void copyLine(v)}
-                  >
-                    <Copy className="h-3.5 w-3.5" />
-                  </Button>
+                  <CopyButton value={formatLine(v)} label={`Copy ${v.key}`} iconOnly variant="plain" className="shrink-0" />
                 </li>
               ))}
             </ul>

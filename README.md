@@ -292,4 +292,4 @@ export default function App() {
 
 ## 🔒 License & Contact
 
-Source available under the [PolyForm Strict License 1.0.0](LICENSE): read it, run it for noncommercial use, and contribute through pull requests (see [CONTRIBUTING.md](CONTRIBUTING.md)). The `@servx/react` and `@servx/cli` SDK packages are MIT licensed. For assistance or enterprise deployment questions, contact `servx.lab@gmail.com`.
+Source available under the [PolyForm Strict License 1.0.0](LICENSE): read it, run it for noncommercial use, and contribute through pull requests (see [CONTRIBUTING.md](CONTRIBUTING.md)). The `@servx/react` and `@servx/cli` SDK packages are MIT licensed, and so is the third-party code in `apps/web/src/components/vendor` (see [THIRD_PARTY_NOTICES.md](apps/web/THIRD_PARTY_NOTICES.md)). For assistance or enterprise deployment questions, contact `servx.lab@gmail.com`.

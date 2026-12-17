@@ -6,7 +6,6 @@ import {
   XAxis,
   YAxis,
   CartesianGrid,
-  Tooltip,
   BarChart,
   Bar,
   Cell,
@@ -14,6 +13,7 @@ import {
   Pie,
 } from 'recharts';
 import { Caps, Panel, Status } from '@/components/drawing';
+import { ChartTooltip, ChartTooltipContent, TOOLTIP_GLIDE_MS } from '@/components/vendor/evilcharts/chart-tooltip';
 
 /** Markup tone for a provider state word (matches the tones of `Status`). */
 export type StateTone = 'redline' | 'hold' | 'approved' | 'note' | 'neutral';
@@ -48,17 +48,9 @@ const hatchDefs = (prefix: string) => (
 );
 
 const tick = { fontSize: 11, fill: 'hsl(var(--muted-foreground))' };
-const tooltipProps = {
-  contentStyle: {
-    backgroundColor: 'hsl(var(--card))',
-    border: '1px solid hsl(var(--line-strong))',
-    borderRadius: 2,
-    fontSize: 12,
-    padding: '6px 10px',
-  },
-  labelStyle: { color: 'hsl(var(--muted-foreground))', marginBottom: 2 },
-  itemStyle: { color: 'hsl(var(--foreground))', padding: 0 },
-};
+/** Bars and pie sectors are hatched: their tooltip square takes the colour of the entry's state. */
+const entryTone = (item: { payload?: unknown }) =>
+  toneColor(((item.payload as { tone?: StateTone } | undefined)?.tone) ?? 'neutral');
 
 const NoData = ({ children = 'No data' }: { children?: React.ReactNode }) => (
   <div className="absolute inset-0 flex items-center justify-center rounded-sm border border-dashed border-line-strong text-sm text-muted-foreground">
@@ -101,7 +93,7 @@ export const HostingCharts: React.FC<HostingChartsProps> = ({
                 <CartesianGrid stroke="hsl(var(--border))" vertical={false} />
                 <XAxis dataKey="date" tick={tick} tickLine={false} axisLine={{ stroke: 'hsl(var(--line-strong))' }} interval="preserveStartEnd" minTickGap={16} />
                 <YAxis tick={tick} tickLine={false} axisLine={false} allowDecimals={false} />
-                <Tooltip {...tooltipProps} cursor={{ stroke: 'hsl(var(--line-strong))' }} />
+                <ChartTooltip animationDuration={TOOLTIP_GLIDE_MS} cursor={{ stroke: 'hsl(var(--line-strong))' }} content={<ChartTooltipContent indicator="line" />} />
                 <Area
                   type="linear"
                   dataKey="count"
@@ -143,7 +135,7 @@ export const HostingCharts: React.FC<HostingChartsProps> = ({
                 <CartesianGrid stroke="hsl(var(--border))" horizontal={false} />
                 <XAxis type="number" tick={tick} tickLine={false} axisLine={{ stroke: 'hsl(var(--line-strong))' }} allowDecimals={false} />
                 <YAxis type="category" dataKey="name" width={92} tick={tick} tickLine={false} axisLine={{ stroke: 'hsl(var(--line-strong))' }} interval={0} />
-                <Tooltip {...tooltipProps} cursor={{ fill: 'hsl(var(--accent) / 0.6)' }} />
+                <ChartTooltip animationDuration={TOOLTIP_GLIDE_MS} cursor={{ fill: 'hsl(var(--accent) / 0.6)' }} content={<ChartTooltipContent indicatorColor={entryTone} />} />
                 <Bar dataKey="value" name="Services" maxBarSize={28} isAnimationActive={false}>
                   {serviceStatusData.map((entry, index) => {
                     const tone = entry.tone ?? 'neutral';
@@ -194,7 +186,7 @@ export const HostingCharts: React.FC<HostingChartsProps> = ({
                       />
                     ))}
                   </Pie>
-                  <Tooltip {...tooltipProps} />
+                  <ChartTooltip animationDuration={TOOLTIP_GLIDE_MS} content={<ChartTooltipContent hideLabel indicatorColor={entryTone} />} />
                 </PieChart>
               </ResponsiveContainer>
               <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">

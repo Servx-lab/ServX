@@ -12,19 +12,8 @@ import {
   Shield,
   Users,
   Loader2,
+  Unplug,
 } from "lucide-react";
-import {
-  AreaChart,
-  Area,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  ResponsiveContainer,
-  BarChart,
-  Bar,
-  Cell,
-} from "recharts";
 import { format } from "date-fns";
 import { useAuth } from "@/features/auth/AuthContext";
 
@@ -38,23 +27,12 @@ import { EmptySheet, Figure, Panel, Status, toneFor, Caps } from "@/components/d
 import { cn } from "@/lib/utils";
 import { useIntegrationRepos, useRepoDetails } from "./hooks";
 import { RepositoryAccess } from "./RepositoryAccess";
+import { ActivityHeatmap } from "@/components/vendor/arc/activity-heatmap";
+import { HoldToConfirm } from "@/components/vendor/arc/hold-to-confirm";
 
-/** Chart styling: ink and markup tokens, one hairline grid, mono 11px axis text. */
-const AXIS_TICK = { fontSize: 11, fill: "hsl(var(--muted-foreground))" };
-const TOOLTIP_STYLE = {
-  backgroundColor: "hsl(var(--popover))",
-  border: "1px solid hsl(var(--line-strong))",
-  borderRadius: 2,
-  fontSize: 12,
-  color: "hsl(var(--popover-foreground))",
-};
-
-/** 45-degree hatch fill in a series colour, for bars and areas. */
-const Hatch = ({ id, color }: { id: string; color: string }) => (
-  <pattern id={id} width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-    <line x1="0" y1="0" x2="0" y2="6" stroke={color} strokeWidth="1.5" />
-  </pattern>
-);
+const HEATMAP_WEEKS = 16;
+const DAY_MS = 86_400_000;
+const COMMIT_UNIT = { one: "commit", other: "commits" };
 
 const GitHubIntegration = () => {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -101,14 +79,19 @@ const GitHubIntegration = () => {
   );
 
   // Data preparation for charts
-  const commitData = useMemo(() => {
-    if (!repoDetails?.commits) return [];
-    const counts: Record<string, number> = {};
-    repoDetails.commits.forEach((c) => {
-      const date = format(new Date(c.date), 'MMM dd');
-      counts[date] = (counts[date] || 0) + 1;
+  // Every day of the last 16 weeks (UTC, as GitHub dates are), so quiet days show as empty squares.
+  const commitDays = useMemo(() => {
+    const counts = new Map<string, number>();
+    repoDetails?.commits?.forEach((c) => {
+      const day = new Date(c.date).toISOString().slice(0, 10);
+      counts.set(day, (counts.get(day) ?? 0) + 1);
     });
-    return Object.entries(counts).map(([date, count]) => ({ date, count })).reverse();
+    const now = new Date();
+    const start = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()) - (HEATMAP_WEEKS * 7 - 1) * DAY_MS;
+    return Array.from({ length: HEATMAP_WEEKS * 7 }, (_, i) => {
+      const date = new Date(start + i * DAY_MS).toISOString().slice(0, 10);
+      return { date, count: counts.get(date) ?? 0 };
+    });
   }, [repoDetails]);
 
   const languageData = useMemo(() => {
@@ -124,10 +107,7 @@ const GitHubIntegration = () => {
     }));
   }, [repoDetails]);
 
-  const maxCommitCount = useMemo(() => {
-    if (!commitData.length) return 0;
-    return Math.max(...commitData.map(d => d.count));
-  }, [commitData]);
+  const maxContributions = contributorData[0]?.contributions ?? 0;
 
   const [isConnecting, setIsConnecting] = useState(false);
 
@@ -153,7 +133,6 @@ const GitHubIntegration = () => {
   };
 
   const handleDisconnectGitHub = async () => {
-    if (!window.confirm("Are you sure you want to disconnect GitHub? This will clear your analytics access.")) return;
     try {
       await disconnectGitHub();
       setRepos([]);
@@ -194,9 +173,13 @@ const GitHubIntegration = () => {
                 Retry
               </Button>
             )}
-            <Button variant="outline" onClick={handleDisconnectGitHub} className="text-redline">
-              Reset Connection
-            </Button>
+            <HoldToConfirm
+              label="Hold to reset connection"
+              confirmedLabel="Resetting"
+              tone="danger"
+              icon={<Unplug strokeWidth={1.75} />}
+              onConfirm={() => void handleDisconnectGitHub()}
+            />
           </>
         }
       >
@@ -238,9 +221,6 @@ const GitHubIntegration = () => {
               <Box className="h-4 w-4 text-muted-foreground" /> Repositories
               <span className="font-mono text-[11px] font-normal text-muted-foreground">{repos.length}</span>
             </h2>
-            <Button variant="ghost" size="sm" onClick={handleDisconnectGitHub} className="h-7 px-2 text-redline hover:text-redline">
-              Disconnect
-            </Button>
           </div>
           <div className="relative">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
@@ -308,6 +288,18 @@ const GitHubIntegration = () => {
             </ul>
           )}
         </div>
+        {/* Account-level action at the foot of the list: held, so a stray click cannot drop the connection */}
+        <div className="flex items-center justify-between gap-3 border-t px-4 py-3">
+          <span className="label-caps text-[10px] text-muted-foreground">GitHub access</span>
+          <HoldToConfirm
+            label="Hold to disconnect"
+            confirmedLabel="Disconnecting"
+            tone="danger"
+            icon={<Unplug strokeWidth={1.75} />}
+            onConfirm={() => void handleDisconnectGitHub()}
+            className="shrink-0"
+          />
+        </div>
       </aside>
 
       {/* Selected repository */}
@@ -368,29 +360,17 @@ const GitHubIntegration = () => {
             </Panel>
 
             <div className="grid gap-5 xl:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
-              <Panel title={<span className="flex items-center gap-2"><GitCommit className="h-4 w-4 text-muted-foreground" /> Commit Activity</span>}>
-                {commitData.length > 0 ? (
-                  <div className="h-60 w-full font-mono sm:h-72">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <BarChart data={commitData} margin={{ top: 8, right: 8, left: -24, bottom: 0 }}>
-                        <defs>
-                          <Hatch id="hatch-commits" color="hsl(var(--note))" />
-                        </defs>
-                        <CartesianGrid stroke="hsl(var(--border))" vertical={false} />
-                        <XAxis dataKey="date" minTickGap={16} tick={AXIS_TICK} tickLine={false} axisLine={{ stroke: "hsl(var(--line-strong))" }} />
-                        <YAxis tick={AXIS_TICK} tickLine={false} axisLine={false} allowDecimals={false} />
-                        <Tooltip cursor={{ fill: "hsl(var(--accent))" }} contentStyle={TOOLTIP_STYLE} itemStyle={{ color: "hsl(var(--popover-foreground))" }} />
-                        <Bar dataKey="count" stroke="hsl(var(--note))" strokeWidth={1.5} maxBarSize={32}>
-                          {commitData.map((entry, index) => (
-                            <Cell
-                              key={`cell-${index}`}
-                              fill={entry.count === maxCommitCount ? "hsl(var(--note))" : "url(#hatch-commits)"}
-                            />
-                          ))}
-                        </Bar>
-                      </BarChart>
-                    </ResponsiveContainer>
-                  </div>
+              <Panel
+                title={<span className="flex items-center gap-2"><GitCommit className="h-4 w-4 text-muted-foreground" /> Commit Activity</span>}
+                description={repoDetails.commits?.length ? `From the latest ${repoDetails.commits.length} commits` : undefined}
+              >
+                {repoDetails.commits?.length ? (
+                  <ActivityHeatmap
+                    days={commitDays}
+                    label={`Commits to ${repoDetails.name} by day`}
+                    period="the last 16 weeks"
+                    unit={COMMIT_UNIT}
+                  />
                 ) : (
                   <p className="py-12 text-center text-sm text-muted-foreground">No commit data available</p>
                 )}
@@ -398,27 +378,24 @@ const GitHubIntegration = () => {
 
               <Panel title={<span className="flex items-center gap-2"><Users className="h-4 w-4 text-muted-foreground" /> Contributor Activity</span>}>
                 {contributorData.length > 0 ? (
-                  <div className="h-60 w-full font-mono sm:h-72">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <AreaChart data={contributorData} margin={{ top: 8, right: 8, left: -24, bottom: 0 }}>
-                        <defs>
-                          <Hatch id="hatch-contributors" color="hsl(var(--foreground))" />
-                        </defs>
-                        <CartesianGrid stroke="hsl(var(--border))" vertical={false} />
-                        <XAxis dataKey="name" tick={AXIS_TICK} tickLine={false} axisLine={{ stroke: "hsl(var(--line-strong))" }} />
-                        <YAxis tick={AXIS_TICK} tickLine={false} axisLine={false} allowDecimals={false} />
-                        <Tooltip contentStyle={TOOLTIP_STYLE} itemStyle={{ color: "hsl(var(--popover-foreground))" }} />
-                        <Area
-                          type="stepAfter"
-                          dataKey="contributions"
-                          stroke="hsl(var(--foreground))"
-                          strokeWidth={1.5}
-                          fillOpacity={1}
-                          fill="url(#hatch-contributors)"
-                        />
-                      </AreaChart>
-                    </ResponsiveContainer>
-                  </div>
+                  // A ranked list, not an area: contributors are categories, so each gets its own labelled bar.
+                  <ol className="space-y-2.5" aria-label="Contributions by person">
+                    {contributorData.map((c, i) => (
+                      <li key={c.name} className="grid grid-cols-[minmax(0,8.5rem)_minmax(0,1fr)_3.5rem] items-center gap-3 text-[13px]">
+                        <span className="truncate font-mono" title={c.name}>{c.name}</span>
+                        <span className="h-3 min-w-0">
+                          <span
+                            className={cn(
+                              "block h-full rounded-[1px] border border-foreground",
+                              i === 0 ? "bg-foreground" : "hatch text-foreground/70",
+                            )}
+                            style={{ width: `${Math.max(2, (c.contributions / (maxContributions || 1)) * 100)}%` }}
+                          />
+                        </span>
+                        <span className="text-right font-mono tabular-nums text-muted-foreground">{c.contributions.toLocaleString()}</span>
+                      </li>
+                    ))}
+                  </ol>
                 ) : (
                   <p className="py-12 text-center text-sm text-muted-foreground">No contributor data</p>
                 )}

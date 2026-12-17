@@ -16,7 +16,6 @@ import {
   ShieldX,
   Power,
   Key,
-  Copy,
   Circle,
   AlertTriangle,
 } from 'lucide-react';
@@ -33,6 +32,7 @@ import { Caps, EmptySheet, Panel, Status } from "@/components/drawing";
 import { PageLayout } from '@/components/layout/PageLayout';
 import { useAdminList } from '../admin/hooks';
 import { assessTask, executeTask as runRemoteTask, logClientEvent } from './api';
+import { CopyButton } from '@/components/vendor/arc/copy-button';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -40,51 +40,14 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 
-// --- Shared: clipboard + code block ---
-const fallbackCopy = (text: string, successMessage: string) => {
-    try {
-        const textArea = document.createElement("textarea");
-        textArea.value = text;
-        textArea.style.position = "fixed";
-        textArea.style.left = "-9999px";
-        document.body.appendChild(textArea);
-        textArea.focus();
-        textArea.select();
-        document.execCommand('copy');
-        document.body.removeChild(textArea);
-        toast.success(successMessage);
-    } catch (err) {
-        toast.error("Failed to copy text automatically.");
-    }
-};
-
-const handleCopyToClipboard = (text: string, successMessage: string) => {
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(text)
-            .then(() => toast.success(successMessage))
-            .catch(() => fallbackCopy(text, successMessage));
-    } else {
-        fallbackCopy(text, successMessage);
-    }
-};
-
+// --- Shared: code block ---
 /** A command or config line with a copy button, in the code-block style of the drawing set. */
-const CodeLine = ({ label, text, message, copyLabel }: { label?: string; text: string; message: string; copyLabel: string }) => (
+const CodeLine = ({ label, text, copyLabel }: { label?: string; text: string; message?: string; copyLabel: string }) => (
     <div className="min-w-0">
         {label && <Caps className="mb-1.5 block">{label}</Caps>}
         <div className="flex items-start gap-2 rounded-sm border bg-secondary p-3">
             <pre className="min-w-0 flex-1 select-all overflow-x-auto whitespace-pre font-mono text-[12px] leading-5">{text}</pre>
-            <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                className="-m-1.5 h-8 w-8 shrink-0"
-                onClick={() => handleCopyToClipboard(text, message)}
-                aria-label={copyLabel}
-                title={copyLabel}
-            >
-                <Copy className="h-3.5 w-3.5" />
-            </Button>
+            <CopyButton value={text} label={copyLabel} iconOnly variant="plain" className="-m-1 shrink-0" />
         </div>
     </div>
 );

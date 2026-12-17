@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import { NavLink } from "react-router-dom";
 import {
   LayoutDashboard,
@@ -21,6 +22,8 @@ import ServXLogo from "@/components/ServXLogo";
 import { ThemeToggle } from "@/components/drawing";
 import { Kbd, MOD_KEY, openCommandMenu } from "@/components/CommandMenu";
 import { cn } from "@/lib/utils";
+import { useFluidHover, useRegisterFluidHoverItem } from "@/components/vendor/fluid/use-fluid-hover";
+import { FluidHoverHighlight } from "@/components/vendor/fluid/fluid-hover-highlight";
 
 export type Item = { icon: typeof LayoutDashboard; label: string; to: string; soon?: boolean; needsDeploys?: boolean };
 
@@ -64,17 +67,22 @@ export const groups: { label: string; items: Item[] }[] = [
   },
 ];
 
-function NavItem({ item, onNavigate }: { item: Item; onNavigate?: () => void }) {
+type RegisterItem = (index: number, element: HTMLElement | null) => void;
+
+function NavItem({ item, onNavigate, index, registerItem }: { item: Item; onNavigate?: () => void; index?: number; registerItem?: RegisterItem }) {
+  const ref = useRef<HTMLAnchorElement>(null);
+  useRegisterFluidHoverItem(registerItem, index, ref);
   return (
     <NavLink
+      ref={ref}
       to={item.to}
       onClick={onNavigate}
       className={({ isActive }) =>
         cn(
-          "group flex h-9 items-center gap-2.5 rounded-sm border px-2.5 text-[13.5px] transition-colors duration-150",
+          "group relative z-10 flex h-9 items-center gap-2.5 rounded-sm border px-2.5 text-[13.5px] transition-colors duration-150",
           isActive
             ? "border-line-strong bg-card font-semibold text-foreground shadow-[0_1px_0_hsl(var(--line-strong)/0.4)]"
-            : "border-transparent text-muted-foreground hover:bg-sidebar-accent hover:text-foreground",
+            : cn("border-transparent text-muted-foreground hover:text-foreground", !registerItem && "hover:bg-sidebar-accent"),
           item.soon && "opacity-70",
         )
       }
@@ -94,6 +102,11 @@ function NavItem({ item, onNavigate }: { item: Item; onNavigate?: () => void }) 
 export function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
   const { connections } = useConnections();
   const { user, logout } = useAuth();
+
+  // One hover fill glides between rows (Fluid Functionalism) instead of each row blinking on its own.
+  const navRef = useRef<HTMLElement>(null);
+  const hover = useFluidHover(navRef);
+  let row = 0;
 
   const hasDeployments = connections.some(
     (c) => c.provider && ["vercel", "render"].includes(c.provider.toLowerCase()),
@@ -122,7 +135,8 @@ export function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
         </button>
       </div>
 
-      <nav aria-label="Console" className="flex-1 overflow-y-auto px-3 py-4">
+      <nav ref={navRef} aria-label="Console" className="relative flex-1 overflow-y-auto px-3 py-4" {...hover.handlers}>
+        <FluidHoverHighlight hover={hover} className="rounded-sm bg-sidebar-accent" />
         {groups.map((group) => {
           const items = group.items.filter((i) => !i.needsDeploys || hasDeployments);
           if (!items.length) return null;
@@ -131,7 +145,7 @@ export function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
               <div className="label-caps mb-1.5 px-2.5 text-[10px] text-muted-foreground/80">{group.label}</div>
               <div className="flex flex-col gap-0.5">
                 {items.map((item) => (
-                  <NavItem key={item.to} item={item} onNavigate={onNavigate} />
+                  <NavItem key={item.to} item={item} onNavigate={onNavigate} index={row++} registerItem={hover.registerItem} />
                 ))}
               </div>
             </div>

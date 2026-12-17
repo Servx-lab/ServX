@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useState, useCallback } from 'react';
 import { toast } from 'sonner';
 import { useNavigate } from 'react-router-dom';
-import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { Area, AreaChart, CartesianGrid, ResponsiveContainer, XAxis, YAxis } from 'recharts';
+import { ChartTooltip, ChartTooltipContent, TOOLTIP_GLIDE_MS } from '@/components/vendor/evilcharts/chart-tooltip';
 import { PageLayout } from '@/components/layout/PageLayout';
 import { Caps, EmptySheet, Figure, Panel, Status } from '@/components/drawing';
 import { Button } from '@/components/ui/button';
@@ -162,20 +163,17 @@ const OpenFindingsChart: React.FC<{ history: FindingSpan[]; range: TimeRange }> 
             axisLine={{ stroke: 'hsl(var(--line-strong))' }}
           />
           <YAxis allowDecimals={false} width={32} tick={axisTick} tickLine={false} axisLine={false} />
-          <Tooltip
-            labelFormatter={(time) =>
-              new Date(Number(time)).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
-            }
+          <ChartTooltip
+            animationDuration={TOOLTIP_GLIDE_MS}
             cursor={{ stroke: 'hsl(var(--line-strong))' }}
-            contentStyle={{
-              backgroundColor: 'hsl(var(--popover))',
-              border: '1px solid hsl(var(--line-strong))',
-              borderRadius: 2,
-              fontSize: 12,
-              fontFamily: 'Martian Mono Variable, monospace',
-            }}
-            labelStyle={{ color: 'hsl(var(--muted-foreground))' }}
-            itemStyle={{ color: 'hsl(var(--foreground))' }}
+            content={
+              <ChartTooltipContent
+                indicator="line"
+                labelFormatter={(time) =>
+                  new Date(Number(time)).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+                }
+              />
+            }
           />
           <Area
             type="stepAfter"

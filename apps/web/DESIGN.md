@@ -357,19 +357,21 @@ SVG one-line diagrams draw systems as framed boxes. Each box has a 1.25px ink fr
 
 ## Component sources
 
-The app runs React 18, Tailwind 3 and shadcn/ui on Radix, with framer-motion and recharts. A library is used only when it fits that stack and this drawing world without a second motion or styling system. Checked 2026-12-18:
+The app runs React 18, Tailwind 3 and shadcn/ui on Radix, with framer-motion and recharts. Library code is copied into `src/components/vendor/<library>/`, not installed: `motion/react` imports become `framer-motion` (the same API), React 19 hooks are replaced, and colours come from the drawing-set tokens (Arc UI's names are mapped to them as `--arc-*` in `src/index.css`). Each copied file names its source in its first line, and `apps/web/THIRD_PARTY_NOTICES.md` carries the MIT notices. Checked 2026-12-18:
 
 | Source | Decision |
 |---|---|
-| Transitions.dev | Used. Menu dropdown timings on every Radix menu, popover and select: 250 ms open, 150 ms close, scale 0.97 in and 0.99 out, `cubic-bezier(0.22, 1, 0.36, 1)`, origin at the trigger. Toast open and close: rise 16 px with a 2 px blur and 0.97 scale, 350 ms in and 250 ms out (`animate-toast-in`, `animate-toast-out`). Modal timing on `dialog.tsx`. |
-| Arc UI | Pattern used. Its command-palette block is the model for the ⌘K menu (`components/CommandMenu.tsx`), built on the `cmdk` the app already ships. The block itself brings the `motion` package and CSS modules with their own tokens. |
-| EvilCharts | Look used. Its hatched chart style is drawn by hand in recharts with SVG patterns, because the package needs React 19. |
-| ReUI | Not installed. Its free components are MIT on Radix, but the ones worth having here (data grid, stepper, filters) bring TanStack Table or Base UI for screens the app already has. |
-| beUI | Not installed. MIT, but 191 of 245 items need the `motion` package, and the rest (sound kit, magnetic and metallic buttons, casino blocks) fight the drawing style. |
-| Devsloka UI, BoardUI | Not installed. Both need React 19 and Tailwind 4; BoardUI's charts are paid. |
-| Bencho, Kobra | Not installed. Licences for the free blocks are unclear or personal-use only, which a source-available product cannot ship. |
-| Koala UI, Fluid Functionalism | Not installed. Built for AI chat products (prompt input, tool calls, thinking indicators); ServX has no chat surface. |
-| Liquid Glass UI | Not used. WebGL glass contradicts the flat, drawn surfaces of this system. |
+| Transitions.dev | Used. Menu dropdown timings on every Radix menu, popover and select: 250 ms open, 150 ms close, scale 0.97 in and 0.99 out, `cubic-bezier(0.22, 1, 0.36, 1)`, origin at the trigger. Toast open and close: rise 16 px with a 2 px blur and 0.97 scale, 350 ms in and 250 ms out (`animate-toast-in`, `animate-toast-out`). |
+| Arc UI (MIT) | Used. Activity heatmap for GitHub commit activity; copy button for every copy action (env vars, CLI lines, key names, findings, reports); hold to confirm for Disconnect and Reset Connection, replacing browser `confirm()` dialogs. Its command palette is the model for the ⌘K menu. Corners cut to 2 px. |
+| Fluid Functionalism (MIT) | Used. Its fluid hover: one fill glides between sidebar rows instead of each row lighting on its own. |
+| EvilCharts (MIT) | Used. Its Recharts tooltip, rebuilt without its chart-config context: label, series rows with a hatched square or line, mono values, and the empty box that keeps the tooltip gliding from its last point. On every Recharts chart. Its chart components themselves need React 19. |
+| beUI (MIT) | Used. Its status icon on the Attack Paths scan badge: the arc spins while the scan runs, then closes into a check or a cross. |
+| ReUI | Not used. MIT and Radix-based, but its stepper would replace the connect form's working step header, and its data grid brings TanStack Table. |
+| Bencho | Not used. MIT, but its blocks are single playful controls (range dial, liquid toggle) with nothing in ServX to replace. |
+| Devsloka UI, BoardUI | Not used. Both need React 19 and Tailwind 4; BoardUI's charts are paid. |
+| Kobra | Not used. The free components are for personal use only, which a product cannot ship. |
+| Koala UI | Not used. Paid, and built for AI chat products; ServX has no chat surface. |
+| Liquid Glass UI | Not used. MIT, but WebGL glass contradicts the flat, drawn surfaces of this system. |
 | gluestack | Not used. React Native and Expo screens; this is a web app. |
 | HorizonX, Velox Themes | Not used. Paid or copy-limited libraries of generic marketing sections. |
-| Componova | Not used. Plain HTML and CSS snippets; every needed piece already exists as a shadcn component here. |
+| Componova | Not used. Plain HTML and CSS snippets; every needed piece already exists as a component here. |

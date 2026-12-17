@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
-import { Globe, Key, Loader2, Shield, AlertCircle, Copy, Check, ChevronRight, ArrowLeft, Eye, EyeOff, ExternalLink } from 'lucide-react';
+import { Globe, Key, Loader2, Shield, AlertCircle, ChevronRight, ArrowLeft, Eye, EyeOff, ExternalLink } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Panel, Status } from '@/components/drawing';
 import { cn } from '@/lib/utils';
 import { ProviderConfig } from '../types';
+import { CopyButton } from "@/components/vendor/arc/copy-button";
 
 interface ConnectionFormProps {
   config: ProviderConfig;
@@ -39,14 +40,6 @@ export const ConnectionForm: React.FC<ConnectionFormProps> = ({
   handleConnect
 }) => {
   const [activeStep, setActiveStep] = useState<1 | 2>(1);
-  const [copied, setCopied] = useState(false);
-
-  const handleCopy = () => {
-    if (!config.defaultKeyName) return;
-    navigator.clipboard.writeText(config.defaultKeyName);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  };
 
   const handleNextStep = () => {
     setActiveStep(2);
@@ -119,19 +112,7 @@ export const ConnectionForm: React.FC<ConnectionFormProps> = ({
                 <div className="flex items-center gap-2 rounded-sm border bg-secondary py-1 pl-3 pr-1">
                   <span className="label-caps text-muted-foreground">Recommended key name</span>
                   <code className="font-mono text-[12px] font-semibold">{config.defaultKeyName}</code>
-                  <Button type="button" variant="ghost" size="sm" className="h-7 gap-1.5 px-2 text-[12px]" onClick={handleCopy}>
-                    {copied ? (
-                      <>
-                        <Check className="h-3 w-3 text-approved" />
-                        Copied
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="h-3 w-3" />
-                        Copy Name
-                      </>
-                    )}
-                  </Button>
+                  <CopyButton value={config.defaultKeyName} label="Copy name" variant="plain" className="ml-auto" />
                 </div>
               )}
             </div>
