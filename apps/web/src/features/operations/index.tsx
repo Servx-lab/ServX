@@ -54,6 +54,7 @@ const RepositoryControl: React.FC<RepositoryControlProps> = ({
 }) => {
     const [repos, setRepos] = useState<any[]>([]);
     const [registeredRepos, setRegisteredRepos] = useState<any[]>([]);
+    const [loadFailed, setLoadFailed] = useState(false);
     const [selectedRepoFullName, setSelectedRepoFullName] = useState<string>('');
     const [loading, setLoading] = useState(true);
     const [registering, setRegistering] = useState(false);
@@ -92,8 +93,9 @@ const RepositoryControl: React.FC<RepositoryControlProps> = ({
         try {
             const [ghRes, apiRes] = await Promise.all([
                 apiClient.get('/github/repos', { skipAuthErrorLog: true }).catch(() => ({ data: [] })),
-                apiClient.get('/repositories').catch(() => ({ data: { repositories: [] } }))
+                apiClient.get('/repositories')
             ]);
+            setLoadFailed(false);
             setRepos(ghRes.data || []);
             setRegisteredRepos(apiRes.data?.repositories || []);
             
@@ -102,6 +104,7 @@ const RepositoryControl: React.FC<RepositoryControlProps> = ({
             }
         } catch (err) {
             console.error(err);
+            setLoadFailed(true);
             toast.error("Failed to load repository data.");
         } finally {
             setLoading(false);
@@ -124,6 +127,7 @@ const RepositoryControl: React.FC<RepositoryControlProps> = ({
                 setImpersonatedPermissions(res.data?.permissions || null);
             } catch (err) {
                 console.error("Failed to fetch impersonated user permissions:", err);
+                toast.error("Could not load this person's permissions.");
             }
         })();
     }, [impersonatingUser]);
@@ -214,8 +218,8 @@ const RepositoryControl: React.FC<RepositoryControlProps> = ({
                     <div className="flex items-center gap-3">
                         <Fingerprint className="h-5 w-5 text-purple-600" />
                         <div className="flex flex-col">
-                            <span className="text-xs font-extrabold text-slate-700">Simulating Session: {impersonatingUser.name}</span>
-                            <span className="text-[9px] text-purple-500 font-bold uppercase tracking-wider">Restricted Workspace View ({filteredRegisteredRepos.length} Repositories Allowed)</span>
+                            <span className="text-xs font-extrabold text-slate-700">Previewing repositories for {impersonatingUser.name}</span>
+                            <span className="text-[9px] text-purple-500 font-bold uppercase tracking-wider">{filteredRegisteredRepos.length} in their maintenance list. You are still signed in as yourself.</span>
                         </div>
                     </div>
                     <Button 
@@ -224,7 +228,7 @@ const RepositoryControl: React.FC<RepositoryControlProps> = ({
                         onClick={onStopImpersonating}
                         className="h-8 text-xs font-bold text-purple-600 bg-white hover:bg-purple-50 border-purple-200"
                     >
-                        Exit Simulation
+                        Exit Preview
                     </Button>
                 </div>
              )}
@@ -283,34 +287,34 @@ const RepositoryControl: React.FC<RepositoryControlProps> = ({
                             
                             <div className="flex flex-col gap-3">
                                 <div className="flex items-center gap-3">
-                                    {['AUTH_OK', 'META_OK', 'VERIFIED'].includes(verificationStatus) ? (
+                                    {['AUTH_OK', 'ENV_OK', 'VERIFIED'].includes(verificationStatus) ? (
                                         <CheckCircle2 className="w-5 h-5 text-emerald-500 flex-shrink-0" />
                                     ) : verificationStatus === 'PENDING' ? (
                                         <Loader2 className="w-5 h-5 text-indigo-500 animate-spin flex-shrink-0" />
                                     ) : (
                                         <Circle className="w-5 h-5 text-slate-300 flex-shrink-0" />
                                     )}
-                                    <span className={`text-xs font-semibold transition-colors duration-300 ${['AUTH_OK', 'META_OK', 'VERIFIED'].includes(verificationStatus) ? 'text-slate-700' : verificationStatus === 'PENDING' ? 'text-indigo-600' : 'text-slate-400'}`}>CLI Authenticated</span>
+                                    <span className={`text-xs font-semibold transition-colors duration-300 ${['AUTH_OK', 'ENV_OK', 'VERIFIED'].includes(verificationStatus) ? 'text-slate-700' : verificationStatus === 'PENDING' ? 'text-indigo-600' : 'text-slate-400'}`}>CLI Authenticated</span>
                                 </div>
                                 <div className="flex items-center gap-3">
-                                    {['META_OK', 'VERIFIED'].includes(verificationStatus) ? (
+                                    {['ENV_OK', 'VERIFIED'].includes(verificationStatus) ? (
                                         <CheckCircle2 className="w-5 h-5 text-emerald-500 flex-shrink-0" />
                                     ) : verificationStatus === 'AUTH_OK' ? (
                                         <Loader2 className="w-5 h-5 text-indigo-500 animate-spin flex-shrink-0" />
                                     ) : (
                                         <Circle className="w-5 h-5 text-slate-300 flex-shrink-0" />
                                     )}
-                                    <span className={`text-xs font-semibold transition-colors duration-300 ${['META_OK', 'VERIFIED'].includes(verificationStatus) ? 'text-slate-700' : verificationStatus === 'AUTH_OK' ? 'text-indigo-600' : 'text-slate-400'}`}>Environment Scanned</span>
+                                    <span className={`text-xs font-semibold transition-colors duration-300 ${['ENV_OK', 'VERIFIED'].includes(verificationStatus) ? 'text-slate-700' : verificationStatus === 'AUTH_OK' ? 'text-indigo-600' : 'text-slate-400'}`}>Environment Scanned</span>
                                 </div>
                                 <div className="flex items-center gap-3">
                                     {verificationStatus === 'VERIFIED' ? (
                                         <CheckCircle2 className="w-5 h-5 text-emerald-500 flex-shrink-0" />
-                                    ) : verificationStatus === 'META_OK' ? (
+                                    ) : verificationStatus === 'ENV_OK' ? (
                                         <Loader2 className="w-5 h-5 text-indigo-500 animate-spin flex-shrink-0" />
                                     ) : (
                                         <Circle className="w-5 h-5 text-slate-300 flex-shrink-0" />
                                     )}
-                                    <span className={`text-xs font-semibold transition-colors duration-300 ${verificationStatus === 'VERIFIED' ? 'text-slate-700' : verificationStatus === 'META_OK' ? 'text-indigo-600' : 'text-slate-400'}`}>Persistent Link Active</span>
+                                    <span className={`text-xs font-semibold transition-colors duration-300 ${verificationStatus === 'VERIFIED' ? 'text-slate-700' : verificationStatus === 'ENV_OK' ? 'text-indigo-600' : 'text-slate-400'}`}>Connection Tested</span>
                                 </div>
                             </div>
                         </div>
@@ -321,16 +325,24 @@ const RepositoryControl: React.FC<RepositoryControlProps> = ({
                 <div className="w-full lg:w-2/3">
                     {loading ? (
                         <div className="h-full w-full rounded-xl bg-slate-50 animate-pulse border border-slate-100 min-h-[120px]"></div>
+                    ) : loadFailed ? (
+                         <div className="h-full w-full rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-center min-h-[120px] text-slate-500 text-sm font-medium">
+                            Could not load your repositories.
+                         </div>
                     ) : !activeRepo ? (
                          <div className="h-full w-full rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-center min-h-[120px] text-slate-400 text-sm font-medium">
                             Please select a valid GitHub repository.
+                         </div>
+                    ) : !registeredData && impersonatingUser ? (
+                         <div className="h-full w-full rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-center min-h-[120px] text-slate-500 text-sm font-medium">
+                            {activeRepo.full_name} is not in this person's maintenance list.
                          </div>
                     ) : !registeredData ? (
                         <div className="h-full w-full rounded-xl bg-amber-50/50 border border-amber-100 p-6 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
                             <div>
                                 <h4 className="font-bold text-slate-800 flex items-center gap-2">
                                     <Lock className="w-4 h-4 text-amber-500" />
-                                    Unsecured Repository
+                                    Not Connected
                                 </h4>
                                 <p className="text-xs text-slate-500 mt-1 max-w-md">
                                     This repository is not yet bound to the ServX Control Plane. Initialize the Kill Switch to securely generate a PIN and enable remote SDK maintenance controls.
@@ -352,7 +364,7 @@ const RepositoryControl: React.FC<RepositoryControlProps> = ({
                                 <div>
                                     <h4 className={`font-extrabold text-sm flex items-center gap-2 ${registeredData.is_maintenance ? 'text-red-700' : 'text-emerald-700'}`}>
                                         <Power className="w-4 h-4" />
-                                        {registeredData.is_maintenance ? 'MAINTENANCE MODE ACTIVE' : 'SYSTEM OPERATIONAL'}
+                                        {registeredData.is_maintenance ? 'MAINTENANCE MODE ACTIVE' : 'MAINTENANCE MODE OFF'}
                                     </h4>
                                     <p className={`text-xs mt-1 ${registeredData.is_maintenance ? 'text-red-500/80' : 'text-emerald-600/80'}`}>
                                         SDK instances running on client devices will {registeredData.is_maintenance ? 'be blocked entirely' : 'run normally'}.
@@ -400,11 +412,13 @@ const RepositoryControl: React.FC<RepositoryControlProps> = ({
                                     <div className="flex flex-col min-w-0">
                                         <span className="text-[9px] font-bold text-slate-400 font-mono uppercase tracking-wider">Env Configuration</span>
                                         <code className="text-xs font-mono font-bold text-slate-700 truncate select-all">
-                                            SERVX_GLOBAL={registeredData.servx_pin}
+                                            NEXT_PUBLIC_SERVX_PIN={registeredData.servx_pin}
+                                            <br />
+                                            VITE_SERVX_PIN={registeredData.servx_pin}
                                         </code>
                                     </div>
                                     <button
-                                        onClick={() => handleCopyToClipboard(`SERVX_GLOBAL=${registeredData.servx_pin}`, "Copied environment variable string!")}
+                                        onClick={() => handleCopyToClipboard(`NEXT_PUBLIC_SERVX_PIN=${registeredData.servx_pin}\nVITE_SERVX_PIN=${registeredData.servx_pin}`, "Copied environment variables!")}
                                         className="p-1.5 rounded-lg hover:bg-slate-100/80 active:bg-slate-200/80 text-slate-400 hover:text-slate-700 transition-colors flex-shrink-0 focus:outline-none focus:ring-2 focus:ring-slate-400/20"
                                         title="Copy Env String"
                                     >
@@ -475,11 +489,7 @@ const UserCRM: React.FC<UserCRMProps> = ({
 
     const handleImpersonate = (userId: string, email: string, name: string) => {
         onStartImpersonate({ id: userId, email, name });
-        toast.success(`Impersonation Session Started`, {
-            description: `Restricted Ghost Session Active for ${name} (Audit Logged)`,
-            icon: <Fingerprint className="w-4 h-4 text-purple-400 font-bold" />,
-        });
-        logClientEvent('auth', `Admin simulated restricted session impersonation for team member '${name}'`).catch(() => {});
+        logClientEvent('auth', `Previewed the repositories in the maintenance list of '${name}'`).catch(() => {});
     };
 
     return (
@@ -490,8 +500,8 @@ const UserCRM: React.FC<UserCRMProps> = ({
                         <Fingerprint className="w-5 h-5" />
                     </div>
                     <div>
-                        <h3 className="text-lg font-bold tracking-tight">Ghost Mode</h3>
-                        <p className="text-xs text-slate-400">Simulate administrative accounts</p>
+                        <h3 className="text-lg font-bold tracking-tight">Access Preview</h3>
+                        <p className="text-xs text-slate-400">See which repositories are in a teammate's maintenance list</p>
                     </div>
                 </div>
                 <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-purple-50 text-purple-600 border border-purple-100 uppercase tracking-widest font-mono">
@@ -512,7 +522,7 @@ const UserCRM: React.FC<UserCRMProps> = ({
                             <ShieldX className="w-5 h-5" />
                         </div>
                         <div className="space-y-1">
-                            <h4 className="text-xs font-bold text-slate-700">No Simulation Target</h4>
+                            <h4 className="text-xs font-bold text-slate-700">No Teammates</h4>
                             <p className="text-[11px] text-slate-400 max-w-[200px] leading-normal font-medium mx-auto">
                                 Invite teammates under Team &amp; Access Management first.
                             </p>
@@ -551,7 +561,6 @@ const UserCRM: React.FC<UserCRMProps> = ({
                                         onClick={() => {
                                             if (isCurrentImpersonating) {
                                                 onStopImpersonate();
-                                                toast.success("Impersonation Session Ended");
                                             } else {
                                                 handleImpersonate(u.id, u.email, name);
                                             }
@@ -560,7 +569,7 @@ const UserCRM: React.FC<UserCRMProps> = ({
                                             isCurrentImpersonating ? "bg-purple-600 hover:bg-purple-700 text-white border-purple-600 shadow-md shadow-purple-600/20 animate-pulse" : "hover:bg-purple-50 hover:text-purple-600 hover:border-purple-200"
                                         }`}
                                     >
-                                        {isCurrentImpersonating ? "Active" : "Impersonate"}
+                                        {isCurrentImpersonating ? "Stop" : "Preview"}
                                     </Button>
                                 </div>
                             );
@@ -840,7 +849,7 @@ const TaskExecutor = () => {
                                         {preflightState === 'assessing' && (
                                             <div className="flex items-center gap-2 text-xs font-bold text-amber-500 bg-amber-50/50 p-3 rounded-xl border border-amber-100">
                                                 <Loader2 className="w-4 h-4 animate-spin" />
-                                                Running blast radius assessment...
+                                                Checking what this task will do...
                                             </div>
                                         )}
 
@@ -855,10 +864,7 @@ const TaskExecutor = () => {
                                                 <p className="text-xs text-slate-600 leading-relaxed font-medium">
                                                     {taskPreflight.description}
                                                 </p>
-                                                <div className="flex items-center justify-between pt-2">
-                                                    <span className="text-[10px] font-mono font-bold text-slate-500">
-                                                        AFFECTED_COMPONENTS: {taskPreflight.affectedComponents}
-                                                    </span>
+                                                <div className="flex items-center justify-end pt-2">
                                                     <div className="flex gap-2">
                                                         <Button 
                                                             variant="ghost" 
@@ -900,19 +906,10 @@ const TaskExecutor = () => {
                                 )}
                             </AnimatePresence>
 
-                            {task.running && (
-                                <div className="absolute bottom-0 left-0 h-1 bg-blue-500 animate-[width-grow_2s_ease-in-out_forwards] w-full origin-left rounded-b-2xl" />
-                            )}
                         </div>
                     );
                 })}
             </div>
-            <style>{`
-                @keyframes width-grow {
-                    from { width: 0%; }
-                    to { width: 100%; }
-                }
-            `}</style>
         </div>
     );
 };
@@ -986,15 +983,15 @@ const IntegrationHelpCenter = () => {
                 {activeTab === 'what' && (
                     <div className="space-y-3">
                         <p>
-                            The **ServX Control Plane** is a centralized remote management system designed to monitor and control distributed applications (repositories) in real-time.
+                            The <strong>ServX Control Plane</strong> is a centralized remote management system for switching your connected applications (repositories) in and out of maintenance mode.
                         </p>
                         <p>
-                            Through the use of **cryptographically secure PINs**, external applications can establish a trusted relationship with this dashboard without sharing access tokens, GitHub passwords, or server credentials.
+                            Through the use of <strong>cryptographically secure PINs</strong>, external applications can establish a trusted relationship with this dashboard without sharing access tokens, GitHub passwords, or server credentials.
                         </p>
                         <div className="bg-slate-50 p-3.5 rounded-xl border border-slate-100/50 flex flex-col gap-2">
                             <span className="font-bold text-slate-700 block">Core Architecture Model:</span>
                             <span className="text-[11px] text-slate-500 font-mono">
-                                Centralized Dashboard (Hub) ➔ Real-time HTTP/SSE Handshake ➔ Connected Client (Spoke)
+                                Dashboard (Hub) ➔ Maintenance status by PIN ➔ Connected Client (Spoke), checked every 15 seconds
                             </span>
                         </div>
                     </div>
@@ -1003,17 +1000,14 @@ const IntegrationHelpCenter = () => {
                 {activeTab === 'can' && (
                     <div className="space-y-3">
                         <p>
-                            By integrating the `@servx/cli` and `@servx/react` SDK into your repository, you gain advanced system-level powers:
+                            By integrating the `@servx/cli` and `@servx/react` SDK into your repository, you can:
                         </p>
                         <ul className="list-disc pl-5 space-y-2">
                             <li>
-                                <strong className="text-slate-700">Remote Kill Switch:</strong> Instantly take down or restore your client-facing application from this operations dashboard with zero delays.
+                                <strong className="text-slate-700">Remote Kill Switch:</strong> Take down or restore your client-facing application from this dashboard. Open pages follow within about 15 seconds.
                             </li>
                             <li>
-                                <strong className="text-slate-700">Dynamic Tooltip Lockouts:</strong> Prevent accidental toggling or deployment operations on repositories that haven't successfully proven their connectivity.
-                            </li>
-                            <li>
-                                <strong className="text-slate-700">Framework Profiling:</strong> Automatically scan your local repository for framework configuration data (e.g. Vite, Next.js) and report package metrics back to the central hub.
+                                <strong className="text-slate-700">Safe Toggle:</strong> The kill switch stays off limits until the CLI has proven that the repository is connected.
                             </li>
                         </ul>
                     </div>
@@ -1070,7 +1064,7 @@ const IntegrationHelpCenter = () => {
                                 <span className="flex-shrink-0 w-5 h-5 rounded-full bg-indigo-50 border border-indigo-100 flex items-center justify-center font-mono font-extrabold text-[10px] text-indigo-600">4</span>
                                 <div className="space-y-1">
                                     <strong className="text-slate-800 block text-[11px]">Wrap your application</strong>
-                                    <p>Wrap your root component in <code className="text-indigo-600 font-mono font-bold">&lt;ServXProvider projectKey="YOUR_PIN" /&gt;</code>. The SDK will now block standard operations instantly whenever maintenance mode is toggled on.</p>
+                                    <p>Wrap your root component in <code className="text-indigo-600 font-mono font-bold">&lt;ServXProvider projectKey="YOUR_PIN" /&gt;</code>. The SDK then blocks the application within about 15 seconds of switching maintenance mode on.</p>
                                 </div>
                             </div>
                         </div>

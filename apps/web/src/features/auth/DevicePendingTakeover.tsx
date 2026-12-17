@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { getDeviceUUID } from "@/lib/deviceUtils";
 import { buildEventStreamUrl } from "@/lib/apiClient";
-import { setMainDevice } from "./api";
+import { claimMainDevice } from "./api";
 import { useAuth } from "./hooks";
 import { ShieldAlert, KeyRound, Loader2, LogOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -73,27 +73,17 @@ const DevicePendingTakeover = ({ denied = false }: { denied?: boolean }) => {
     };
   }, [deviceUUID]);
 
-  // The API allows this only in a session opened from an emailed link, so a stolen password is not enough
   const handleLostMainDevice = async () => {
     setIsRecovering(true);
     try {
-      await setMainDevice(deviceUUID);
+      if ((await claimMainDevice(deviceUUID, user!.email!)) === "email_sent") {
+        toast.info("Check your email. Open the link in this browser, then press this button again.", { duration: 15000 });
+        return;
+      }
       toast.success("This is now your main device.");
       setTimeout(() => window.location.reload(), 1000);
     } catch (err: any) {
-      if (err.response?.data?.error !== "email_confirmation_required") {
-        toast.error(err.response?.data?.message || "Could not change your main device. Try again.");
-        return;
-      }
-      const { error } = await supabase.auth.signInWithOtp({
-        email: user!.email!,
-        options: { shouldCreateUser: false, emailRedirectTo: `${window.location.origin}/dashboard` },
-      });
-      if (error) {
-        toast.error(error.message);
-      } else {
-        toast.info("Check your email. Open the link in this browser, then press this button again.", { duration: 15000 });
-      }
+      toast.error(err.response?.data?.message || err.message || "Could not change your main device. Try again.");
     } finally {
       setIsRecovering(false);
     }
@@ -147,10 +137,10 @@ const DevicePendingTakeover = ({ denied = false }: { denied?: boolean }) => {
               </div>
             </div>
 
-            {/* Hardware-locked Fingerprint Watermark */}
+            {/* Random id kept in this browser's storage */}
             <div className="w-full border border-gray-800/40 rounded-xl bg-black/25 p-3 mb-6 font-mono text-[10px] text-gray-500 tracking-wider">
               <div className="flex justify-between items-center mb-1">
-                <span>HARDWARE FINGERPRINT</span>
+                <span>BROWSER ID</span>
                 <span className="text-cyan-500/80 font-bold uppercase">{denied ? "Denied" : "Pending"}</span>
               </div>
               <p className="truncate text-left select-all cursor-pointer font-semibold text-gray-400 hover:text-cyan-300 transition-colors">

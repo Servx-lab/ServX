@@ -1,10 +1,9 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
-import { Stethoscope, Activity, Settings, RefreshCw } from 'lucide-react';
+import { Stethoscope, Settings, RefreshCw } from 'lucide-react';
 import { Badge } from "@/components/ui/badge";
 import { Button } from '@/components/ui/button';
 import { AutoMedicPipeline } from '@/features/operations/AutoMedicPipeline';
-import DiagnosticPipeline from '@/features/operations/components/AutoMedicPipeline';
 import { useLatestIncident } from '@/features/operations/hooks';
 import apiClient from '@/lib/apiClient';
 import { PageLayout } from '@/components/layout/PageLayout';
@@ -15,8 +14,6 @@ const AutoMedic = () => {
   const deploymentId = searchParams.get('deploymentId');
   const { data: latest, isPending: loadingIncident } = useLatestIncident(deploymentId);
   const incident = latest?.incident;
-  const [showDiagnostic, setShowDiagnostic] = useState(false);
-  const diagnosticRef = useRef<HTMLDivElement>(null);
   
   const [hasDeployments, setHasDeployments] = useState<boolean | null>(null);
   const [checking, setChecking] = useState(true);
@@ -39,13 +36,6 @@ const AutoMedic = () => {
     };
     checkConnections();
   }, []);
-
-  const handleCheckClick = () => {
-    setShowDiagnostic(true);
-    setTimeout(() => {
-        diagnosticRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }, 100);
-  };
 
   if (checking) {
     return (
@@ -114,10 +104,6 @@ const AutoMedic = () => {
       fullWidth={true}
       headerContent={
         <div className="flex items-center gap-4">
-          <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-white border border-gray-200 shadow-sm">
-              <div className="w-2 h-2 rounded-full bg-green-500 animate-ping" />
-              <span className="text-xs font-medium text-green-600">Monitoring Active</span>
-          </div>
           {incident && (
             <Badge variant="outline" className="border-red-200 text-red-600 bg-red-50 text-[10px] uppercase tracking-wider">
               Latest Incident
@@ -127,13 +113,8 @@ const AutoMedic = () => {
       }
     >
       <div className="flex-1 w-full">
-          <AutoMedicPipeline onCheck={handleCheckClick} deploymentId={deploymentId} />
+          <AutoMedicPipeline deploymentId={deploymentId} />
           
-          {showDiagnostic && (
-              <div ref={diagnosticRef} className="border-t border-gray-100 mt-12 pt-12 min-h-[600px] flex flex-col">
-                  <DiagnosticPipeline />
-              </div>
-          )}
       </div>
     </PageLayout>
   );

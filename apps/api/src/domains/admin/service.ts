@@ -1,5 +1,3 @@
-import axios from 'axios';
-
 import { ConflictError, NotFoundError } from '@servx/errors';
 
 import { Admin, AccessControl, User } from './model';
@@ -13,7 +11,8 @@ import type {
   ServerResource,
 } from './types';
 
-import { getGithubToken } from '../github/service';
+import { getGithubToken, fetchRepos } from '../github/service';
+import { listAuthUsers } from '../users/service';
 import { supabaseAdmin } from '../../utils/supabaseAdmin';
 
 const HOSTING_PROVIDERS = new Set(['Vercel', 'Render', 'Railway', 'DigitalOcean', 'Fly.io', 'AWS']);
@@ -46,10 +45,8 @@ function defaultPermissions(): Permissions {
 }
 
 export async function inviteUserAsAdmin(email: string, role: string): Promise<AdminRecord> {
-  const { data: { users }, error } = await supabaseAdmin.auth.admin.listUsers();
-  if (error) throw error;
-
-  const userRecord = (users as any[]).find(u => u.email === email);
+  const wanted = email.trim().toLowerCase();
+  const userRecord = (await listAuthUsers()).find((u) => u.email?.toLowerCase() === wanted);
 
   if (!userRecord) {
     throw new NotFoundError('User must sign up first');
@@ -110,10 +107,19 @@ export async function listAdmins(): Promise<AdminRecord[]> {
 }
 
 export async function revokeAdmin(id: string): Promise<void> {
-  const deleted = await (Admin as any).findOneAndDelete({ id });
-  if (!deleted) {
+  const target = await (Admin as any).findOne({ id });
+  if (!target) {
     throw new NotFoundError('Admin not found');
   }
+  if (target.role === 'owner' && (await (Admin as any).countDocuments({ role: 'owner' })) <= 1) {
+    throw new ConflictError('The team needs at least one owner.');
+  }
+
+  // Permissions first, so a failure cannot leave them behind for someone who is no longer on the team
+  const { error } = await supabaseAdmin.from('team_access_control').delete().eq('user_id', id);
+  if (error) throw error;
+  await (AccessControl as any).deleteMany({ userId: id });
+  await (Admin as any).deleteOne({ id });
 }
 
 export async function getAdminPermissions(ownerId: string, userId: string): Promise<Permissions> {
@@ -147,7 +153,14 @@ export async function updateAdminPermissions(
   userId: string,
   permissions: Permissions
 ): Promise<Permissions> {
-  // 1. Update Supabase (Primary Source of Truth)
+  // 1. MongoDB copy first: its schema refuses malformed permissions before the primary record changes
+  await (AccessControl as any).findOneAndUpdate(
+    { ownerId, userId },
+    { permissions },
+    { upsert: true, new: true }
+  );
+
+  // 2. Supabase is the primary record, so a failed write is a failed save
   const { error } = await supabaseAdmin
     .from('team_access_control')
     .upsert({
@@ -157,17 +170,7 @@ export async function updateAdminPermissions(
       updated_at: new Date().toISOString(),
     }, { onConflict: 'owner_id,user_id' });
 
-  if (error) {
-    console.error('[Admin] Failed to update permissions in Supabase:', error.message);
-    // Continue to MongoDB for backward compatibility during transition
-  }
-
-  // 2. Also update MongoDB (Secondary/Backup for now)
-  await (AccessControl as any).findOneAndUpdate(
-    { ownerId, userId },
-    { permissions },
-    { upsert: true, new: true }
-  );
+  if (error) throw error;
 
   return permissions;
 }
@@ -177,8 +180,8 @@ export async function getAdminResources(
 ): Promise<AdminResource> {
   // 1. Fetch DB and Hosting Connections from Vault
   const [dbRes, hostingRes] = await Promise.all([
-    supabaseAdmin.from('db_vault').select('id, name, provider'),
-    supabaseAdmin.from('hosting_vault').select('id, name, provider'),
+    supabaseAdmin.from('db_vault').select('id, name, provider').eq('user_id', adminRecord.id),
+    supabaseAdmin.from('hosting_vault').select('id, name, provider').eq('user_id', adminRecord.id),
   ]);
 
   const databases: DbResource[] = (dbRes.data || []).map(d => ({
@@ -203,7 +206,7 @@ export async function getAdminResources(
       );
 
       if (providerKey) {
-        const status = await getHostingProviderStatus(adminRecord.id, providerKey);
+        const status = await getHostingProviderStatus(adminRecord.id, providerKey, false, conn.id);
         if (status.connected) {
           const services = status.services || [];
           services.forEach((s: any) => {
@@ -230,11 +233,7 @@ export async function getAdminResources(
   if (github) {
     try {
       const { accessToken } = github;
-      const repoResponse = await axios.get('https://api.github.com/user/repos', {
-        headers: { Authorization: `Bearer ${accessToken}` },
-        params: { sort: 'updated', per_page: 50 },
-      });
-      repos = (repoResponse.data as any[]).map((repo: any) => ({
+      repos = (await fetchRepos(accessToken)).map((repo) => ({
         name: repo.name,
         full_name: repo.full_name,
         deployments: [] // Will be populated below

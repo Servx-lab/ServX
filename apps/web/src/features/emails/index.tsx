@@ -25,6 +25,7 @@ const Emails = () => {
   const { 
     data: statusData, 
     isLoading: isLoadingStatus, 
+    isError: statusFailed,
     refetch: refetchStatus 
   } = useGmailStatus();
   
@@ -128,6 +129,8 @@ const Emails = () => {
               <div className="flex items-center justify-center h-64">
                 <Loader2 className="w-8 h-8 animate-spin text-blue-500" />
               </div>
+            ) : statusFailed ? (
+              <p className="py-24 text-center text-sm text-gray-500">Could not check your Gmail connection. Please reload the page.</p>
             ) : !isConnected ? (
               /* Connection UI */
               <motion.div 
@@ -235,7 +238,7 @@ const Emails = () => {
                         const senderName = fromMatch ? fromMatch[1].replace(/"/g, '') : email.from;
                         
                         return (
-                          <div key={email.id} className="p-4 hover:bg-gray-50 transition-colors group cursor-pointer">
+                          <div key={email.id} className="p-4">
                             <div className="flex items-start justify-between gap-4 mb-1">
                               <h4 className="font-medium text-black truncate pr-4">{senderName}</h4>
                               <span className="text-xs text-gray-500 whitespace-nowrap flex-shrink-0">

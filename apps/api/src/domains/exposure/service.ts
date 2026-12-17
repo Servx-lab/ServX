@@ -45,10 +45,13 @@ const SHODAN_API_KEY = process.env.SHODAN_API_KEY;
  * (Node's default DNS timeout can exceed 30s) cannot stall the whole scan.
  */
 function withTimeout<T>(promise: Promise<T>, ms: number, fallback: T): Promise<T> {
+  let timer: NodeJS.Timeout;
   return Promise.race([
     promise,
-    new Promise<T>((resolve) => setTimeout(() => resolve(fallback), ms)),
-  ]);
+    new Promise<T>((resolve) => {
+      timer = setTimeout(() => resolve(fallback), ms);
+    }),
+  ]).finally(() => clearTimeout(timer));
 }
 
 /**
@@ -232,8 +235,9 @@ export async function discoverCloudAssets(userId: string): Promise<DiscoveredAss
 
 /**
  * Checks a domain/subdomain for missing security headers (free, no API key).
+ * Returns null when the host could not be reached, which is not the same as "nothing wrong".
  */
-export async function checkSecurityHeaders(host: string): Promise<Finding[]> {
+export async function checkSecurityHeaders(host: string): Promise<Finding[] | null> {
   const findings: Finding[] = [];
   const url = host.startsWith('http') ? host : `https://${host}`;
 
@@ -245,7 +249,7 @@ export async function checkSecurityHeaders(host: string): Promise<Finding[]> {
     });
   } catch (err: any) {
     console.warn(`[Exposure] Header check failed for ${url}:`, err.message);
-    return findings;
+    return null;
   }
 
   for (const { header, label, severity } of REQUIRED_HEADERS) {
@@ -267,10 +271,10 @@ export async function checkSecurityHeaders(host: string): Promise<Finding[]> {
 
 /**
  * Queries the Shodan REST API for open ports on an IP.
- * Requires SHODAN_API_KEY; returns [] gracefully if unset.
+ * Requires SHODAN_API_KEY. Returns null when the lookup did not run or failed.
  */
-export async function scanPortsShodan(ip: string): Promise<Finding[]> {
-  if (!SHODAN_API_KEY) return [];
+export async function scanPortsShodan(ip: string): Promise<Finding[] | null> {
+  if (!SHODAN_API_KEY) return null;
 
   const findings: Finding[] = [];
   try {
@@ -305,6 +309,7 @@ export async function scanPortsShodan(ip: string): Promise<Finding[]> {
     // 404 => host not in Shodan (no data); anything else is a soft failure
     if (err.response?.status !== 404) {
       console.warn(`[Exposure] Shodan lookup failed for ${ip}:`, err.message);
+      return null;
     }
   }
 
@@ -402,6 +407,43 @@ async function persistFindings(userId: string, findings: Finding[]): Promise<num
   return data?.length ?? 0;
 }
 
+/**
+ * Marks findings as resolved when their target was checked again and the problem is gone.
+ * Targets whose check failed must not be passed in: "could not check" is not "fixed".
+ */
+async function resolveFixedFindings(
+  userId: string,
+  keyPrefix: 'header' | 'port',
+  targets: string[],
+  results: (Finding[] | null)[]
+): Promise<void> {
+  const checked = targets.filter((_, i) => results[i] !== null);
+  if (!checked.length) return;
+
+  const { data: open, error } = await supabaseAdmin
+    .from('exposure_findings')
+    .select('id, dedupe_key')
+    .eq('user_id', userId)
+    .eq('resolved', false)
+    .like('dedupe_key', `${keyPrefix}:%`)
+    .in('asset_value', checked);
+  if (error) {
+    console.error('[Exposure] Failed to read open findings:', error.message);
+    return;
+  }
+
+  const stillThere = new Set(results.flatMap((r) => r ?? []).map((f) => f.dedupe_key));
+  const fixed = (open || []).filter((f: any) => !stillThere.has(f.dedupe_key)).map((f: any) => f.id);
+  if (!fixed.length) return;
+
+  const { error: updateError } = await supabaseAdmin
+    .from('exposure_findings')
+    .update({ resolved: true })
+    .eq('user_id', userId)
+    .in('id', fixed);
+  if (updateError) console.error('[Exposure] Failed to resolve fixed findings:', updateError.message);
+}
+
 // ─── Orchestration ─────────────────────────────────────────────────────────────
 
 export interface ScanResult {
@@ -437,9 +479,11 @@ export async function runScan(userId: string, userEmail: string, domain: string)
   // connections when a user has many domains/IPs registered.
   const headerResults = await mapWithConcurrency(hostTargets, SCAN_CONCURRENCY, (h) => checkSecurityHeaders(h));
   const portResults = await mapWithConcurrency(ipTargets, SCAN_CONCURRENCY, (ip) => scanPortsShodan(ip));
-  const findings = [...headerResults.flat(), ...portResults.flat()];
+  const findings = [...headerResults, ...portResults].flatMap((r) => r ?? []);
 
   const newFindings = await persistFindings(userId, findings);
+  await resolveFixedFindings(userId, 'header', hostTargets, headerResults);
+  await resolveFixedFindings(userId, 'port', ipTargets, portResults);
   const score = computeExposureScore(findings);
 
   auditEmitter.log(
@@ -462,11 +506,23 @@ function countBy(findings: Finding[], key: 'severity' | 'category'): Record<stri
 }
 
 export async function getExposureSummary(userId: string) {
-  const [{ data: assets }, { data: findings }, { count: resolvedFindings }] = await Promise.all([
+  const [
+    { data: assets, error: assetsError },
+    { data: findings, error: findingsError },
+    { data: resolved, count: resolvedFindings, error: resolvedError },
+  ] = await Promise.all([
     supabaseAdmin.from('exposure_assets').select('asset_type').eq('user_id', userId),
     supabaseAdmin.from('exposure_findings').select('*').eq('user_id', userId).eq('resolved', false),
-    supabaseAdmin.from('exposure_findings').select('id', { count: 'exact', head: true }).eq('user_id', userId).eq('resolved', true),
+    supabaseAdmin
+      .from('exposure_findings')
+      .select('created_at, updated_at', { count: 'exact' })
+      .eq('user_id', userId)
+      .eq('resolved', true)
+      .order('updated_at', { ascending: false }),
   ]);
+  // Without this a database error would be reported as a perfect score of 100
+  const readError = assetsError || findingsError || resolvedError;
+  if (readError) throw readError;
 
   const findingsList: Finding[] = (findings || []).map((f: any) => ({
     asset_value: f.asset_value,
@@ -498,6 +554,17 @@ export async function getExposureSummary(userId: string) {
       byCategory: countBy(findingsList, 'category'),
     },
     resolvedFindings: resolvedFindings ?? 0,
+    // Scans only look at web headers and, with a Shodan key, open ports. Every other category
+    // scores 100 because nothing looked, so the UI must not show it as healthy.
+    checkedCategories: [
+      ...new Set([...(SHODAN_API_KEY ? ['network'] : []), 'web_headers', ...findingsList.map((f) => f.category)]),
+    ],
+    // shortcut: one open/close pair per finding, so a finding that came back loses its earlier gap;
+    // add a score snapshot table if exact history is needed.
+    history: [
+      ...(findings || []).map((f: any) => ({ openedAt: f.created_at, closedAt: null })),
+      ...(resolved || []).map((f: any) => ({ openedAt: f.created_at, closedAt: f.updated_at })),
+    ],
   };
 }
 

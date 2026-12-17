@@ -24,7 +24,9 @@ const MetricCard = ({ value, label, color, delay }: { value: number | string; la
 );
 
 const MetricCards = () => {
-  const { data, isError } = useExposureSummary();
+  const { data: summary, isError } = useExposureSummary();
+  const notScanned = summary?.assets.total === 0;
+  const data = notScanned ? undefined : summary;
 
   return (
     <div className="flex flex-col gap-10 w-72 pt-10">
@@ -57,7 +59,7 @@ const MetricCards = () => {
       </div>
 
       <p className="ml-1 text-sm text-gray-500">
-        {isError ? "Could not load your findings. " : data?.openFindings.total === 0 ? "No open findings. " : ""}
+        {isError ? "Could not load your findings. " : notScanned ? "Nothing scanned yet. " : data?.openFindings.total === 0 ? "No open findings. " : ""}
         <Link to="/exposure" className="font-medium text-blue-600 hover:underline">
           Open Exposure Analysis
         </Link>

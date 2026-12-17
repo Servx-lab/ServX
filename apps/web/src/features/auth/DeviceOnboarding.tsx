@@ -107,7 +107,7 @@ const DeviceOnboarding = () => {
                         <Smartphone className="w-8 h-8 text-cyan-400" />
                     </div>
                     
-                    <h3 className="text-2xl font-black text-white mb-2">Use Mobile App</h3>
+                    <h3 className="text-2xl font-black text-white mb-2">Use Your Phone's Browser</h3>
                     <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-cyan-500/10 border border-cyan-500/20 text-cyan-400 text-xs font-bold uppercase tracking-wider mb-8">
                         <CheckCircle2 className="w-3.5 h-3.5" />
                         Recommended

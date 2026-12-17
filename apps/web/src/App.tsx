@@ -8,14 +8,7 @@ import Landing from "./features/auth/Landing";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { RequireAuth } from "./features/auth/RequireAuth";
 import DashboardLayout from "@/components/DashboardLayout";
-import { ServXProvider } from "@servx/react";
 import ApprovalDrawer from "./features/auth/ApprovalDrawer";
-
-const configuredApiOrigin = String(import.meta.env.VITE_API_BASE_URL || import.meta.env.VITE_API_URL || "")
-  .trim()
-  .replace(/\/+$/, "")
-  .replace(/\/api$/i, "");
-const servxProviderBaseUrl = configuredApiOrigin || (import.meta.env.DEV ? "http://localhost:5000" : undefined);
 
 // ---------------------------------------------------------------------------
 // Lazy-loaded pages/features — each becomes its own JS chunk loaded on demand
@@ -31,7 +24,6 @@ const NotFound         = lazy(() => import("./pages/NotFound"));
 const AuthPage         = lazy(() => import("./features/auth"));
 const Bridge           = lazy(() => import("./features/auth/Bridge"));
 const Onboarding       = lazy(() => import("./features/auth/Onboarding"));
-const ProfileSetupExample = lazy(() => import("./features/auth/ProfileSetupExample").then(module => ({ default: module.ProfileSetupExample })));
 const DeviceOnboarding = lazy(() => import("./features/auth/DeviceOnboarding"));
 const Administrator    = lazy(() => import("./features/admin"));
 const AuthCallback     = lazy(() => import("./features/auth/AuthCallback"));
@@ -63,7 +55,7 @@ const PageLoader = () => (
     <div className="flex flex-col items-center gap-3">
       <div className="h-10 w-10 animate-spin rounded-full border-4 border-slate-800 border-t-indigo-500" />
       <span className="text-xs font-semibold text-slate-400 tracking-wider">
-        Securing session...
+        Loading...
       </span>
     </div>
   </div>
@@ -73,7 +65,6 @@ const App = () => (
   <QueryClientProvider client={queryClient}>
     <TooltipProvider>
       <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
-        <ServXProvider projectKey="svx_test_pin_123" baseUrl={servxProviderBaseUrl} pollingIntervalMs={30000}>
           <Toaster />
           <Sonner />
           <AuthProvider>
@@ -86,7 +77,8 @@ const App = () => (
                 <Route path="/privacy"         element={<Privacy />} />
                 <Route path="/terms"           element={<Terms />} />
                 <Route path="/auth/v1/callback" element={<AuthCallback />} />
-                <Route path="/sdk-test"        element={<SdkTest />} />
+                {/* A fake shop for trying the SDK: never in production */}
+                {import.meta.env.DEV && <Route path="/sdk-test" element={<SdkTest />} />}
 
                 {/* Protected routes — share the persistent Sidebar via DashboardLayout */}
                 <Route
@@ -113,10 +105,6 @@ const App = () => (
                 </Route>
 
                 {/* Protected routes without sidebar */}
-                <Route
-                  path="/example"
-                  element={<ProfileSetupExample />}
-                />
                 <Route
                   path="/mobile"
                   element={
@@ -148,7 +136,6 @@ const App = () => (
               </Routes>
             </Suspense>
           </AuthProvider>
-        </ServXProvider>
       </BrowserRouter>
     </TooltipProvider>
   </QueryClientProvider>

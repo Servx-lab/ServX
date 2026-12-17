@@ -16,7 +16,6 @@ import { getDecryptedConfig } from '../databases/service';
 import { syncRepoDetails } from '../github/controller';
 
 interface TaskPlan {
-  affectedComponents: number;
   impactLevel: 'low' | 'medium' | 'high';
   description: string;
   /** Does the work and resolves to a message for the user. */
@@ -151,7 +150,6 @@ async function planBackup(userId: string, connectionId: string): Promise<TaskPla
   }
 
   return {
-    affectedComponents: 1,
     impactLevel: 'low',
     description: `Exports this ${provider} database with ${dump.command} and uploads it to the "${storage.bucket}" S3 bucket. The database stays online, with extra read load while the export runs.`,
     // shortcut: runs inside the request, so a proxy timeout caps the duration; move to a job queue for large databases
@@ -187,7 +185,6 @@ async function planRedisFlush(userId: string, connectionId: string): Promise<Tas
   }
 
   return {
-    affectedComponents: 1,
     impactLevel: 'high',
     description: `Permanently deletes all ${keys} keys in this Redis database, including any that are not cache entries. This cannot be undone.`,
     run: async () => `Deleted ${await redis.flush()} Redis keys`,
@@ -199,7 +196,6 @@ function planGithubSync(userId: string, fullName: string): TaskPlan {
   if (!owner || !repo || extra !== undefined) throw new ValidationError('Select a GitHub repository.');
 
   return {
-    affectedComponents: 1,
     impactLevel: 'low',
     description: `Fetches the latest commits, contributors, languages and deployments for ${fullName} from GitHub. Nothing in the repository changes.`,
     run: async () => {

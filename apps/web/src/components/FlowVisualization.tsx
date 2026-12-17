@@ -3,7 +3,7 @@ import { motion } from "framer-motion";
 import { useExposureSummary } from "@/features/exposure/hooks";
 
 // Categories the exposure scanner reports (ExposureCategory in the API)
-const sources = [
+const allSources = [
   { key: "network", name: "Network Exposure" },
   { key: "web_headers", name: "Web Security Headers" },
   { key: "dns", name: "DNS & Email" },
@@ -22,13 +22,15 @@ const severities = [
 const FlowVisualization = () => {
   const [hoveredSource, setHoveredSource] = useState<number | null>(null);
   const { data } = useExposureSummary();
-  const open = data?.openFindings;
+  const open = data?.assets.total ? data.openFindings : undefined;
+  // Only what a scan really looks at: a category nobody checked must not read as 0 findings
+  const sources = allSources.filter(({ key }) => data?.checkedCategories.includes(key));
 
   const centerX = 700;
   const centerY = 300;
   const sourceStartX = 60;
   const sourceSpacing = 100;
-  const startY = 100;
+  const startY = centerY - ((sources.length - 1) * sourceSpacing) / 2;
 
   const getSourceY = (i: number) => startY + i * sourceSpacing;
 
@@ -76,7 +78,7 @@ const FlowVisualization = () => {
             <stop offset="95%" stopColor="#3B82F6" stopOpacity="0.1" />
             <stop offset="100%" stopColor="transparent" />
           </radialGradient>
-          <filter id="glowBlue">
+          <filter id="glowBlue" filterUnits="userSpaceOnUse" x="0" y="0" width="1400" height="600">
             <feGaussianBlur stdDeviation="3" result="blur" />
             <feMerge>
               <feMergeNode in="blur" />
@@ -90,31 +92,32 @@ const FlowVisualization = () => {
               <feMergeNode in="SourceGraphic" />
             </feMerge>
           </filter>
-          <linearGradient id="lineGradBlue" x1="0%" y1="0%" x2="100%" y2="0%">
+          {/* userSpaceOnUse: the line at centre height is flat, and SVG does not draw bounding-box gradients on those */}
+          <linearGradient id="lineGradBlue" gradientUnits="userSpaceOnUse" x1="240" y1="0" x2="700" y2="0">
             <stop offset="0%" stopColor="#3B82F6" stopOpacity="0.6" />
             <stop offset="100%" stopColor="#3B82F6" stopOpacity="0.2" />
           </linearGradient>
-          <linearGradient id="outputRed" x1="0%" y1="0%" x2="100%" y2="0%">
+          <linearGradient id="outputRed" gradientUnits="userSpaceOnUse" x1="700" y1="0" x2="1400" y2="0">
             <stop offset="0%" stopColor="#3B82F6" stopOpacity="0.3" />
             <stop offset="40%" stopColor="#EF4444" stopOpacity="0.6" />
             <stop offset="100%" stopColor="#EF4444" stopOpacity="0.8" />
           </linearGradient>
-          <linearGradient id="outputOrange" x1="0%" y1="0%" x2="100%" y2="0%">
+          <linearGradient id="outputOrange" gradientUnits="userSpaceOnUse" x1="700" y1="0" x2="1400" y2="0">
             <stop offset="0%" stopColor="#3B82F6" stopOpacity="0.3" />
             <stop offset="40%" stopColor="#F97316" stopOpacity="0.6" />
             <stop offset="100%" stopColor="#F97316" stopOpacity="0.8" />
           </linearGradient>
-          <linearGradient id="outputBlue" x1="0%" y1="0%" x2="100%" y2="0%">
+          <linearGradient id="outputBlue" gradientUnits="userSpaceOnUse" x1="700" y1="0" x2="1400" y2="0">
             <stop offset="0%" stopColor="#3B82F6" stopOpacity="0.3" />
             <stop offset="40%" stopColor="#60A5FA" stopOpacity="0.6" />
             <stop offset="100%" stopColor="#60A5FA" stopOpacity="0.8" />
           </linearGradient>
-          <linearGradient id="outputGreen" x1="0%" y1="0%" x2="100%" y2="0%">
+          <linearGradient id="outputGreen" gradientUnits="userSpaceOnUse" x1="700" y1="0" x2="1400" y2="0">
             <stop offset="0%" stopColor="#3B82F6" stopOpacity="0.3" />
             <stop offset="40%" stopColor="#10B981" stopOpacity="0.6" />
             <stop offset="100%" stopColor="#10B981" stopOpacity="0.8" />
           </linearGradient>
-          <linearGradient id="outputYellow" x1="0%" y1="0%" x2="100%" y2="0%">
+          <linearGradient id="outputYellow" gradientUnits="userSpaceOnUse" x1="700" y1="0" x2="1400" y2="0">
             <stop offset="0%" stopColor="#3B82F6" stopOpacity="0.3" />
             <stop offset="40%" stopColor="#F59E0B" stopOpacity="0.6" />
             <stop offset="100%" stopColor="#F59E0B" stopOpacity="0.8" />

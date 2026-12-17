@@ -295,11 +295,6 @@ export const ConnectionForm: React.FC<ConnectionFormProps> = ({
         </div>
 
         <div className="flex items-center gap-2">
-          {status === 'idle' && (
-            <Badge variant="outline" className="border-red-500/20 bg-red-50 text-red-500 hover:bg-red-100 rounded-md text-[10px] py-0.5 px-2">
-              <AlertCircle className="mr-1 h-3 w-3" /> Not Connected
-            </Badge>
-          )}
           {status === 'error' && (
             <Badge variant="outline" className="border-red-500/30 bg-red-50 text-red-500 hover:bg-red-100 rounded-md text-[10px] py-0.5 px-2">
               <AlertCircle className="mr-1 h-3 w-3" /> Connection Failed

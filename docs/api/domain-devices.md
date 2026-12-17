@@ -22,7 +22,7 @@ Every request that uses `requireAuth` must come from a device its user has appro
 
 - The first device may set itself up.
 - The main device may hand over to another approved device.
-- Any other device needs a session opened from an emailed sign-in link in the last 15 minutes. This recovers an account whose main device is lost. It depends on the account email staying under the user's control, so keep "Secure email change" on in Supabase Auth.
+- Any other device, approved or not, may choose only itself, and needs a session opened from an emailed sign-in link in the last 15 minutes. This recovers an account whose main device is lost. It depends on the account email staying under the user's control, so keep "Secure email change" on in Supabase Auth.
 
 If a user has approved devices but no main device, any approved device can manage the others.
 

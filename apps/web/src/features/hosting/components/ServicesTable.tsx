@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Box, ArrowRight, ExternalLink, Globe, Terminal, ChevronDown, Loader2 } from 'lucide-react';
+import { Box, ExternalLink, Globe, Terminal, ChevronDown, Loader2 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { ServiceItem } from '../types';
 import { HostingEnvDialog } from '../HostingEnvDialog';
@@ -43,9 +43,12 @@ export const ServicesTable: React.FC<ServicesTableProps> = ({
   timeAgo,
   getStateColor
 }) => {
-  const [activeTab, setActiveTab] = useState<'services' | 'logs'>(() => {
+  const [preferredTab, setActiveTab] = useState<'services' | 'logs'>(() => {
     return (localStorage.getItem('servx_preferred_dashboard_view') as 'services' | 'logs') || 'services';
   });
+  // Render is the only provider whose logs the API can read
+  const supportsLogs = providerKey === 'render';
+  const activeTab = supportsLogs ? preferredTab : 'services';
 
   const handleTabChange = (tab: 'services' | 'logs') => {
     setActiveTab(tab);
@@ -89,7 +92,7 @@ export const ServicesTable: React.FC<ServicesTableProps> = ({
     };
 
     fetchLogs();
-    const interval = setInterval(fetchLogs, 3000);
+    const interval = setInterval(fetchLogs, 10000);
     
     return () => clearInterval(interval);
   }, [activeTab, selectedLogService, providerKey]);
@@ -127,7 +130,7 @@ export const ServicesTable: React.FC<ServicesTableProps> = ({
             Services / Projects
           </button>
           
-          <button
+          {supportsLogs && <button
             onClick={() => handleTabChange('logs')}
             className={`flex items-center gap-2 px-4 py-3 text-sm font-semibold transition-colors border-b-2 ${
               activeTab === 'logs' 
@@ -136,15 +139,10 @@ export const ServicesTable: React.FC<ServicesTableProps> = ({
             }`}
           >
             <Terminal size={14} className={activeTab === 'logs' ? 'text-green-500' : 'text-gray-400'} />
-            Live Logs
-          </button>
+            Recent Logs
+          </button>}
         </div>
 
-        {activeTab === 'services' && (
-          <button className="text-xs text-gray-500 hover:text-black transition-colors flex items-center gap-1">
-            Show all <ArrowRight size={12} />
-          </button>
-        )}
       </div>
 
       {/* Content Area */}
@@ -174,7 +172,7 @@ export const ServicesTable: React.FC<ServicesTableProps> = ({
                     </div>
                   </td>
                   <td className="px-5 py-3 text-gray-500 text-xs capitalize">{svc.type || 'Unknown'}</td>
-                  <td className="px-5 py-3 text-gray-500 text-xs">{timeAgo(svc.updatedAt)}</td>
+                  <td className="px-5 py-3 text-gray-500 text-xs">{svc.updatedAt ? timeAgo(svc.updatedAt) : '-'}</td>
                   <td className="px-5 py-3 text-right">
                     <div className="flex items-center justify-end gap-2.5">
                       {supportsEnvManager ? (
@@ -223,7 +221,7 @@ export const ServicesTable: React.FC<ServicesTableProps> = ({
             <p className="text-xs mt-1">Suspended projects do not emit logs.</p>
           </div>
         ) : (
-          /* Live Terminal Light Mode */
+          /* Terminal Light Mode */
           <div className="bg-white border-t border-gray-100 text-gray-800 font-mono text-xs flex flex-col min-h-[300px]">
             {/* Terminal Header with Service Selector */}
             <div className="flex items-center justify-between bg-gray-50 px-4 py-2 border-b border-gray-200">
@@ -255,10 +253,10 @@ export const ServicesTable: React.FC<ServicesTableProps> = ({
 
             {/* Terminal Body */}
             <div className="p-4 space-y-1.5 overflow-y-auto max-h-[400px]">
-              <div className="text-blue-600 font-semibold">$ Connecting to live stream for {currentServiceName}...</div>
+              <div className="text-blue-600 font-semibold">$ Logs for {currentServiceName}, last 7 days, refreshed every 10 seconds</div>
               
               {logs.length === 0 && !isFetchingLogs ? (
-                <div className="text-gray-500 animate-pulse mt-2">Waiting for new logs...</div>
+                <div className="text-gray-500 mt-2">No logs loaded.</div>
               ) : (
                 logs.map((log, i) => (
                   <div key={i} className="break-all whitespace-pre-wrap leading-relaxed">

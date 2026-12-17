@@ -20,12 +20,8 @@ const Bridge = () => {
     const handleLinkGitHub = async () => {
         setIsLoading(true);
         try {
+            // Leaves for GitHub; the result is only known once GitHub sends the user back
             await linkGitHub();
-            toast({
-                title: "Account Linked",
-                description: "Your GitHub account has been successfully connected.",
-            });
-            // The AuthContext will automatically redirect to dashboard upon successful linking
         } catch (error: any) {
             toast({
                 variant: "destructive",

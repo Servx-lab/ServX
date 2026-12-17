@@ -8,6 +8,6 @@
 | GET | `/api/github/status` | requireAuth | Connection / token health |
 | GET | `/api/github/repos` | requireAuth | List repos for stored GitHub token |
 | GET | `/api/github/repos/:owner/:repo/details` | requireAuth | Repo metadata |
-| POST | `/api/github/collaborator/role` | requireAuth | Update collaborator role |
+| GET | `/api/github/repos/:owner/:repo/collaborators` | requireAuth | List collaborators and their role, uncached |
 
 Uses GitHub REST API with OAuth token from the **`User`** document.

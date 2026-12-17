@@ -14,29 +14,17 @@ import apiClient from "@/lib/apiClient";
 import { getPermissions, updatePermissions, getAdminResources } from "./api";
 import type { AccessPermissions, AdminResource, GranularAllow, GlobalPermissions } from "./types";
 
-function buildFullAllow(resources: AdminResource): GranularAllow {
-  const allRepoKeys = resources.repos.map((r) => r.full_name);
-  const allServerIds = [
-    ...resources.repos.flatMap(r => r.deployments.map(d => d.id)),
-    ...resources.standaloneDeployments.map(d => d.id)
-  ];
-  const allDbIds = resources.databases.map((d) => d.id);
-
+/** Every resource the panel shows: what a missing list stands for once the owner starts changing it. */
+function allResources(resources: AdminResource): GranularAllow {
   return {
-    repoKeys: allRepoKeys,
-    serverIds: allServerIds,
-    databaseIds: allDbIds,
+    repoKeys: resources.repos.map((r) => r.full_name),
+    serverIds: [
+      ...resources.repos.flatMap((r) => r.deployments.map((d) => d.id)),
+      ...resources.standaloneDeployments.map((d) => d.id),
+    ],
+    databaseIds: resources.databases.map((d) => d.id),
     maintenancePins: [],
   };
-}
-
-function isAllowed(
-  key: string,
-  list: string[] | undefined | null,
-  fallbackFull: boolean
-): boolean {
-  if (list == null) return fallbackFull;
-  return list.includes(key);
 }
 
 interface GranularAccessPanelProps {
@@ -102,25 +90,14 @@ const GranularAccessPanel: React.FC<GranularAccessPanelProps> = ({
         setResources(resData);
         setRegisteredRepos(reposRes.data?.repositories || []);
         
-        const initial =
-          perm.granularAllow != null
-            ? {
-                repoKeys: [...(perm.granularAllow.repoKeys ?? [])],
-                serverIds: [...(perm.granularAllow.serverIds ?? [])],
-                databaseIds: [...(perm.granularAllow.databaseIds ?? [])],
-                maintenancePins: [...(perm.granularAllow.maintenancePins ?? [])],
-              }
-            : {
-                ...buildFullAllow(resData),
-                maintenancePins: reposRes.data?.repositories?.map((r: any) => r.servx_pin) || [],
-              };
+        // A missing list means no limit, so it stays missing until the owner changes a switch in it
+        const initial: GranularAllow = { ...perm.granularAllow };
         setGa(initial);
 
         // Initialize deploymentsEnabledMap based on if any deployment for a repo is already allowed
         const initialMap: Record<string, boolean> = {};
         resData.repos.forEach(repo => {
-          const hasAnyDeployment = repo.deployments.some(d => initial.serverIds?.includes(d.id));
-          initialMap[repo.full_name] = hasAnyDeployment || (perm.granularAllow == null);
+          initialMap[repo.full_name] = !initial.serverIds || repo.deployments.some(d => initial.serverIds!.includes(d.id));
         });
         setDeploymentsEnabledMap(initialMap);
 
@@ -136,48 +113,14 @@ const GranularAccessPanel: React.FC<GranularAccessPanelProps> = ({
     };
   }, [userUid]); // Stable dependency array to prevent unwanted reloading on parent re-renders!
 
-  const fallbackFull = useMemo(() => {
-    const p = permissions?.granularAllow;
-    return p == null;
-  }, [permissions]);
+  const all = useMemo(() => (resources ? allResources(resources) : {}), [resources]);
 
-  const toggleRepo = (fullName: string, on: boolean) => {
+  const setAllowed = (list: keyof GranularAllow, ids: string[], on: boolean) => {
     setGa((prev) => {
       if (!prev) return prev;
-      const next = new Set(prev.repoKeys ?? []);
-      if (on) next.add(fullName);
-      else next.delete(fullName);
-      return { ...prev, repoKeys: Array.from(next) };
-    });
-  };
-
-  const toggleServer = (id: string, on: boolean) => {
-    setGa((prev) => {
-      if (!prev) return prev;
-      const next = new Set(prev.serverIds ?? []);
-      if (on) next.add(id);
-      else next.delete(id);
-      return { ...prev, serverIds: Array.from(next) };
-    });
-  };
-
-  const toggleDb = (id: string, on: boolean) => {
-    setGa((prev) => {
-      if (!prev) return prev;
-      const next = new Set(prev.databaseIds ?? []);
-      if (on) next.add(id);
-      else next.delete(id);
-      return { ...prev, databaseIds: Array.from(next) };
-    });
-  };
-
-  const toggleMaintenancePin = (pin: string, on: boolean) => {
-    setGa((prev) => {
-      if (!prev) return prev;
-      const next = new Set(prev.maintenancePins ?? []);
-      if (on) next.add(pin);
-      else next.delete(pin);
-      return { ...prev, maintenancePins: Array.from(next) };
+      const next = new Set(prev[list] ?? all[list]);
+      ids.forEach((id) => (on ? next.add(id) : next.delete(id)));
+      return { ...prev, [list]: Array.from(next) };
     });
   };
 
@@ -185,20 +128,16 @@ const GranularAccessPanel: React.FC<GranularAccessPanelProps> = ({
     if (!permissions || !ga) return;
     setSaving(true);
     try {
-      // Cryptographically filter and save only repositories that have passed 3/3 verification tests
-      const verifiedMaintenancePins = (ga.maintenancePins ?? []).filter((pin: string) => {
+      // A pin can be granted only after its repository passed 3/3 verification tests
+      const maintenancePins = ga.maintenancePins?.filter((pin) => {
         const repo = registeredRepos.find(r => r.servx_pin === pin);
-        return repo?.verification_status === 'VERIFIED';
+        return !repo || repo.verification_status === 'VERIFIED';
       });
 
+      const granularAllow: GranularAllow = { ...ga, maintenancePins };
       const next: AccessPermissions = {
         ...permissions,
-        granularAllow: {
-          repoKeys: [...(ga.repoKeys ?? [])],
-          serverIds: [...(ga.serverIds ?? [])],
-          databaseIds: [...(ga.databaseIds ?? [])],
-          maintenancePins: verifiedMaintenancePins,
-        },
+        granularAllow: Object.values(granularAllow).some(Boolean) ? granularAllow : null,
       };
       await updatePermissions({ userId: userUid, permissions: next });
       toast.success("Access updated successfully");
@@ -210,14 +149,7 @@ const GranularAccessPanel: React.FC<GranularAccessPanelProps> = ({
     }
   };
 
-  const repoAllowed = (fullName: string) =>
-    isAllowed(fullName, ga?.repoKeys ?? null, fallbackFull);
-  const serverAllowed = (id: string) =>
-    isAllowed(id, ga?.serverIds ?? null, fallbackFull);
-  const dbAllowed = (id: string) =>
-    isAllowed(id, ga?.databaseIds ?? null, fallbackFull);
-  const maintenanceAllowed = (pin: string) =>
-    isAllowed(pin, ga?.maintenancePins ?? null, fallbackFull);
+  const isAllowed = (list: keyof GranularAllow, id: string) => (ga?.[list] ?? all[list] ?? []).includes(id);
 
   const toggleGlobalArea = (area: keyof Pick<GlobalPermissions, 'canAccessHosting' | 'canAccessGithub' | 'canAccessDatabases'>, on: boolean) => {
     setPermissions(prev => {
@@ -333,6 +265,11 @@ const GranularAccessPanel: React.FC<GranularAccessPanelProps> = ({
           </div>
           
           <div className="max-h-[620px] overflow-y-auto pr-1.5 custom-scrollbar space-y-2">
+            {resources.repos.length === 0 && (
+              <p className="py-6 text-center text-xs text-slate-500 font-semibold">
+                No repositories loaded. Check that your GitHub account is connected.
+              </p>
+            )}
             <Accordion type="multiple" className="space-y-2">
             {resources.repos.map((repo) => (
               <AccordionItem
@@ -353,8 +290,8 @@ const GranularAccessPanel: React.FC<GranularAccessPanelProps> = ({
                     <div className="flex items-center justify-between rounded-lg border border-slate-100 bg-white px-3 py-2">
                       <span className="text-xs font-bold text-slate-700">GH Graph Access</span>
                       <Switch
-                        checked={repoAllowed(repo.full_name)}
-                        onCheckedChange={(c) => toggleRepo(repo.full_name, c)}
+                        checked={isAllowed('repoKeys', repo.full_name)}
+                        onCheckedChange={(c) => setAllowed('repoKeys', [repo.full_name], c)}
                         disabled={!permissions?.global.canAccessGithub}
                       />
                     </div>
@@ -364,14 +301,7 @@ const GranularAccessPanel: React.FC<GranularAccessPanelProps> = ({
                         checked={deploymentsEnabledMap[repo.full_name] ?? false}
                         onCheckedChange={(c) => {
                           setDeploymentsEnabledMap(prev => ({ ...prev, [repo.full_name]: c }));
-                          if (!c) {
-                            const repoDeplIds = repo.deployments.map(d => d.id);
-                            setGa(prev => {
-                              if (!prev) return prev;
-                              const nextIds = (prev.serverIds ?? []).filter(id => !repoDeplIds.includes(id));
-                              return { ...prev, serverIds: nextIds };
-                            });
-                          }
+                          if (!c) setAllowed('serverIds', repo.deployments.map(d => d.id), false);
                         }}
                         disabled={!permissions?.global.canAccessHosting}
                       />
@@ -390,8 +320,8 @@ const GranularAccessPanel: React.FC<GranularAccessPanelProps> = ({
                               <span className="text-[9px] text-slate-400 font-semibold uppercase">{depl.provider}</span>
                             </div>
                             <Switch
-                              checked={serverAllowed(depl.id)}
-                              onCheckedChange={(c) => toggleServer(depl.id, c)}
+                              checked={isAllowed('serverIds', depl.id)}
+                              onCheckedChange={(c) => setAllowed('serverIds', [depl.id], c)}
                             />
                           </div>
                         ))}
@@ -422,8 +352,8 @@ const GranularAccessPanel: React.FC<GranularAccessPanelProps> = ({
                       <span className="text-[9px] text-slate-400 font-semibold uppercase">{depl.provider}</span>
                     </div>
                     <Switch
-                      checked={serverAllowed(depl.id)}
-                      onCheckedChange={(c) => toggleServer(depl.id, c)}
+                      checked={isAllowed('serverIds', depl.id)}
+                      onCheckedChange={(c) => setAllowed('serverIds', [depl.id], c)}
                       disabled={!permissions?.global.canAccessHosting}
                     />
                   </div>
@@ -449,8 +379,8 @@ const GranularAccessPanel: React.FC<GranularAccessPanelProps> = ({
                       <span className="text-[9px] text-slate-400 font-semibold uppercase">{db.provider}</span>
                     </div>
                     <Switch
-                      checked={dbAllowed(db.id)}
-                      onCheckedChange={(c) => toggleDb(db.id, c)}
+                      checked={isAllowed('databaseIds', db.id)}
+                      onCheckedChange={(c) => setAllowed('databaseIds', [db.id], c)}
                       disabled={!permissions?.global.canAccessDatabases}
                     />
                   </div>
@@ -476,7 +406,7 @@ const GranularAccessPanel: React.FC<GranularAccessPanelProps> = ({
                 <div className="space-y-2 max-h-[220px] overflow-y-auto pr-1.5 custom-scrollbar">
                   {registeredRepos.map((repo) => {
                     const isVerified = repo.verification_status === 'VERIFIED';
-                    const passedTests = repo.verification_status === 'VERIFIED' ? 3 : repo.verification_status === 'META_OK' ? 2 : repo.verification_status === 'AUTH_OK' ? 1 : 0;
+                    const passedTests = repo.verification_status === 'VERIFIED' ? 3 : repo.verification_status === 'ENV_OK' ? 2 : repo.verification_status === 'AUTH_OK' ? 1 : 0;
                     
                     return (
                       <div key={repo.servx_pin} className={`flex items-center justify-between rounded-lg border px-3 py-2 transition-all duration-200 ${
@@ -508,8 +438,8 @@ const GranularAccessPanel: React.FC<GranularAccessPanelProps> = ({
                             </Tooltip>
                           ) : null}
                           <Switch
-                            checked={maintenanceAllowed(repo.servx_pin)}
-                            onCheckedChange={(c) => toggleMaintenancePin(repo.servx_pin, c)}
+                            checked={isAllowed('maintenancePins', repo.servx_pin)}
+                            onCheckedChange={(c) => setAllowed('maintenancePins', [repo.servx_pin], c)}
                             disabled={!isVerified}
                           />
                         </div>

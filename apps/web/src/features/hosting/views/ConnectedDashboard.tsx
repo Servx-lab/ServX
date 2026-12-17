@@ -1,4 +1,4 @@
-import { RefreshCw, Trash2, ExternalLink, Activity, Globe, Shield, Clock, Box, Zap, Key, AlertCircle } from 'lucide-react';
+import { RefreshCw, Trash2, ExternalLink, Activity, Clock, Box, Zap, Key, AlertCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { ProviderConfig, ProviderUser, ServiceItem, DeploymentItem } from '../types';
@@ -178,7 +178,7 @@ export const ConnectedDashboard: React.FC<ConnectedDashboardProps> = ({
                   { label: 'Active Services', value: services.length, icon: Box, color: 'text-blue-500', bg: 'bg-blue-50' },
                   { label: 'Total Deploys', value: deployments.length, icon: Zap, color: 'text-yellow-500', bg: 'bg-yellow-50' },
                   { label: 'Healthy Nodes', value: readyCount, icon: Activity, color: 'text-green-500', bg: 'bg-green-50' },
-              { label: 'Uptime Score', value: '100%', icon: Shield, color: 'text-purple-500', bg: 'bg-purple-50' },
+              { label: 'Errors', value: errorCount, icon: AlertCircle, color: 'text-red-500', bg: 'bg-red-50' },
             ].map((stat, i) => (
               <div key={i} className="p-4 rounded-xl bg-white flex items-center gap-4">
                 <div className={`w-10 h-10 rounded-lg ${stat.bg} ${stat.color} flex items-center justify-center`}>
@@ -237,13 +237,8 @@ export const ConnectedDashboard: React.FC<ConnectedDashboardProps> = ({
 
         {/* Footer info */}
         <div className="px-8 py-4 flex items-center justify-between">
-          <div className="flex items-center gap-4">
-            <div className="flex items-center gap-1.5 text-[10px] text-gray-400">
-              <Clock size={12} /> Last synced: Just now
-            </div>
-            <div className="flex items-center gap-1.5 text-[10px] text-gray-400">
-              <Globe size={12} /> Real-time monitoring active
-            </div>
+          <div className="flex items-center gap-1.5 text-[10px] text-gray-400">
+            <Clock size={12} /> Can be up to 5 minutes old. Use Force Refresh for the latest.
           </div>
         </div>
       </div>
