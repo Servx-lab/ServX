@@ -83,7 +83,8 @@ function NavItem({ item, onNavigate, index, registerItem }: { item: Item; onNavi
           isActive
             ? "border-line-strong bg-card font-semibold text-foreground shadow-[0_1px_0_hsl(var(--line-strong)/0.4)]"
             : cn("border-transparent text-muted-foreground hover:text-foreground", !registerItem && "hover:bg-sidebar-accent"),
-          item.soon && "opacity-70",
+          // The "Coming soon" heading says it; fading the words too dropped them below AA contrast
+          item.soon && "[&>svg]:opacity-60",
         )
       }
     >
@@ -142,7 +143,7 @@ export function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
           if (!items.length) return null;
           return (
             <div key={group.label} className="mb-4 last:mb-0">
-              <div className="label-caps mb-1.5 px-2.5 text-[10px] text-muted-foreground/80">{group.label}</div>
+              <div className="label-caps mb-1.5 px-2.5 text-[10px] text-muted-foreground">{group.label}</div>
               <div className="flex flex-col gap-0.5">
                 {items.map((item) => (
                   <NavItem key={item.to} item={item} onNavigate={onNavigate} index={row++} registerItem={hover.registerItem} />

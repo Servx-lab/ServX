@@ -32,6 +32,12 @@ const DashboardLayout = () => {
 
   return (
     <div className="flex h-[100dvh] w-full overflow-hidden bg-background">
+      <a
+        href="#main"
+        className="sr-only z-50 rounded-sm border border-foreground bg-card px-3 py-2 text-[13px] font-medium focus:not-sr-only focus:fixed focus:left-3 focus:top-3"
+      >
+        Skip to content
+      </a>
       <AttackPathsWarmup />
       <CommandMenu />
       <Sidebar />
@@ -70,7 +76,7 @@ const DashboardLayout = () => {
           </div>
         )}
 
-        <main className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+        <main id="main" tabIndex={-1} className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden outline-none">
           <Suspense fallback={<InnerLoader />}>
             <Outlet />
           </Suspense>

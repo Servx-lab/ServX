@@ -1452,7 +1452,7 @@ const AttackPath = () => {
               <div className="overflow-x-auto">
                 <TabsList className="w-full justify-start px-3">
                   {domainTabs.map((tab) => (
-                    <TabsTrigger key={tab.id} value={tab.id}>
+                    <TabsTrigger key={tab.id} value={tab.id} aria-controls={undefined /* a filter: no panel to point at */}>
                       {tab.label}
                       <span className="font-mono text-[11px] text-muted-foreground">{tab.count}</span>
                     </TabsTrigger>

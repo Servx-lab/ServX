@@ -35,7 +35,7 @@
     --accent: 214 34% 90%;
     --accent-foreground: 214 70% 15%;
 
-    --destructive: 4 70% 47%;
+    --destructive: 4 70% 42%;
     --destructive-foreground: 0 0% 100%;
 
     --border: 214 26% 81%;
@@ -48,9 +48,9 @@
     --line-strong: 214 24% 58%;
     --grid: 214 60% 20% / 0.055;
     --grid-major: 214 60% 20% / 0.09;
-    --redline: 4 70% 47%;
-    --hold: 36 96% 33%;
-    --approved: 152 66% 28%;
+    --redline: 4 70% 42%;
+    --hold: 36 96% 28%;
+    --approved: 152 66% 26%;
     --note: 221 68% 45%;
     --highlight: 52 96% 52%;
 
@@ -64,10 +64,10 @@
     --sidebar-ring: 214 70% 15%;
 
     /* Charts: series follow the markup colours, never a rainbow */
-    --chart-1: 4 70% 47%;
-    --chart-2: 36 96% 33%;
+    --chart-1: 4 70% 42%;
+    --chart-2: 36 96% 28%;
     --chart-3: 221 68% 45%;
-    --chart-4: 152 66% 28%;
+    --chart-4: 152 66% 26%;
     --chart-5: 214 24% 58%;
 
     --scrim: 214 70% 15% / 0.42;

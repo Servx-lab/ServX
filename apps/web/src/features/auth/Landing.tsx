@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useReducedMotion } from "framer-motion";
 import { Link, useNavigate } from "react-router-dom";
 import { ArrowRight, BookOpen, Github, KeyRound, Power } from "lucide-react";
 import ServXLogo from "@/components/ServXLogo";
@@ -10,6 +11,7 @@ import { Schematic } from "./landing/Schematic";
 import { ApprovalSequence, SwitchTiming } from "./landing/Drawings";
 import { SignUpBlock } from "./landing/SignUpBlock";
 import { RevisionCloud } from "./landing/RevisionCloud";
+import { Scrollspy } from "@/components/vendor/reui/scrollspy";
 
 const REPO = "https://github.com/Servx-lab/ServX";
 
@@ -253,7 +255,7 @@ const SYSTEMS = [
 
 function Systems() {
   return (
-    <section id="systems" data-sheet="white" className="sheet-grid scroll-mt-4 border-t">
+    <section id="systems" data-sheet="white" className="sheet-grid scroll-mt-4 border-t outline-none lg:scroll-mt-[42px]">
       <div className="mx-auto grid max-w-7xl gap-12 px-5 py-20 md:px-10 md:py-28 [&>*]:min-w-0 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
         <SectionHead title="Everything you run, drawn on one sheet.">
           Connect a hosting account, a database or GitHub once. ServX reads it with the token you give it and shows the real
@@ -295,7 +297,7 @@ const STAGES = [
 
 function Security() {
   return (
-    <section id="security" data-sheet="blue" className="sheet-grid scroll-mt-4 border-t">
+    <section id="security" data-sheet="blue" className="sheet-grid scroll-mt-4 border-t outline-none lg:scroll-mt-[42px]">
       <div className="mx-auto max-w-7xl px-5 py-20 md:px-10 md:py-28">
         <SectionHead title="Find the risk before someone else does.">
           Attack Paths runs four open scanners against a GitHub repository and shows every stage as it happens, including
@@ -352,7 +354,7 @@ function Security() {
 
 function Control() {
   return (
-    <section id="control" data-sheet="white" className="sheet-grid scroll-mt-4 border-t">
+    <section id="control" data-sheet="white" className="sheet-grid scroll-mt-4 border-t outline-none lg:scroll-mt-[42px]">
       <div className="mx-auto max-w-7xl px-5 py-20 md:px-10 md:py-28">
         <SectionHead title="Act from the same sheet you read.">
           Seeing a problem is half the job. ServX puts the controls next to the evidence.
@@ -427,7 +429,7 @@ function Access() {
     { t: "You approve or deny", d: "Approved devices get in. Denied ones are signed out and told." },
   ];
   return (
-    <section id="access" data-sheet="blue" className="sheet-grid scroll-mt-4 border-t">
+    <section id="access" data-sheet="blue" className="sheet-grid scroll-mt-4 border-t outline-none lg:scroll-mt-[42px]">
       <div className="mx-auto grid max-w-7xl gap-12 px-5 py-20 md:px-10 md:py-28 [&>*]:min-w-0 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
         <SectionHead title="Access is approved, never assumed.">
           A password alone does not open ServX on a new device. And the people you invite only see the areas you give
@@ -468,7 +470,7 @@ function Source() {
     { k: "Your data", v: "Check it yourself", d: "Every place ServX stores or sends your data is in the public source." },
   ];
   return (
-    <section id="source" data-sheet="white" className="sheet-grid scroll-mt-4 border-t">
+    <section id="source" data-sheet="white" className="sheet-grid scroll-mt-4 border-t outline-none lg:scroll-mt-[42px]">
       <div className="mx-auto max-w-7xl px-5 py-20 md:px-10 md:py-28">
         <SectionHead title="Read every line.">
           The ServX source is public. Read it, check how your data is handled and send improvements as pull requests.
@@ -540,6 +542,39 @@ function Close() {
 
 /* ------------------------------------------------------------------ */
 
+/** Height of the sticky sheet index: 40px row plus its two rules */
+const SHEET_INDEX_H = 42;
+
+/** The set's sheet index, pinned once the hero scrolls away; marks the sheet being read. Wide screens only, like the header nav. */
+const SheetIndex = () => {
+  const reduce = useReducedMotion();
+  return (
+    <Scrollspy
+      offset={SHEET_INDEX_H}
+      smooth={!reduce}
+      className="sticky top-0 z-30 -mb-px hidden items-center justify-between gap-4 border-y border-foreground bg-background pl-6 pr-3 lg:flex"
+    >
+      <nav aria-label="Sheet index" className="flex items-center">
+        <span className="label-caps mr-3 text-[10px] text-muted-foreground">Sheet index</span>
+        {NAV.map((n, i) => (
+          <a
+            key={n.href}
+            href={n.href}
+            data-scrollspy-anchor={n.href.slice(1)}
+            className="flex h-10 items-center gap-2 border-b-2 border-transparent px-3 text-sm text-muted-foreground transition-colors hover:text-foreground data-[active]:border-foreground data-[active]:font-medium data-[active]:text-foreground"
+          >
+            <span className="font-mono text-[11px]">S-0{i + 1}</span>
+            {n.label}
+          </a>
+        ))}
+      </nav>
+      <Button asChild size="sm">
+        <a href="#signup">Create free account</a>
+      </Button>
+    </Scrollspy>
+  );
+};
+
 const Landing = () => {
   const { user, loading } = useAuth();
   const navigate = useNavigate();
@@ -556,6 +591,7 @@ const Landing = () => {
       </a>
       <main className="overflow-x-clip">
         <HeroSheet />
+        <SheetIndex />
         <Systems />
         <Security />
         <Control />

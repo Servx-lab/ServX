@@ -5,6 +5,7 @@ import { Toaster as Sonner } from "@/components/ui/sonner";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { ThemeProvider } from "next-themes";
+import { MotionConfig } from "framer-motion";
 import Landing from "./features/auth/Landing";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { RequireAuth } from "./features/auth/RequireAuth";
@@ -64,6 +65,8 @@ const PageLoader = () => (
 
 const App = () => (
   <QueryClientProvider client={queryClient}>
+  {/* framer-motion animates in JS, out of reach of the CSS reduced-motion rule: honour the setting here */}
+  <MotionConfig reducedMotion="user">
     <ThemeProvider attribute="class" storageKey="servx-theme" defaultTheme="system" enableSystem disableTransitionOnChange>
     <TooltipProvider>
       <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
@@ -141,6 +144,7 @@ const App = () => (
       </BrowserRouter>
     </TooltipProvider>
     </ThemeProvider>
+  </MotionConfig>
   </QueryClientProvider>
 );
 

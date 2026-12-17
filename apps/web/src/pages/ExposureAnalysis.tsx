@@ -503,7 +503,7 @@ const ExposureAnalysis = () => {
             <div className="overflow-x-auto">
               <TabsList className="h-10 w-full justify-start px-3">
                 {FILTERS.map((f) => (
-                  <TabsTrigger key={f} value={f}>
+                  <TabsTrigger key={f} value={f} aria-controls={undefined /* a filter: no panel to point at */}>
                     {f === 'all' ? 'All' : STATUS_STYLES[f].label}
                     <span className="font-mono text-[11px] text-muted-foreground">{filterCounts[f]}</span>
                   </TabsTrigger>
