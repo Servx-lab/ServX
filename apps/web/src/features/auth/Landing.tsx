@@ -261,7 +261,18 @@ function Systems() {
           Connect a hosting account, a database or GitHub once. ServX reads it with the token you give it and shows the real
           state, or plainly says when something is not connected yet.
         </SectionHead>
-        <div className="overflow-x-auto">
+        <div>
+          {/* Phones: one card per system, so nothing hides past the right edge */}
+          <ul className="border bg-card text-sm sm:hidden">
+            {SYSTEMS.map((s) => (
+              <li key={s.k} className="border-b px-4 py-4 last:border-b-0">
+                <div className="font-semibold">{s.k}</div>
+                <div className="mt-1 font-mono text-[12px] leading-relaxed text-muted-foreground">{s.who}</div>
+                <div className="mt-2">{s.what}</div>
+              </li>
+            ))}
+          </ul>
+          <div className="hidden overflow-x-auto sm:block">
           <table className="w-full min-w-[560px] border bg-card text-left text-sm">
             <thead>
               <tr className="border-b border-line-strong">
@@ -280,6 +291,7 @@ function Systems() {
               ))}
             </tbody>
           </table>
+          </div>
           <p className="mt-3 text-[13px] text-muted-foreground">AWS and Coolify are not supported yet.</p>
         </div>
       </div>
@@ -326,7 +338,7 @@ function Security() {
             <span className="absolute -top-2.5 left-8 z-10 bg-background">
               <Status tone="redline">Example finding · critical · gitleaks</Status>
             </span>
-            <pre className="overflow-x-auto border bg-card p-4 font-mono text-[12.5px] leading-6">
+            <pre className="overflow-x-auto whitespace-pre-wrap border bg-card p-4 font-mono text-[12.5px] leading-6 [overflow-wrap:anywhere] sm:whitespace-pre">
               <code>
                 <span className="text-muted-foreground">src/lib/payments.ts</span>
                 {"\n"}

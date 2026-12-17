@@ -28,7 +28,7 @@ type SeriesTone = StateTone | 'ink';
 const TONES: SeriesTone[] = ['redline', 'hold', 'approved', 'note', 'neutral', 'ink'];
 const TONE_VAR: Record<SeriesTone, string> = {
   redline: '--redline',
-  hold: '--hold',
+  hold: '--hold-mark',
   approved: '--approved',
   note: '--note',
   neutral: '--muted-foreground',

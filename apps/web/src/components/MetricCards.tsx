@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 const SEVERITIES = [
   { key: "CRITICAL", label: "Critical", mark: "bg-redline" },
   { key: "HIGH", label: "High", mark: "bg-redline/70" },
-  { key: "MEDIUM", label: "Medium", mark: "bg-hold" },
+  { key: "MEDIUM", label: "Medium", mark: "bg-hold-mark" },
   { key: "LOW", label: "Low", mark: "bg-note" },
   { key: "INFO", label: "Info", mark: "bg-line-strong" },
 ] as const;

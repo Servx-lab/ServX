@@ -85,7 +85,7 @@ export async function listAdmins(): Promise<AdminRecord[]> {
   // 2. Fetch from Supabase (Primary source for profiles)
   const { data: supabaseProfiles } = await supabaseAdmin
     .from('user_profiles')
-    .select('id, avatar_url')
+    .select('id, avatar_url, display_name')
     .in('id', userIds);
   const supabaseMap = new Map((supabaseProfiles || []).map((p: any) => [p.id, p]));
 
@@ -101,6 +101,7 @@ export async function listAdmins(): Promise<AdminRecord[]> {
       email: a.email,
       role: a.role,
       avatarUrl,
+      name: supabaseProfile?.display_name || mongoUser?.name || undefined,
       addedAt: a.addedAt?.toISOString?.() ?? String(a.addedAt),
     };
   });

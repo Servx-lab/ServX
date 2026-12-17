@@ -13,6 +13,7 @@ colors:
   line-strong: "hsl(214 24% 58%)"
   redline: "hsl(4 70% 42%)"
   hold: "hsl(36 96% 28%)"
+  hold-mark: "hsl(36 96% 36%)"
   approved: "hsl(152 66% 26%)"
   note: "hsl(221 68% 45%)"
   highlighter: "hsl(52 96% 52%)"
@@ -228,7 +229,7 @@ Each tone has a night value (`night-redline`, `night-hold`, `night-approved`, `n
 The drafting grid uses ink at 5.5% (fine) and 9% (major) alpha in whiteprint. In blue sheets it uses near-white at 7% and 13%.
 
 ### Named Rules
-**The Markup Rule.** Chromatic colour means status. Redline, hold, approved and note appear only when they mean something about the data. Pair a tone with a word or a square mark; never use colour alone. Chart series follow the same four tones plus line-strong, never a rainbow.
+**The Markup Rule.** Chromatic colour means status. Redline, hold, approved and note appear only when they mean something about the data. Pair a tone with a word or a square mark; never use colour alone. Chart series follow the same four tones plus line-strong, never a rainbow. Amber comes in two strengths: `hold` for words, which need 4.5:1, and the brighter `hold-mark` for bars, squares and tints, which need 3:1, so marks stay amber rather than brown. A count that mixes severities (open findings over time) is drawn in ink: redline means critical.
 
 **The Strongest Ink Rule.** Mark selection and focus with full ink weight, not a hue. Examples: the active nav item (sheet-white fill, strong border, square ink mark), the active tab (2px ink underline), checked controls (solid ink) and the 2px ink focus outline.
 
@@ -323,7 +324,7 @@ The header row uses tag-style mono caps in graphite and closes with a line-stron
 Underline tabs on a hairline baseline. The active tab gets a 2px ink rule and ink text; inactive tabs are graphite.
 
 ### Navigation
-The sidebar is a drawing index. Group labels are 10px mono caps. Items are 36px rows with a 16px icon and 13.5px text. Inactive items are graphite with a sidebar-accent wash on hover. The active item gets a sheet-white fill, a line-strong border, a 1px under-rule, semibold ink text and a 6px square ink mark at the right. Coming-soon items are at 70% opacity. The foot is a title block with the signed-in user, sign-out (hover redline) and the sheet toggle. On mobile, the same nav opens in a left drawer from a 48px top bar.
+The sidebar is a drawing index. Group labels are 10px mono caps. Items are 36px rows with a 16px icon and 13.5px text. Inactive items are graphite with a sidebar-accent wash on hover. The active item gets a sheet-white fill, a line-strong border, a 1px under-rule, semibold ink text and a 6px square ink mark at the right. Coming-soon items keep full-strength labels under their "Coming soon" heading; only their icons fade, to 60%. When the index is taller than the window it scrolls, and an 8px strip of hatch just outside the scroll box marks each end that has more, so it never crosses a row. The foot is a title block with the signed-in user, sign-out (hover redline) and the sheet toggle. On mobile, the same nav opens in a left drawer from a 48px top bar.
 
 ### Schematic and flow drawings (signature)
 SVG one-line diagrams draw systems as framed boxes. Each box has a 1.25px ink frame, a 4px inset hairline, a mono caps title and a semibold sans name. Live lines are 2px ink with a slow dash animation; de-energised lines are dashed line-strong. Callouts are circled numerals. On the landing page, knife switch S1 is a real control: throwing it rotates the blade with a 420ms ease-out, turns the blade redline, dims the downstream nodes, hatches the maintenance state and writes a row in the revision table. The console's exposure flow uses the same grammar, with severity routes drawn in markup tones and unchecked categories dashed.

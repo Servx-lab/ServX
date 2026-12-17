@@ -559,7 +559,7 @@ const SettingsPage = () => {
         {/* --- SECURITY & DEVICES TAB --- */}
         <TabsContent value="security" className="mt-5 space-y-5">
           {!hasMainDevice && !devicesFailed && (
-            <div className="flex items-start gap-3 rounded-md border border-hold/50 bg-hold/10 p-4">
+            <div className="flex items-start gap-3 rounded-md border border-hold-mark/60 bg-hold-mark/10 p-4">
               <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-hold" />
               <div>
                 <h3 className="text-[15px] font-semibold">No main device set</h3>

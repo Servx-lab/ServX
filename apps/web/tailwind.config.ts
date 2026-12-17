@@ -69,6 +69,7 @@ export default {
         "line-strong": "hsl(var(--line-strong))",
         redline: "hsl(var(--redline))",
         hold: "hsl(var(--hold))",
+        "hold-mark": "hsl(var(--hold-mark))",
         approved: "hsl(var(--approved))",
         note: "hsl(var(--note))",
         highlight: "hsl(var(--highlight))",

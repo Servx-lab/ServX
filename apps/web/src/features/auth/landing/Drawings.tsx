@@ -9,7 +9,7 @@ const INK = "hsl(var(--foreground))";
 const MUTED = "hsl(var(--muted-foreground))";
 const LINE = "hsl(var(--line-strong))";
 const RED = "hsl(var(--redline))";
-const HOLD = "hsl(var(--hold))";
+const HOLD = "hsl(var(--hold-mark))";
 
 const Callout = ({ n, x, y }: { n: number; x: number; y: number }) => (
   <g>
@@ -71,7 +71,7 @@ export function ApprovalSequence() {
       ))}
 
       {/* The new device waits, held, until the decision comes back */}
-      <rect x={N - 6} y={140} width={12} height={130} fill="hsl(var(--hold) / 0.12)" stroke={HOLD} strokeWidth={1.25} strokeDasharray="4 3" />
+      <rect x={N - 6} y={140} width={12} height={130} fill="hsl(var(--hold-mark) / 0.12)" stroke={HOLD} strokeWidth={1.25} strokeDasharray="4 3" />
       <text x={N - 14} y={164} textAnchor="end" fontFamily={MONO} fontSize={10} letterSpacing="0.08em" fill={HOLD}>
         WAITS
       </text>

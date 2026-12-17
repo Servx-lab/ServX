@@ -54,7 +54,7 @@ const AutoMedic = () => {
       <PageLayout title="Auto-Medic Pipeline">
         <EmptySheet
           icon={Stethoscope}
-          title="No Active Deployments Connected"
+          title="No deployments connected yet"
           className="mx-auto w-full max-w-xl"
           action={
             <>

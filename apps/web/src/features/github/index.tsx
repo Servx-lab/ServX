@@ -4,7 +4,7 @@ import { PageLayout } from "@/components/layout/PageLayout";
 const GitHub = () => {
   return (
     <PageLayout
-      title="GitHub Integration"
+      title="GitHub"
       subtitle="Connect your repositories for automated scanning and insights."
       fullWidth
       noPadding

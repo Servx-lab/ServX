@@ -25,7 +25,7 @@ const HostingRender = () => {
 
     return (
         <PageLayout 
-            title="Hosting Integration" 
+            title="Hosting & Servers" 
             subtitle="Connect your cloud hosting providers to manage deployments."
             fullWidth={true}
         >

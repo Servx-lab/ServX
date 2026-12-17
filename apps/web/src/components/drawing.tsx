@@ -21,7 +21,7 @@ const TONE_TEXT: Record<Tone, string> = {
 
 const TONE_TAG: Record<Tone, string> = {
   redline: "border-redline/50 bg-redline/10 text-redline",
-  hold: "border-hold/50 bg-hold/10 text-hold",
+  hold: "border-hold-mark/60 bg-hold-mark/10 text-hold",
   approved: "border-approved/50 bg-approved/10 text-approved",
   note: "border-note/50 bg-note/10 text-note",
   neutral: "border-border bg-secondary text-muted-foreground",
@@ -58,7 +58,7 @@ export function Status({
         className,
       )}
     >
-      {dot && <span aria-hidden className="h-1.5 w-1.5 shrink-0 bg-current" />}
+      {dot && <span aria-hidden className={cn("h-1.5 w-1.5 shrink-0", tone === "hold" ? "bg-hold-mark" : "bg-current")} />}
       {children}
     </span>
   );

@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useRef } from 'react';
 import { DatabaseType } from './types';
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogDescription } from "@/components/ui/dialog";
@@ -184,6 +184,14 @@ export const DatabaseController = ({ initialSource }: DatabaseControllerProps) =
 
       return options;
   }, [connections]);
+
+  // Open the first connection instead of an empty explorer; only once, so a cleared selection stays cleared
+  const autoPicked = useRef(false);
+  useEffect(() => {
+      if (autoPicked.current || selectedSource || connectionOptions.length === 0) return;
+      autoPicked.current = true;
+      handleSourceSelect(connectionOptions[0]);
+  }, [connectionOptions, selectedSource]);
 
 
   return (

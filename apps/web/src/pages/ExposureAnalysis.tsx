@@ -121,7 +121,7 @@ const weightTone = (weight: number) => (weight >= 18 ? 'text-redline' : weight >
 
 const axisTick = { fontSize: 11, fill: 'hsl(var(--muted-foreground))', fontFamily: 'Martian Mono Variable, monospace' };
 
-/** Step area, hatched in the redline: the same 45-degree section fill the rest of the drawing set uses. */
+/** Step area, hatched in ink: every severity is in this count, so redline stays for critical alone. */
 const OpenFindingsChart: React.FC<{ history: FindingSpan[]; range: TimeRange }> = ({ history, range }) => {
   const points = useMemo(() => openFindingsTrend(history, RANGE_MS[range], Date.now()), [history, range]);
 
@@ -147,7 +147,7 @@ const OpenFindingsChart: React.FC<{ history: FindingSpan[]; range: TimeRange }> 
         <AreaChart data={points} margin={{ top: 8, right: 24, left: 0, bottom: 0 }}>
           <defs>
             <pattern id="open-findings-hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-              <line x1="0" y1="0" x2="0" y2="6" stroke="hsl(var(--redline))" strokeWidth={1.5} strokeOpacity={0.6} />
+              <line x1="0" y1="0" x2="0" y2="6" stroke="hsl(var(--foreground))" strokeWidth={1.25} strokeOpacity={0.45} />
             </pattern>
           </defs>
           <CartesianGrid stroke="hsl(var(--border))" vertical={false} />
@@ -179,7 +179,7 @@ const OpenFindingsChart: React.FC<{ history: FindingSpan[]; range: TimeRange }> 
             type="stepAfter"
             dataKey="open"
             name="Open findings"
-            stroke="hsl(var(--redline))"
+            stroke="hsl(var(--foreground))"
             strokeWidth={1.5}
             fill="url(#open-findings-hatch)"
             fillOpacity={1}
@@ -267,9 +267,11 @@ const ExposureAnalysis = () => {
   // With nothing scanned the API has no findings to subtract, so its score is a meaningless 100
   const scanned = (summary?.assets.total ?? 0) > 0;
   const bySeverity = summary?.openFindings.bySeverity ?? {};
-  const criticalCount = (bySeverity.CRITICAL ?? 0) + (bySeverity.HIGH ?? 0);
-  const warningCount = (bySeverity.MEDIUM ?? 0) + (bySeverity.LOW ?? 0);
-  const infoCount = bySeverity.INFO ?? 0;
+  // The same five levels the Dashboard counts by; Info only when there is any
+  const severityLine = (['CRITICAL', 'HIGH', 'MEDIUM', 'LOW', 'INFO'] as const)
+    .filter((s) => s !== 'INFO' || (bySeverity.INFO ?? 0) > 0)
+    .map((s) => `${bySeverity[s] ?? 0} ${s[0]}${s.slice(1).toLowerCase()}`)
+    .join(' · ');
 
   const sortedFindings = useMemo(
     () => [...findings].sort((a, b) => SEVERITY_WEIGHT[b.severity] - SEVERITY_WEIGHT[a.severity]),
@@ -351,7 +353,7 @@ const ExposureAnalysis = () => {
                 <Figure value={summary?.openFindings.total ?? null} />
               </div>
               <p className="mt-3 font-mono text-[12px] text-muted-foreground">
-                {summary ? `${criticalCount} Critical · ${warningCount} Warning · ${infoCount} Info` : '–'}
+                {summary ? severityLine : '–'}
               </p>
             </div>
           </div>
@@ -474,7 +476,7 @@ const ExposureAnalysis = () => {
                     >
                       {checked && (
                         <div
-                          className={cn('h-full', tone === 'approved' ? 'bg-approved' : tone === 'hold' ? 'bg-hold' : 'bg-redline')}
+                          className={cn('h-full', tone === 'approved' ? 'bg-approved' : tone === 'hold' ? 'bg-hold-mark' : 'bg-redline')}
                           style={{ width: `${Math.max(0, Math.min(100, val))}%` }}
                         />
                       )}

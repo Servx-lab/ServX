@@ -9,7 +9,7 @@ const Databases = () => {
 
   return (
     <PageLayout 
-      title="Data Sources" 
+      title="Databases"
       subtitle="Manage and analyze data from multiple connected sources."
       fullWidth={true}
     >

@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { useQueries } from "@tanstack/react-query";
 import { Cable, Database, Server, Siren } from "lucide-react";
 import FlowVisualization, { FlowList } from "@/components/FlowVisualization";
 import MetricCards from "@/components/MetricCards";
@@ -7,6 +8,7 @@ import { EmptySheet, Panel, Status, toneFor } from "@/components/drawing";
 import { Button } from "@/components/ui/button";
 import { useConnections } from "@/features/databases/hooks";
 import { useGlobalFailures } from "@/features/hosting/hooks";
+import { getHostingStatus } from "@/features/hosting/api";
 
 const HOSTING = new Set(["render", "vercel", "railway", "fly", "flyio", "fly.io", "digitalocean", "aws", "coolify"]);
 
@@ -24,10 +26,29 @@ const when = (iso: string) =>
 
 function ConnectedSystems() {
   const { connections, loading } = useConnections();
+  // Hosting rows carry no status of their own: ask each provider, as the hosting page does (same cache key)
+  const providers = [...new Set(connections.map((c) => c.provider?.toLowerCase()).filter((p) => HOSTING.has(p)))];
+  const statuses = useQueries({
+    queries: providers.map((p) => ({ queryKey: ["hosting", "status", p], queryFn: () => getHostingStatus(p), staleTime: 30_000 })),
+  });
+  const hostError = new Map<string, string | null>();
+  statuses.forEach((q) => {
+    if (q.data?.connected) q.data.accounts.forEach((a) => hostError.set(a.connectionId, a.error ?? null));
+  });
+  const rowStatus = (c: (typeof connections)[number]) =>
+    HOSTING.has(c.provider?.toLowerCase())
+      ? hostError.has(c._id) ? (hostError.get(c._id) ? "API error" : "Connected") : null
+      : c.status || null;
+  const failing = connections.filter((c) => {
+    const s = rowStatus(c);
+    return s !== null && toneFor(s) === "redline";
+  }).length;
   return (
     <Panel
       title="Connected systems"
-      description={loading ? "Loading…" : `${connections.length} connected`}
+      description={
+        loading ? "Loading…" : `${connections.length - failing} connected${failing ? ` · ${failing} failing` : ""}`
+      }
       actions={
         <Button asChild variant="outline" size="sm">
           <Link to="/hosting/render">Connect</Link>
@@ -57,7 +78,7 @@ function ConnectedSystems() {
                     {c.provider} · {hosting ? "hosting" : "database"}
                   </span>
                 </span>
-                {c.status && <Status tone={toneFor(c.status)}>{c.status}</Status>}
+                {rowStatus(c) && <Status tone={toneFor(rowStatus(c)!)}>{rowStatus(c)}</Status>}
               </li>
             );
           })}

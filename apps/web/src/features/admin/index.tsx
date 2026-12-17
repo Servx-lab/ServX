@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { PageLayout } from '@/components/layout/PageLayout';
 import { ProfilePhoto } from "@/components/ProfilePhoto";
+import { personName } from "@/lib/utils";
 import { EmptySheet, Panel } from "@/components/drawing";
 import { ShieldAlert, Trash2, Settings } from "lucide-react";
 import {
@@ -45,7 +46,7 @@ const Administrator = () => {
   };
 
   return (
-    <PageLayout title="Team & access management" subtitle="Discover users, assign global roles, and configure granular infrastructure visibility per teammate.">
+    <PageLayout title="Administration" subtitle="Discover users, assign global roles, and configure granular infrastructure visibility per teammate.">
       {roleError ? (
         <EmptySheet icon={ShieldAlert} title="Team access unavailable">
           {roleError.response?.status === 403
@@ -94,13 +95,13 @@ const Administrator = () => {
                             <div className="flex min-w-0 items-center gap-3">
                               <ProfilePhoto
                                 src={admin.avatarUrl}
-                                alt={admin.email}
-                                label={admin.email}
+                                alt=""
+                                label={personName(admin.email, admin.name)}
                                 className="h-8 w-8"
                               />
                               <div className="flex min-w-0 flex-col">
                                 <span className="truncate text-sm font-medium">
-                                  {admin.email.split("@")[0]}
+                                  {personName(admin.email, admin.name)}
                                 </span>
                                 <span className="truncate font-mono text-[11px] text-muted-foreground">{admin.email}</span>
                                 <Badge variant={roleVariant(admin.role)} className="mt-1 w-fit sm:hidden">{admin.role}</Badge>

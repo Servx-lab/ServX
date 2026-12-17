@@ -44,7 +44,7 @@ const AuthPage = () => {
                         <span aria-hidden className="pointer-events-none absolute inset-[4px] border border-border" />
                         <div className="relative flex items-center justify-between border-b px-6 py-4">
                             <ServXLogo size="sm" wordmark className="items-start" />
-                            <span className="label-caps text-muted-foreground">Sheet S-01</span>
+                            <span className="label-caps text-muted-foreground">Sheet A-01 · Sign in</span>
                         </div>
                         <div className="relative px-6 py-6">
                             <SignUpBlock idPrefix="auth" defaultSignIn />

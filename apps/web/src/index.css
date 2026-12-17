@@ -50,6 +50,8 @@
     --grid-major: 214 60% 20% / 0.09;
     --redline: 4 70% 42%;
     --hold: 36 96% 28%;
+    /* Marks need only 3:1, so bars and squares keep a brighter amber than text */
+    --hold-mark: 36 96% 36%;
     --approved: 152 66% 26%;
     --note: 221 68% 45%;
     --highlight: 52 96% 52%;
@@ -110,6 +112,7 @@
     --grid-major: 210 90% 92% / 0.13;
     --redline: 5 92% 71%;
     --hold: 39 88% 60%;
+    --hold-mark: 39 88% 60%;
     --approved: 151 50% 53%;
     --note: 214 96% 75%;
     --highlight: 52 96% 62%;
@@ -202,6 +205,7 @@
     --grid-major: 210 90% 92% / 0.13;
     --redline: 5 100% 78%;
     --hold: 42 95% 64%;
+    --hold-mark: 42 95% 64%;
     --approved: 150 60% 62%;
     --note: 199 95% 78%;
     --highlight: 52 96% 62%;

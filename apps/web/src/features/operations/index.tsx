@@ -21,9 +21,11 @@ import {
 } from 'lucide-react';
 import { toast } from "sonner";
 import apiClient from '@/lib/apiClient';
-import { cn } from '@/lib/utils';
+import { cn, personName } from '@/lib/utils';
+import { ProfilePhoto } from '@/components/ProfilePhoto';
 import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
+import { Link } from "react-router-dom";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -269,7 +271,23 @@ const RepositoryControl: React.FC<RepositoryControlProps> = ({
                 ) : loadFailed ? (
                     <EmptySheet icon={AlertTriangle} title="Could not load your repositories." />
                 ) : !activeRepo ? (
-                    <EmptySheet icon={Search} title="Please select a valid GitHub repository." />
+                    repos.length === 0 ? (
+                        <EmptySheet
+                            icon={Search}
+                            title="No GitHub repositories to pick from."
+                            action={
+                                <Button asChild size="sm" variant="outline">
+                                    <Link to="/github">Open GitHub</Link>
+                                </Button>
+                            }
+                        >
+                            Connect GitHub, or reconnect it if its access has expired, then come back to set up a maintenance switch.
+                        </EmptySheet>
+                    ) : (
+                        <EmptySheet icon={Search} title="Pick a repository to see its maintenance switch.">
+                            Choose one of your GitHub repositories above.
+                        </EmptySheet>
+                    )
                 ) : !registeredData && impersonatingUser ? (
                     <EmptySheet icon={Lock} title={`${activeRepo.full_name} is not in this person's maintenance list.`} />
                 ) : !registeredData ? (
@@ -406,11 +424,6 @@ interface UserCRMProps {
     onStopImpersonate: () => void;
 }
 
-const formatNameFromEmail = (email: string) => {
-    const parts = email.split('@')[0].split('.');
-    return parts.map(p => p.charAt(0).toUpperCase() + p.slice(1)).join(' ');
-};
-
 const UserCRM: React.FC<UserCRMProps> = ({
     impersonatingUser,
     onStartImpersonate,
@@ -439,13 +452,13 @@ const UserCRM: React.FC<UserCRMProps> = ({
             ) : admins.length === 0 ? (
                 <div className="p-4">
                     <EmptySheet icon={ShieldX} title="No Teammates">
-                        Invite teammates under Team &amp; Access Management first.
+                        Invite teammates under Administration first.
                     </EmptySheet>
                 </div>
             ) : (
                 <ul>
                     {admins.map((u) => {
-                        const name = formatNameFromEmail(u.email);
+                        const name = personName(u.email, u.name);
                         const roleDisplay = u.role.charAt(0).toUpperCase() + u.role.slice(1);
                         const isCurrentImpersonating = impersonatingUser?.id === u.id;
                         return (
@@ -457,9 +470,7 @@ const UserCRM: React.FC<UserCRMProps> = ({
                                 )}
                             >
                                 <div className="flex min-w-0 items-center gap-3">
-                                    <span className="grid h-8 w-8 shrink-0 place-items-center rounded-sm border bg-background font-mono text-[11px] text-muted-foreground">
-                                        {name.substring(0, 2).toUpperCase()}
-                                    </span>
+                                    <ProfilePhoto src={u.avatarUrl} alt="" label={name} className="h-8 w-8" />
                                     <div className="min-w-0">
                                         <p className="truncate text-sm font-medium">{name}</p>
                                         <div className="flex items-center gap-2">
@@ -744,7 +755,7 @@ const TaskExecutor = () => {
                             </div>
 
                             {preflightState === 'assessing' && (
-                                <div className="flex items-center gap-2 rounded-sm border border-hold/50 bg-hold/10 p-3 text-sm text-hold">
+                                <div className="flex items-center gap-2 rounded-sm border border-hold-mark/60 bg-hold-mark/10 p-3 text-sm text-hold">
                                     <Loader2 className="h-4 w-4 animate-spin" />
                                     Checking what this task will do...
                                 </div>
@@ -783,7 +794,7 @@ const TaskExecutor = () => {
                             )}
 
                             {preflightState === 'executing' && (
-                                <div className="flex flex-col gap-2 rounded-sm border border-hold/50 bg-hold/10 p-3">
+                                <div className="flex flex-col gap-2 rounded-sm border border-hold-mark/60 bg-hold-mark/10 p-3">
                                     <div className="flex items-center gap-2 text-sm text-hold">
                                         <Loader2 className="h-4 w-4 animate-spin" />
                                         <span>Firing Task Action...</span>
@@ -906,7 +917,7 @@ const OperationsContent = () => {
 
     return (
         <PageLayout
-            title="Global Operations & Security"
+            title="Global Operations"
             subtitle="Maintenance mode and remote tasks for your connected repositories."
             fullWidth={true}
         >

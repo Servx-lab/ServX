@@ -92,7 +92,7 @@ export function StatsPanel({ connectionId }: StatsPanelProps) {
     <div className="flex flex-wrap items-center gap-x-6 gap-y-2 border-b bg-secondary/40 px-4 py-2.5">
       {hasNumbers && (
         <span className="flex items-center gap-2 text-[13px] font-medium">
-          <span aria-hidden className={cn('h-2 w-2', failed ? 'bg-hold' : 'bg-approved')} />
+          <span aria-hidden className={cn('h-2 w-2', failed ? 'bg-hold-mark' : 'bg-approved')} />
           {failed ? 'Last refresh failed' : 'Server metrics'}
         </span>
       )}

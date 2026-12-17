@@ -13,7 +13,7 @@ const badgeVariants = cva(
         destructive: "border-redline/50 bg-redline/10 text-redline",
         outline: "border-line-strong text-foreground",
         redline: "border-redline/50 bg-redline/10 text-redline",
-        hold: "border-hold/50 bg-hold/10 text-hold",
+        hold: "border-hold-mark/60 bg-hold-mark/10 text-hold",
         approved: "border-approved/50 bg-approved/10 text-approved",
         note: "border-note/50 bg-note/10 text-note",
       },

@@ -15,7 +15,7 @@ const allSources = [
 const severities = [
   { key: "CRITICAL", label: "Critical", color: "var(--redline)" },
   { key: "HIGH", label: "High", color: "var(--redline)" },
-  { key: "MEDIUM", label: "Medium", color: "var(--hold)" },
+  { key: "MEDIUM", label: "Medium", color: "var(--hold-mark)" },
   { key: "LOW", label: "Low", color: "var(--note)" },
   { key: "INFO", label: "Info", color: "var(--line-strong)" },
 ] as const;

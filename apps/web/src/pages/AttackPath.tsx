@@ -305,7 +305,7 @@ type Tone = ReturnType<typeof toneFor>;
 
 const TONE_BG: Record<Tone, string> = {
   redline: "bg-redline",
-  hold: "bg-hold",
+  hold: "bg-hold-mark",
   approved: "bg-approved",
   note: "bg-note",
   neutral: "bg-muted-foreground",
@@ -314,7 +314,7 @@ const TONE_BG: Record<Tone, string> = {
 // Stage markers and notices: a markup tone as a frame, never colour alone (each carries a word or icon)
 const TONE_MARK: Record<Tone, string> = {
   redline: "border-redline bg-redline/10 text-redline",
-  hold: "border-hold bg-hold/10 text-hold",
+  hold: "border-hold-mark bg-hold-mark/10 text-hold",
   approved: "border-approved bg-approved/10 text-approved",
   note: "border-note bg-note/10 text-note",
   neutral: "border-line-strong bg-secondary text-muted-foreground",
@@ -322,7 +322,7 @@ const TONE_MARK: Record<Tone, string> = {
 
 const TONE_BOX: Record<Tone, string> = {
   redline: "border-redline/50 bg-redline/10",
-  hold: "border-hold/50 bg-hold/10",
+  hold: "border-hold-mark/60 bg-hold-mark/10",
   approved: "border-approved/50 bg-approved/10",
   note: "border-note/50 bg-note/10",
   neutral: "border-border bg-secondary",

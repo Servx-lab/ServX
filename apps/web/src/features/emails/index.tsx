@@ -113,7 +113,7 @@ const Emails = () => {
 
   return (
     <PageLayout 
-      title="Communications Hub" 
+      title="Emails"
       subtitle="Manage your connected inboxes"
       fullWidth={true}
       headerContent={

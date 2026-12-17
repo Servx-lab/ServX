@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { NavLink } from "react-router-dom";
 import {
   LayoutDashboard,
@@ -109,6 +109,23 @@ export function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
   const hover = useFluidHover(navRef);
   let row = 0;
 
+  // When the index is taller than the window, a strip of hatch outside the scroll box marks each end with more
+  const [more, setMore] = useState({ up: false, down: false });
+  useEffect(() => {
+    const nav = navRef.current;
+    if (!nav) return;
+    const measure = () =>
+      setMore({ up: nav.scrollTop > 1, down: nav.scrollTop + nav.clientHeight < nav.scrollHeight - 1 });
+    measure();
+    nav.addEventListener("scroll", measure, { passive: true });
+    const ro = new ResizeObserver(measure);
+    ro.observe(nav);
+    return () => {
+      nav.removeEventListener("scroll", measure);
+      ro.disconnect();
+    };
+  }, []);
+
   const hasDeployments = connections.some(
     (c) => c.provider && ["vercel", "render"].includes(c.provider.toLowerCase()),
   );
@@ -136,7 +153,8 @@ export function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
         </button>
       </div>
 
-      <nav ref={navRef} aria-label="Console" className="relative flex-1 overflow-y-auto px-3 py-4" {...hover.handlers}>
+      <div aria-hidden className={cn("h-2 shrink-0 text-line-strong", more.up && "hatch")} />
+      <nav ref={navRef} aria-label="Console" className="relative flex-1 overflow-y-auto px-3 py-2" {...hover.handlers}>
         <FluidHoverHighlight hover={hover} className="rounded-sm bg-sidebar-accent" />
         {groups.map((group) => {
           const items = group.items.filter((i) => !i.needsDeploys || hasDeployments);
@@ -153,6 +171,7 @@ export function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
           );
         })}
       </nav>
+      <div aria-hidden className={cn("h-2 shrink-0 text-line-strong", more.down && "hatch")} />
 
       {/* Title block: who is signed in, sheet switch, settings, sign out */}
       <div className="shrink-0 border-t border-sidebar-border p-3">

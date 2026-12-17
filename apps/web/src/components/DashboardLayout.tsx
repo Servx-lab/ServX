@@ -68,7 +68,7 @@ const DashboardLayout = () => {
 
         {/* Panels keep their last data when the network drops; say so, rather than let them look current */}
         {!online && (
-          <div role="status" className="flex shrink-0 items-center gap-2 border-b border-hold/50 bg-hold/10 px-4 py-2 text-[13px] text-hold">
+          <div role="status" className="flex shrink-0 items-center gap-2 border-b border-hold-mark/60 bg-hold-mark/10 px-4 py-2 text-[13px] text-hold">
             <WifiOff className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden />
             <span>
               <span className="font-medium">Offline.</span> What you see may be out of date until the connection returns.
