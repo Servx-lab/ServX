@@ -1,5 +1,7 @@
 import type { Request, Response, NextFunction } from 'express';
 
+import { getAdminPermissions } from '../../domains/admin/service';
+
 const AdminModel = require('../../../models/Admin');
 const AccessControlModel = require('../../../models/AccessControl');
 
@@ -15,11 +17,6 @@ function getSingleParam(value: string | string[] | undefined): string {
 function isEditorOrAdminRole(role: string | undefined): boolean {
   const normalized = (role || '').toLowerCase();
   return normalized === 'owner' || normalized === 'editor' || normalized === 'admin';
-}
-
-function matchesRequestedRepo(requestedFullName: string, requestedRepoName: string, candidate: string): boolean {
-  const normalizedCandidate = normalizeRepoKey(candidate);
-  return normalizedCandidate === requestedFullName || normalizedCandidate.endsWith(`/${requestedRepoName}`);
 }
 
 /**
@@ -40,7 +37,6 @@ const requireRepoEditorOrAdmin = async (req: Request, res: Response, next: NextF
   }
 
   const requestedFullName = normalizeRepoKey(`${owner}/${repo}`);
-  const requestedRepoName = normalizeRepoKey(repo);
 
   try {
     // Direct admin/editor users are allowed globally.
@@ -50,7 +46,7 @@ const requireRepoEditorOrAdmin = async (req: Request, res: Response, next: NextF
       return;
     }
 
-    const accessRows = await AccessControlModel.find({ userId: uid }).select('ownerId permissions');
+    const accessRows = await AccessControlModel.find({ userId: uid }).select('ownerId');
     if (!accessRows?.length) {
       res.status(403).json({ message: 'Forbidden: Editor/Admin access required for this repository' });
       return;
@@ -69,24 +65,20 @@ const requireRepoEditorOrAdmin = async (req: Request, res: Response, next: NextF
         continue;
       }
 
-      const permissions = row.permissions || {};
+      const permissions = await getAdminPermissions(ownerUid, uid);
       if (permissions.global?.isFullControl) {
         next();
         return;
       }
 
+      // An empty list means no repositories; only a missing list means no limit.
       const repoAllowList = permissions.granularAllow?.repoKeys;
-      if (Array.isArray(repoAllowList) && repoAllowList.length > 0) {
-        const inAllowList = repoAllowList.some((key: string) =>
-          matchesRequestedRepo(requestedFullName, requestedRepoName, String(key || ''))
-        );
-        if (!inAllowList) {
-          continue;
-        }
+      if (repoAllowList && !repoAllowList.some((key) => normalizeRepoKey(key) === requestedFullName)) {
+        continue;
       }
 
       const repoPermission = (permissions.repos || []).find((entry: any) =>
-        matchesRequestedRepo(requestedFullName, requestedRepoName, String(entry?.name || ''))
+        normalizeRepoKey(String(entry?.name || '')) === requestedFullName
       );
       const hasEditorLikeRepoPermission =
         !!repoPermission &&

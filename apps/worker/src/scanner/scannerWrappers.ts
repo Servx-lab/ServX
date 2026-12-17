@@ -416,7 +416,7 @@ async function spawnScanner(
     const timer = setTimeout(async () => {
       if (finished) return;
       finished = true;
-      try { child.kill('SIGTERM'); } catch {}
+      try { child.kill('SIGTERM'); } catch { /* process already exited */ }
       if (artifactPath && stdout) {
         await fs.writeFile(artifactPath, Buffer.from(stdout, 'utf8')).catch(() => {});
       }

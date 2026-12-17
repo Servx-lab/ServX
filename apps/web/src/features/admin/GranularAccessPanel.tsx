@@ -108,7 +108,7 @@ const GranularAccessPanel: React.FC<GranularAccessPanelProps> = ({
                 repoKeys: [...(perm.granularAllow.repoKeys ?? [])],
                 serverIds: [...(perm.granularAllow.serverIds ?? [])],
                 databaseIds: [...(perm.granularAllow.databaseIds ?? [])],
-                maintenancePins: [...((perm.granularAllow as any).maintenancePins ?? [])],
+                maintenancePins: [...(perm.granularAllow.maintenancePins ?? [])],
               }
             : {
                 ...buildFullAllow(resData),
@@ -174,7 +174,7 @@ const GranularAccessPanel: React.FC<GranularAccessPanelProps> = ({
   const toggleMaintenancePin = (pin: string, on: boolean) => {
     setGa((prev) => {
       if (!prev) return prev;
-      const next = new Set((prev as any).maintenancePins ?? []);
+      const next = new Set(prev.maintenancePins ?? []);
       if (on) next.add(pin);
       else next.delete(pin);
       return { ...prev, maintenancePins: Array.from(next) };
@@ -186,7 +186,7 @@ const GranularAccessPanel: React.FC<GranularAccessPanelProps> = ({
     setSaving(true);
     try {
       // Cryptographically filter and save only repositories that have passed 3/3 verification tests
-      const verifiedMaintenancePins = ((ga as any).maintenancePins ?? []).filter((pin: string) => {
+      const verifiedMaintenancePins = (ga.maintenancePins ?? []).filter((pin: string) => {
         const repo = registeredRepos.find(r => r.servx_pin === pin);
         return repo?.verification_status === 'VERIFIED';
       });
@@ -198,7 +198,7 @@ const GranularAccessPanel: React.FC<GranularAccessPanelProps> = ({
           serverIds: [...(ga.serverIds ?? [])],
           databaseIds: [...(ga.databaseIds ?? [])],
           maintenancePins: verifiedMaintenancePins,
-        } as any,
+        },
       };
       await updatePermissions({ userId: userUid, permissions: next });
       toast.success("Access updated successfully");
@@ -217,7 +217,7 @@ const GranularAccessPanel: React.FC<GranularAccessPanelProps> = ({
   const dbAllowed = (id: string) =>
     isAllowed(id, ga?.databaseIds ?? null, fallbackFull);
   const maintenanceAllowed = (pin: string) =>
-    isAllowed(pin, (ga as any)?.maintenancePins ?? null, fallbackFull);
+    isAllowed(pin, ga?.maintenancePins ?? null, fallbackFull);
 
   const toggleGlobalArea = (area: keyof Pick<GlobalPermissions, 'canAccessHosting' | 'canAccessGithub' | 'canAccessDatabases'>, on: boolean) => {
     setPermissions(prev => {

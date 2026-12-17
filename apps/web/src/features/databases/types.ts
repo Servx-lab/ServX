@@ -56,17 +56,3 @@ export interface DbInfo {
   name: string;
   sizeOnDisk: number;
 }
-
-export interface AuthUserDetail {
-  id: string;
-  email: string;
-  displayName: string;
-  creationTime: string;
-  lastSignInTime: string;
-  disabled: boolean;
-}
-
-export interface AuthUserListResponse {
-  users: AuthUserDetail[];
-}
-

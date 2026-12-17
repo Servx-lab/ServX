@@ -14,7 +14,10 @@ export const RequireAuth = ({ children, requireGitHub = true }: RequireAuthProps
     const { user, loading, isGitHubLinked, isDevicePendingApproval, isDeviceSetupRequired, isDeviceDenied } = useAuth();
     const location = useLocation();
 
-    const hasError = (window.location.hash && window.location.hash.includes('error=')) || window.location.search.includes('error=');
+    // Exact name: pages have their own parameters such as gmail_error
+    const authError = [window.location.hash.slice(1), window.location.search]
+        .map((part) => new URLSearchParams(part))
+        .find((params) => params.has('error'));
 
     useEffect(() => {
         // Automatically clear the hash from the URL once authentication finishes loading
@@ -23,10 +26,9 @@ export const RequireAuth = ({ children, requireGitHub = true }: RequireAuthProps
         }
     }, [loading]);
 
-    if (hasError) {
+    if (authError) {
         // Extract the error_description for better debugging
-        const params = new URLSearchParams(window.location.hash.substring(1) || window.location.search);
-        const errorDesc = params.get('error_description') || "OAuth failed. Please try again.";
+        const errorDesc = authError.get('error_description') || "OAuth failed. Please try again.";
         
         // Clear the URL and redirect back to auth so they aren't stuck forever
         return <Navigate to="/auth" state={{ from: location, error: errorDesc }} replace />;

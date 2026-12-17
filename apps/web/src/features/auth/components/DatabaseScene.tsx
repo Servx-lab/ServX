@@ -1,12 +1,9 @@
-import React, { useRef, useState, useEffect } from 'react';
-import { useFrame } from '@react-three/fiber';
+import React, { useState, useEffect } from 'react';
 import { Html, Float, Line } from '@react-three/drei';
-import * as THREE from 'three';
 import { Database, Link } from 'lucide-react';
 
 export const DatabaseScene: React.FC<{ isActive: boolean }> = ({ isActive }) => {
   const [isWired, setIsWired] = useState(false);
-  const dataStreamMatRef = useRef<THREE.LineBasicMaterial>(null);
 
   useEffect(() => {
     if (isActive) {
@@ -27,13 +24,6 @@ export const DatabaseScene: React.FC<{ isActive: boolean }> = ({ isActive }) => 
       };
     }
   }, [isActive]);
-
-  useFrame((state, delta) => {
-    if (dataStreamMatRef.current && isWired) {
-      // Pulse the opacity to simulate data flow
-      dataStreamMatRef.current.opacity = 0.5 + Math.sin(state.clock.elapsedTime * 10) * 0.5;
-    }
-  });
 
   if (!isActive) return null;
 
@@ -78,7 +68,6 @@ export const DatabaseScene: React.FC<{ isActive: boolean }> = ({ isActive }) => 
           color="#00C2CB" 
           lineWidth={3} 
           transparent 
-          ref={dataStreamMatRef}
         />
       ))}
 

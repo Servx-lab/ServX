@@ -106,7 +106,7 @@ export async function verifyHarnessesInSandbox(params: {
   // Cleanup workDir when done
   try {
     await fs.rm(repo.workDir, { recursive: true, force: true });
-  } catch {}
+  } catch { /* temp dir cleanup is best-effort and must not fail the verification */ }
 
   return findings;
 }

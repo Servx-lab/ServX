@@ -13,7 +13,7 @@ With **Hybrid Monitoring**, ServX now detects failures autonomously, in real-tim
 The Hybrid architecture relies on two complementary systems:
 
 ### 1. Push-Based Webhooks (Primary)
-When you connect a new Vercel or Render account, ServX automatically provisions a cryptographic secret and registers a secure Webhook with the hosting provider.
+When you connect a new Vercel or Render account, ServX registers a webhook with the hosting provider and stores the signing secret the provider issues.
 - If a deployment crashes or fails, the hosting provider instantly sends a POST request to ServX.
 - ServX cryptographically verifies the webhook signature to ensure authenticity.
 - The failure is instantly recorded into the database and broadcasted to the frontend via SSE as an `'incident'` event.
@@ -26,10 +26,10 @@ To ensure absolute reliability, a background worker (`incidentPoller.ts`) runs e
 
 ## 🔐 Security & Zero-Trust
 Security is paramount when dealing with external webhooks.
-1. **Encrypted Secrets:** Webhook secrets are generated securely on connection and stored in the encrypted `hosting_vault` using `@servx/crypto`.
+1. **Encrypted Secrets:** Webhook secrets are issued by the provider on connection and stored in the encrypted `hosting_vault` using `@servx/crypto`.
 2. **Signature Validation:** Every incoming webhook is rejected unless it contains a valid HMAC signature matching the stored secret.
 3. **Strict Tenancy:** Deployment incidents are strictly isolated. A `user_id` column enforces row-level separation in PostgreSQL, ensuring no cross-tenant data leakage.
 
 ## ⚙️ Configuration
 No manual configuration is required! 
-When you click **"Connect"** on Vercel or Render in the Infrastructure dashboard, the OAuth flow automatically handles the setup of webhook secrets and registration behind the scenes. If your provider tier does not support webhooks, the system gracefully degrades to rely solely on the Background Poller.
+When you save a Vercel or Render API key in **Settings > Integrations**, ServX registers the webhook for you. If your provider tier does not support webhooks, the system gracefully degrades to rely solely on the Background Poller.

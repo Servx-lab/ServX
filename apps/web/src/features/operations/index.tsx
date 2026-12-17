@@ -153,7 +153,7 @@ const RepositoryControl: React.FC<RepositoryControlProps> = ({
         
         setVerificationStatus(registeredData.verification_status || 'PENDING');
         
-        const sseUrl = `${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api/verify/status/${registeredData.servx_pin}`;
+        const sseUrl = `${apiClient.defaults.baseURL}/verify/status/${registeredData.servx_pin}`;
         const eventSource = new EventSource(sseUrl);
         
         eventSource.onmessage = (e) => {

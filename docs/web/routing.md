@@ -35,7 +35,6 @@ Wrapped in `<RequireAuth><DashboardLayout /></RequireAuth>`; child routes render
 | Path | Component | Notes |
 |------|-------------|------|
 | `/onboarding` | `Onboarding` | [auth/onboarding.md](./auth/onboarding.md) |
-| `/settings/connections` | `InfraSettings` | [pages/infrastructure-settings.md](./pages/infrastructure-settings.md) |
 | `/exposure` | `ExposureAnalysis` | Full-viewport security dashboard, no sidebar — [pages/exposure-analysis.md](./pages/exposure-analysis.md) |
 | `/bridge` | `Bridge` | `RequireAuth requireGitHub={false}` — [auth/bridge.md](./auth/bridge.md) |
 

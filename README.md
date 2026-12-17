@@ -141,12 +141,7 @@ All backend control plane endpoints mapped within `apps/api/src/app.ts`:
 
 ### 🔐 Authentication & Profile
 * `POST /api/auth/sync` – Synchronize user profile attributes after Supabase sign-in.
-* `GET /api/auth/github/url` – Retrieve authorized GitHub OAuth redirect target.
-* `GET /api/auth/github` – Initiate GitHub sign-in sequence.
-* `GET /api/auth/github/callback` – GitHub OAuth callback endpoint.
 * `POST /api/auth/github/disconnect` – Unlink GitHub accounts.
-* `GET /api/auth/users/search` – Search through provisioned control plane accounts.
-* `GET /api/auth/users/list` – List team members.
 * `GET /api/profile` – Get user-specific profile details.
 
 ### 🐙 GitHub Integrations

@@ -4,13 +4,14 @@
 **Controller / service:** `domains/admin/controller.ts`, `service.ts`  
 **Models:** `Admin`, `AccessControl` (see `domains/admin/model.ts` and `models/AccessControl.js`)
 
-| Method | Path | Auth | Description |
+| Method | Path | Role | Description |
 |--------|------|------|-------------|
-| POST | `/api/admin/invite` | — | Invite user by email (creates `Admin` row) |
-| GET | `/api/admin/list` | — | List admins |
-| DELETE | `/api/admin/revoke/:uid` | — | Remove admin |
-| GET | `/api/admin/permissions/:userUid` | **isAdmin** | Load `AccessControl` permissions |
-| POST | `/api/admin/permissions/update` | **isAdmin** | Update permissions (incl. granular allow lists) |
-| GET | `/api/admin/resources` | **isAdmin** | Repos (GitHub), DB connections, hosting connections for matrix UI |
+| GET | `/api/admin/me` | any team member | The caller's role |
+| GET | `/api/admin/list` | any team member | List the team |
+| GET | `/api/admin/permissions/:userId` | any team member | Load `AccessControl` permissions |
+| POST | `/api/admin/invite` | owner | Invite a user by email as `owner`, `editor` or `viewer` |
+| DELETE | `/api/admin/revoke/:id` | owner | Remove a team member |
+| POST | `/api/admin/permissions/update` | owner | Update permissions (incl. granular allow lists) |
+| GET | `/api/admin/resources` | owner | Repos (GitHub), DB connections, hosting connections for the permission panel |
 
-> Hardening note: invite/list/revoke may need `requireAuth` + admin checks in production; see service layer for current assumptions.
+Every route also needs `requireAuth`. An address in `ADMIN_EMAIL` without a team record counts as an owner.

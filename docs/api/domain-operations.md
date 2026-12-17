@@ -10,3 +10,6 @@
 | POST | `/api/operations/tasks/execute` | requireAuth | Run task |
 | POST | `/api/operations/execute` | requireAuth | Same handler (alias inside router) |
 | POST | `/api/tasks/execute` | requireAuth | Same router, second mount |
+| POST | `/api/operations/defcon` | requireAuth, owner | Set the DEFCON level; levels 1 and 3 block every other write |
+| POST | `/api/operations/circuits/toggle` | requireAuth, owner | Open or close a circuit breaker |
+| GET | `/api/operations/audit/stream` | requireAuth | SSE stream of the user's own audit events |

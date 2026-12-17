@@ -237,7 +237,7 @@ export async function checkSecurityHeaders(host: string): Promise<Finding[]> {
   const findings: Finding[] = [];
   const url = host.startsWith('http') ? host : `https://${host}`;
 
-  let headers: Record<string, string> = {};
+  const headers: Record<string, string> = {};
   try {
     const res = await fetch(url, { method: 'GET', redirect: 'follow', signal: AbortSignal.timeout(HTTP_TIMEOUT) });
     res.headers.forEach((value, key) => {

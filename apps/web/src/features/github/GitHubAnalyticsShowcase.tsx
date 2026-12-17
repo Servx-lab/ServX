@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Search, Github, ExternalLink, Activity, Users, MousePointer2, Check, ArrowRight, Loader2, Code, Rocket, Star, GitPullRequest, Calendar, Box, Shield, X } from 'lucide-react';
-import { motion, useAnimationControls, AnimatePresence, useInView } from 'framer-motion';
+import { motion, useAnimationControls, AnimatePresence, useInView, type Variants } from 'framer-motion';
 import { RadialBarChart, RadialBar, ResponsiveContainer } from 'recharts';
 import Spline from '@splinetool/react-spline';
 
@@ -243,8 +243,8 @@ export const GitHubAnalyticsShowcase = () => {
     { id: 3, env: 'Preview', state: 'pending', date: 'Jul 02', bot: 'vercel[bot]' },
   ];
 
-  const pathVariants = { hidden: { pathLength: 0 }, visible: { pathLength: 1, transition: { duration: 1.5, ease: "easeInOut" } } };
-  const fillVariants = { hidden: { opacity: 0 }, visible: { opacity: 1, transition: { duration: 1.5, ease: "easeInOut" } } };
+  const pathVariants: Variants = { hidden: { pathLength: 0 }, visible: { pathLength: 1, transition: { duration: 1.5, ease: "easeInOut" } } };
+  const fillVariants: Variants = { hidden: { opacity: 0 }, visible: { opacity: 1, transition: { duration: 1.5, ease: "easeInOut" } } };
 
   return (
     <section className="py-24 bg-slate-50 px-6 overflow-hidden pointer-events-none select-none">
