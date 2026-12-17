@@ -227,7 +227,10 @@ function HeroSheet() {
                 <Cell k="Drawn by">You</Cell>
               </div>
               <div className="flex-1 px-4 py-5 md:px-5">
-                <SignUpBlock />
+                {/* Wide screens: the hero is taller than the form, so the form travels with the reader */}
+                <div className="lg:sticky lg:top-6">
+                  <SignUpBlock />
+                </div>
               </div>
               <div className="grid grid-cols-3 border-t">
                 <Cell k="Sheet" className="border-b-0 border-r">S-00</Cell>
