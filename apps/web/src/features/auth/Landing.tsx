@@ -424,7 +424,26 @@ function Control() {
                   </li>
                 ))}
               </ul>
-              <p className="label-caps text-muted-foreground">Example rows</p>
+              {/* The first row opened in Auto-Medic: the same three panels the console shows */}
+              <div className="border text-sm">
+                <div className="flex flex-col gap-0.5 border-b px-3 py-2 sm:flex-row sm:items-center sm:justify-between">
+                  <span className="label-caps text-muted-foreground">Auto-Medic · first row</span>
+                  <span className="font-mono text-[11px] text-muted-foreground">DEPLOY vercel · web</span>
+                </div>
+                <dl>
+                {[
+                  { k: "Error", v: "NEXT_PUBLIC_AUTH_DOMAIN is not defined", mono: true },
+                  { k: "Diagnosis", v: "The production build reads a variable that is only set for Preview." },
+                  { k: "Suggested fix", v: "Add the variable to Production in Vercel, then redeploy." },
+                ].map((r) => (
+                  <div key={r.k} className="grid gap-1 border-b px-3 py-2.5 last:border-b-0 sm:grid-cols-[7.5rem_1fr] sm:gap-3">
+                    <dt className="label-caps pt-0.5 text-[10px] text-muted-foreground">{r.k}</dt>
+                    <dd className={cn("min-w-0 break-words", r.mono && "font-mono text-[12px]")}>{r.v}</dd>
+                  </div>
+                ))}
+                </dl>
+              </div>
+              <p className="label-caps text-muted-foreground">Example incident</p>
             </div>
           </article>
         </div>

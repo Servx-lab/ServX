@@ -208,7 +208,7 @@ export const ConnectedDashboard: React.FC<ConnectedDashboardProps> = ({
       )}
 
       <p className="flex items-center gap-1.5 text-[12px] text-muted-foreground">
-        <Clock className="h-3 w-3" /> Can be up to 5 minutes old. Use Force Refresh for the latest.
+        <Clock className="h-3 w-3" /> Can be up to 5 minutes old. The refresh button fetches the latest.
       </p>
     </div>
   );

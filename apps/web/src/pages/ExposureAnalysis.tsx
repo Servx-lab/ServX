@@ -268,10 +268,9 @@ const ExposureAnalysis = () => {
   const scanned = (summary?.assets.total ?? 0) > 0;
   const bySeverity = summary?.openFindings.bySeverity ?? {};
   // The same five levels the Dashboard counts by; Info only when there is any
-  const severityLine = (['CRITICAL', 'HIGH', 'MEDIUM', 'LOW', 'INFO'] as const)
+  const severityParts = (['CRITICAL', 'HIGH', 'MEDIUM', 'LOW', 'INFO'] as const)
     .filter((s) => s !== 'INFO' || (bySeverity.INFO ?? 0) > 0)
-    .map((s) => `${bySeverity[s] ?? 0} ${s[0]}${s.slice(1).toLowerCase()}`)
-    .join(' · ');
+    .map((s) => `${bySeverity[s] ?? 0} ${s[0]}${s.slice(1).toLowerCase()}`);
 
   const sortedFindings = useMemo(
     () => [...findings].sort((a, b) => SEVERITY_WEIGHT[b.severity] - SEVERITY_WEIGHT[a.severity]),
@@ -353,7 +352,15 @@ const ExposureAnalysis = () => {
                 <Figure value={summary?.openFindings.total ?? null} />
               </div>
               <p className="mt-3 font-mono text-[12px] text-muted-foreground">
-                {summary ? severityLine : '–'}
+                {summary
+                  ? severityParts.map((part, i) => (
+                      // A count never wraps away from its label
+                      <React.Fragment key={part}>
+                        {i > 0 && ' · '}
+                        <span className="whitespace-nowrap">{part}</span>
+                      </React.Fragment>
+                    ))
+                  : '–'}
               </p>
             </div>
           </div>

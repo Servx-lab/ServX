@@ -28,6 +28,9 @@ interface DatabaseControllerProps {
     initialSource?: DatabaseType;
 }
 
+/** Databases every server has; skipped when choosing one to open first */
+const SYSTEM_DATABASES = new Set(["admin", "config", "local", "postgres", "template0", "template1", "information_schema", "mysql", "performance_schema", "sys"]);
+
 export const DatabaseController = ({ initialSource }: DatabaseControllerProps) => {
   const [selectedSource, setSelectedSource] = useState<string | null>(initialSource || null);
   const [selectedProvider, setSelectedProvider] = useState<string | null>(null);
@@ -87,7 +90,11 @@ export const DatabaseController = ({ initialSource }: DatabaseControllerProps) =
 
       try {
         const res = await apiClient.get(`/db/explore/databases?connectionId=${connectionId}`);
-        setDatabases(res.data.databases || []);
+        const dbs: { name: string; sizeOnDisk: number }[] = res.data.databases || [];
+        setDatabases(dbs);
+        // Open the first database of your own instead of a prompt
+        const first = dbs.find((d) => !SYSTEM_DATABASES.has(d.name));
+        if (first) handleDatabaseSelect(first.name, connectionId);
       } catch(err) {
           toast({ title: "Error", description: "Failed to explore databases.", variant: "destructive" });
       } finally {
@@ -101,14 +108,15 @@ export const DatabaseController = ({ initialSource }: DatabaseControllerProps) =
       loadDatabases(option.id);
   };
 
-  const handleDatabaseSelect = async (dbName: string) => {
+  // State still holds the previous connection while a new one loads, so a caller can pass it
+  const handleDatabaseSelect = async (dbName: string, connectionId: string | null = selectedSource) => {
       setSelectedDatabase(dbName);
       setCollections([]);
       setSelectedCollection(null);
       setExplorerDocuments([]);
       setLoadingCollections(true);
       try {
-          const res = await apiClient.get(`/db/explore/collections?connectionId=${selectedSource}&dbName=${encodeURIComponent(dbName)}`);
+          const res = await apiClient.get(`/db/explore/collections?connectionId=${connectionId}&dbName=${encodeURIComponent(dbName)}`);
           // Adapters return an array of objects or strings, map to object here
           const normalized = (res.data.collections || []).map((c: any) => 
             typeof c === 'string' ? { name: c, type: 'table' } : c
