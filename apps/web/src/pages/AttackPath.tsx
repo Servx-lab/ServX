@@ -507,7 +507,7 @@ const LifecycleBadge = ({ lifecycle }: { lifecycle: ScanLifecycle }) => {
     warming: { label: "Waking executor", tone: "hold", icon: "syncing" },
     queued: { label: "Queued", tone: "hold", icon: "syncing" },
     running: { label: "Scanning", tone: "hold", icon: "syncing" },
-    completed: { label: "Evidence ready", tone: "approved", icon: "success" },
+    completed: { label: "Scan complete", tone: "approved", icon: "success" },
     cancelled: { label: "Cancelled", tone: "neutral", icon: "idle" },
     failed: { label: "Needs attention", tone: "redline", icon: "error" },
   }[lifecycle] as { label: string; tone: Tone; icon: StatusIconStatus };
@@ -1361,6 +1361,10 @@ const AttackPath = () => {
             </Button>
           </div>
 
+          {/* A disabled button says why */}
+          {!selectedRepo && !repoLoading && !repoError && repos.length > 0 && (
+            <p className="mt-3 text-[13px] text-muted-foreground">Pick a repository to scan.</p>
+          )}
           {repoLoading && <p className="mt-3 text-[13px] text-muted-foreground">Loading connected repositories.</p>}
           {repoError && (
             <Notice

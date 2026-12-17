@@ -29,6 +29,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Caps, EmptySheet, Panel, Status } from "@/components/drawing";
+import { Badge } from "@/components/ui/badge";
 import { PageLayout } from '@/components/layout/PageLayout';
 import { useAdminList } from '../admin/hooks';
 import { assessTask, executeTask as runRemoteTask, logClientEvent } from './api';
@@ -174,7 +175,7 @@ const RepositoryControl: React.FC<RepositoryControlProps> = ({
                 githubRepoId: repo.id,
                 githubRepoFullName: repo.full_name
             });
-            toast.success("Kill Switch Initialized Successfully");
+            toast.success("Maintenance switch set up");
             await fetchData();
         } catch (err: any) {
             toast.error(err.response?.data?.message || "Failed to register repository.");
@@ -274,15 +275,15 @@ const RepositoryControl: React.FC<RepositoryControlProps> = ({
                 ) : !registeredData ? (
                     <EmptySheet
                         icon={Lock}
-                        title="Not Connected"
+                        title="Not set up yet"
                         action={
                             <Button onClick={handleRegister} disabled={registering}>
                                 {registering ? <Loader2 className="h-4 w-4 animate-spin" /> : <Key className="h-4 w-4" />}
-                                Initialize Kill Switch
+                                Set up maintenance switch
                             </Button>
                         }
                     >
-                        This repository is not yet bound to the ServX Control Plane. Initialize the Kill Switch to securely generate a PIN and enable remote SDK maintenance controls.
+                        Create a PIN for this repository. Your app uses it, through <code className="font-mono text-[12px]">@servx/react</code>, to show a maintenance screen when you switch it on here.
                     </EmptySheet>
                 ) : (
                     <>
@@ -310,7 +311,7 @@ const RepositoryControl: React.FC<RepositoryControlProps> = ({
                                 <div className="flex shrink-0 items-center gap-3 self-start rounded-sm border bg-background px-3 py-2 sm:self-center">
                                     <div className="flex flex-col">
                                         <span className="text-sm font-medium">Master Toggle</span>
-                                        <Caps className="leading-none">Kill Switch</Caps>
+                                        <Caps className="leading-none">Maintenance switch</Caps>
                                     </div>
                                     <TooltipProvider>
                                         <Tooltip>
@@ -426,7 +427,7 @@ const UserCRM: React.FC<UserCRMProps> = ({
         <Panel
             title="Access Preview"
             description="See which repositories are in a teammate's maintenance list"
-            actions={<Status tone="note" dot={false}>Admin only</Status>}
+            actions={<Badge variant="outline">Admin only</Badge>}
             bodyClassName="p-0"
         >
             {isLoading ? (
@@ -463,7 +464,7 @@ const UserCRM: React.FC<UserCRMProps> = ({
                                         <p className="truncate text-sm font-medium">{name}</p>
                                         <div className="flex items-center gap-2">
                                             <span className="truncate font-mono text-[11px] text-muted-foreground">{u.email}</span>
-                                            <Status tone={u.role === 'owner' ? 'note' : 'neutral'} dot={false}>{roleDisplay}</Status>
+                                            <Badge variant={u.role === 'owner' ? 'default' : 'secondary'}>{roleDisplay}</Badge>
                                         </div>
                                     </div>
                                 </div>
@@ -805,14 +806,14 @@ const IntegrationHelpCenter = () => {
         {
             title: 'Generate a PIN',
             body: (
-                <p>Select your repository in the dropdown above, and click <strong>Initialize Kill Switch</strong> to securely create a new PIN in our database.</p>
+                <p>Pick your repository above and click <strong>Set up maintenance switch</strong>. ServX creates a PIN for it.</p>
             ),
         },
         {
             title: 'Run the CLI initialization command',
             body: (
                 <>
-                    <p>Open your external repository's terminal and run the local initialization script with your generated PIN. This fires our 3-step E2E handshake:</p>
+                    <p>In your app's repository, run the CLI with that PIN. It checks the PIN, your framework and the live connection:</p>
                     <div className="mt-2">
                         <CodeLine text="npx @servx/cli init --key=svx_YOUR_PIN" message="Copied CLI initialization command!" copyLabel="Copy CLI initialization command" />
                     </div>
@@ -823,7 +824,7 @@ const IntegrationHelpCenter = () => {
             title: 'Install the React SDK package',
             body: (
                 <>
-                    <p>Install the React hooks in your web project to listen to active control plane signals:</p>
+                    <p>Install the React SDK in your web app:</p>
                     <div className="mt-2">
                         <CodeLine text="npm install @servx/react" message="Copied React SDK install command!" copyLabel="Copy React SDK install command" />
                     </div>
@@ -833,7 +834,7 @@ const IntegrationHelpCenter = () => {
         {
             title: 'Wrap your application',
             body: (
-                <p>Wrap your root component in <code className="rounded-sm border bg-secondary px-1 py-0.5 font-mono text-[12px]">&lt;ServXProvider projectKey="YOUR_PIN" /&gt;</code>. The SDK then blocks the application within about 15 seconds of switching maintenance mode on.</p>
+                <p>Wrap your root component in <code className="rounded-sm border bg-secondary px-1 py-0.5 font-mono text-[12px]">&lt;ServXProvider projectKey="YOUR_PIN" /&gt;</code>. Your app then shows a maintenance screen within about 15 seconds of the switch going on.</p>
             ),
         },
     ];
@@ -841,7 +842,7 @@ const IntegrationHelpCenter = () => {
     return (
         <Panel
             title="Help Center & Quick Start"
-            description="How the kill switch, the CLI handshake and the React SDK fit together."
+            description="How the maintenance switch, the CLI check and the React SDK fit together."
             className="h-fit"
         >
             <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as 'what' | 'can' | 'do')}>
@@ -853,15 +854,15 @@ const IntegrationHelpCenter = () => {
 
                 <TabsContent value="what" className="mt-4 flex flex-col gap-3 text-sm leading-relaxed">
                     <p>
-                        The <strong>ServX Control Plane</strong> is a centralized remote management system for switching your connected applications (repositories) in and out of maintenance mode.
+                        The <strong>maintenance switch</strong> puts your connected apps into maintenance mode, and takes them out again, from this page.
                     </p>
                     <p>
-                        Through the use of <strong>cryptographically secure PINs</strong>, external applications can establish a trusted relationship with this dashboard without sharing access tokens, GitHub passwords, or server credentials.
+                        Your app checks the switch with a <strong>PIN</strong>. The PIN can only read the switch; flipping it takes your ServX sign-in. No tokens, passwords or server keys are shared.
                     </p>
                     <div className="rounded-sm border bg-secondary p-3">
-                        <p className="font-medium">Core Architecture Model</p>
+                        <p className="font-medium">How it connects</p>
                         <p className="mt-1 font-mono text-[12px] text-muted-foreground">
-                            Dashboard (Hub) ➔ Maintenance status by PIN ➔ Connected Client (Spoke), checked every 15 seconds
+                            ServX ➔ status by PIN ➔ your app, checked every 15 seconds
                         </p>
                     </div>
                 </TabsContent>
@@ -872,10 +873,10 @@ const IntegrationHelpCenter = () => {
                     </p>
                     <ul className="list-disc space-y-2 pl-5">
                         <li>
-                            <strong>Remote Kill Switch:</strong> Take down or restore your client-facing application from this dashboard. Open pages follow within about 15 seconds.
+                            <strong>Maintenance switch:</strong> Take your app down for maintenance, or bring it back, from here. Open pages follow within about 15 seconds.
                         </li>
                         <li>
-                            <strong>Safe Toggle:</strong> The kill switch stays off limits until the CLI has proven that the repository is connected.
+                            <strong>Safe to flip:</strong> The switch stays locked until the CLI has confirmed the repository is connected.
                         </li>
                     </ul>
                 </TabsContent>
@@ -906,7 +907,7 @@ const OperationsContent = () => {
     return (
         <PageLayout
             title="Global Operations & Security"
-            subtitle="Maintenance mode, the kill switch and remote tasks for your connected repositories."
+            subtitle="Maintenance mode and remote tasks for your connected repositories."
             fullWidth={true}
         >
             <div className="grid animate-sheet-in gap-5 xl:grid-cols-[minmax(0,1fr)_340px] xl:items-start">

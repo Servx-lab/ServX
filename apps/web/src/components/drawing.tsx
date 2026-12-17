@@ -32,8 +32,9 @@ export function toneFor(value?: string | null): Tone {
   const v = (value ?? "").toLowerCase();
   if (/(critical|high|fail|error|down|denied|danger|crash|offline|revoked|blocked|exposed|on$|active_incident)/.test(v)) return "redline";
   if (/(medium|warn|pending|queued|running|building|deploying|hold|degraded|partial|waiting|gaps)/.test(v)) return "hold";
-  if (/(low|ok|success|healthy|live|ready|approved|connected|online|pass|complete|done|resolved|secure)/.test(v)) return "approved";
-  if (/(info|note|new)/.test(v)) return "note";
+  // Low is still an open risk, so it is a note, never approved green; info is plain ink
+  if (/(ok|success|healthy|live|ready|approved|\ballowed\b|connected|online|pass|complete|done|resolved|secure)/.test(v)) return "approved";
+  if (/(\blow\b|note|new)/.test(v)) return "note";
   return "neutral";
 }
 

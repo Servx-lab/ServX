@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { useExposureSummary } from "@/features/exposure/hooks";
+import { cn } from "@/lib/utils";
 
 // Categories the exposure scanner reports (ExposureCategory in the API)
 const allSources = [
@@ -15,8 +16,8 @@ const severities = [
   { key: "CRITICAL", label: "Critical", color: "var(--redline)" },
   { key: "HIGH", label: "High", color: "var(--redline)" },
   { key: "MEDIUM", label: "Medium", color: "var(--hold)" },
-  { key: "LOW", label: "Low", color: "var(--approved)" },
-  { key: "INFO", label: "Info", color: "var(--note)" },
+  { key: "LOW", label: "Low", color: "var(--note)" },
+  { key: "INFO", label: "Info", color: "var(--line-strong)" },
 ] as const;
 
 const W = 1000;
@@ -116,6 +117,59 @@ const FlowVisualization = () => {
         );
       })}
     </svg>
+  );
+};
+
+/**
+ * The same exposure as rows, for phones: scaled to a phone's width the diagram's labels shrink to about 5px.
+ * Unchecked categories and empty severities stay dashed, as on the drawing.
+ */
+export const FlowList = ({ className }: { className?: string }) => {
+  const { data } = useExposureSummary();
+  const scanned = Boolean(data?.assets.total);
+  const open = scanned ? data!.openFindings : undefined;
+  const checked = new Set(data?.checkedCategories ?? []);
+  const row = "flex items-center justify-between gap-3 rounded-sm border px-3 py-2 text-[13px]";
+
+  return (
+    <div className={cn("space-y-4", className)}>
+      <div className="flex items-baseline gap-2 border-b pb-3">
+        <span className="font-display text-3xl font-extrabold tabular-nums">{open ? open.total : "–"}</span>
+        <span className="label-caps text-muted-foreground">{open ? "Open findings" : "Not scanned yet"}</span>
+      </div>
+      <section aria-label="Open findings by scan category">
+        <h3 className="label-caps mb-2 text-muted-foreground">By category</h3>
+        <ul className="space-y-1.5">
+          {allSources.map((s) => {
+            const on = checked.has(s.key);
+            return (
+              <li key={s.key} className={cn(row, on ? "border-line-strong" : "border-dashed text-muted-foreground")}>
+                <span>{s.name}</span>
+                <span className="font-mono">{!on ? "off" : open ? open.byCategory[s.key] ?? 0 : "–"}</span>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+      <section aria-label="Open findings by severity">
+        <h3 className="label-caps mb-2 text-muted-foreground">By severity</h3>
+        <ul className="space-y-1.5">
+          {severities.map((sev) => {
+            const count = open?.bySeverity[sev.key] ?? 0;
+            const live = Boolean(open && count);
+            return (
+              <li key={sev.key} className={cn(row, live ? "border-line-strong" : "border-dashed text-muted-foreground")}>
+                <span className="flex items-center gap-2">
+                  <span aria-hidden className="h-1.5 w-1.5 shrink-0" style={{ background: live ? `hsl(${sev.color})` : "hsl(var(--line-strong))" }} />
+                  {sev.label}
+                </span>
+                <span className="font-mono">{open ? count : "–"}</span>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+    </div>
   );
 };
 

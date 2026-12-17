@@ -40,32 +40,36 @@ export const ConnectedDashboard: React.FC<ConnectedDashboardProps> = ({
   selectedAccountId,
   activeAccountError,
 }) => {
-  const readyCount = [...services, ...deployments].filter(i => {
-    const s = (('state' in i ? (i as DeploymentItem).state : (i as ServiceItem).status) || '').toUpperCase();
-    return ['READY', 'ACTIVE', 'RUNNING', 'LIVE', 'DEPLOYED'].includes(s) || s.includes('SUCC');
-  }).length;
-  
-  const errorCount = [...services, ...deployments].filter(i => {
-    const s = (('state' in i ? (i as DeploymentItem).state : (i as ServiceItem).status) || '').toUpperCase();
-    return ['ERROR', 'FAILED', 'CRASHED'].includes(s) || s.includes('FAIL') || s.includes('ERR');
-  }).length;
+  const isReady = (s: string) => ['READY', 'ACTIVE', 'RUNNING', 'LIVE', 'DEPLOYED'].includes(s) || s.includes('SUCC');
+  const isFailed = (s: string) => ['ERROR', 'FAILED', 'CRASHED'].includes(s) || s.includes('FAIL') || s.includes('ERR');
+  // Services and deploys are counted apart, so no figure adds two different things together
+  const serviceStates = services.map((s) => (s.status || '').toUpperCase());
+  const deployStates = deployments.map((d) => (d.state || '').toUpperCase());
+  const servicesFailing = serviceStates.filter(isFailed).length;
+  const deploysReady = deployStates.filter(isReady).length;
+  const deploysFailed = deployStates.filter(isFailed).length;
 
-  // Process timeline data for charts (sorted ascending by date so time runs left -> right)
-  const timelineMap: Record<string, { date: string; count: number; timestamp: number }> = {};
-  deployments.forEach(d => {
-    const createdDate = new Date(d.created);
-    const dStr = createdDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-    const dayTimestamp = new Date(createdDate.getFullYear(), createdDate.getMonth(), createdDate.getDate()).getTime();
-    if (!timelineMap[dStr]) {
-      timelineMap[dStr] = { date: dStr, count: 1, timestamp: dayTimestamp };
-    } else {
-      timelineMap[dStr].count += 1;
-    }
+  // Providers return only the latest deploys, not a time window. So the chart buckets exactly those, by week,
+  // from the oldest one to this week with empty weeks drawn: the axis is real time and its total is the tile's.
+  const WEEK = 7 * 24 * 60 * 60 * 1000;
+  const weekStart = (t: number) => {
+    const d = new Date(t);
+    d.setHours(0, 0, 0, 0);
+    d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+    return d.getTime();
+  };
+  const deployTimes = deployments.map((d) => new Date(d.created).getTime()).filter(Number.isFinite);
+  const thisWeek = weekStart(Date.now());
+  const weeksBack = (t: number) => Math.round((thisWeek - weekStart(t)) / WEEK);
+  // shortcut: older deploys fold into the first of 26 weeks; switch to monthly buckets if that ever matters
+  const weeks = deployTimes.length ? Math.min(26, weeksBack(Math.min(...deployTimes)) + 1) : 0;
+  const deploymentTimeline = Array.from({ length: weeks }, (_, i) => {
+    const start = thisWeek - (weeks - 1 - i) * WEEK;
+    return { date: new Date(start).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }), count: 0 };
   });
-  const deploymentTimeline = Object.values(timelineMap)
-    .sort((a, b) => a.timestamp - b.timestamp)
-    .slice(-7)
-    .map(({ date, count }) => ({ date, count }));
+  deployTimes.forEach((t) => {
+    deploymentTimeline[Math.max(0, weeks - 1 - weeksBack(t))].count += 1;
+  });
 
   const statusMap: Record<string, number> = {};
   services.forEach(s => {
@@ -88,10 +92,9 @@ export const ConnectedDashboard: React.FC<ConnectedDashboardProps> = ({
 
   const stats = [
     { label: 'Services', value: services.length, alert: false },
-    { label: 'Recent deploys', value: deployments.length, alert: false },
-    // Ready and failing count services and recent deploys together, as the health overview does
-    { label: 'Ready', value: readyCount, alert: false },
-    { label: 'Failing', value: errorCount, alert: errorCount > 0 },
+    { label: 'Services failing', value: servicesFailing, alert: servicesFailing > 0 },
+    { label: 'Latest deploys', value: deployments.length, alert: false },
+    { label: 'Deploys failed', value: deploysFailed, alert: deploysFailed > 0 },
   ];
 
   return (
@@ -180,9 +183,9 @@ export const ConnectedDashboard: React.FC<ConnectedDashboardProps> = ({
           <HostingCharts 
             deploymentTimeline={deploymentTimeline}
             serviceStatusData={serviceStatusData}
-            readyCount={readyCount}
-            errorCount={errorCount}
-            totalResources={services.length + deployments.length}
+            deploysReady={deploysReady}
+            deploysFailed={deploysFailed}
+            deploysTotal={deployments.length}
           />
 
           <ServicesTable 

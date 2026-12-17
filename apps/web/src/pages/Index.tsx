@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import { Cable, Database, Server, Siren } from "lucide-react";
-import FlowVisualization from "@/components/FlowVisualization";
+import FlowVisualization, { FlowList } from "@/components/FlowVisualization";
 import MetricCards from "@/components/MetricCards";
 import { PageLayout } from "@/components/layout/PageLayout";
 import { EmptySheet, Panel, Status, toneFor } from "@/components/drawing";
@@ -88,7 +88,7 @@ function RecentIncidents() {
             <li key={i.id} className="grid grid-cols-[auto_1fr_auto] items-start gap-3 border-b px-4 py-2.5 last:border-b-0">
               <Status tone={toneFor(i.severity)} className="mt-0.5">{i.severity ?? "error"}</Status>
               <span className="min-w-0">
-                <span className="block truncate text-sm">{i.error_message || "Unknown error"}</span>
+                <span className="line-clamp-2 break-words text-sm" title={i.error_message || undefined}>{i.error_message || "Unknown error"}</span>
                 <span className="block truncate font-mono text-[11px] text-muted-foreground">
                   {[i.method, i.path].filter(Boolean).join(" ")}
                 </span>
@@ -116,9 +116,10 @@ const Index = () => (
         description="Each scan category feeds the open findings, split by severity. Dashed categories were not checked by your scans."
         bodyClassName="p-3 md:p-5"
       >
-        <div className="aspect-[1000/430] w-full">
+        <div className="hidden aspect-[1000/430] w-full md:block">
           <FlowVisualization />
         </div>
+        <FlowList className="md:hidden" />
       </Panel>
       <MetricCards />
     </div>

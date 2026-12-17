@@ -7,6 +7,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { cn } from "@/lib/utils";
 import { Status } from "@/components/drawing";
 import { Schematic } from "./landing/Schematic";
+import { ApprovalSequence, SwitchTiming } from "./landing/Drawings";
 import { SignUpBlock } from "./landing/SignUpBlock";
 import { RevisionCloud } from "./landing/RevisionCloud";
 
@@ -357,7 +358,7 @@ function Control() {
           Seeing a problem is half the job. ServX puts the controls next to the evidence.
         </SectionHead>
 
-        <div className="mt-14 grid gap-6 lg:grid-cols-2">
+        <div className="mt-14 grid gap-6 lg:grid-cols-2 [&>*]:min-w-0">
           <article className="flex flex-col border bg-card">
             <header className="flex items-center gap-3 border-b px-5 py-4">
               <span className="grid h-9 w-9 place-items-center rounded-sm border bg-background"><Power className="h-4 w-4" /></span>
@@ -366,8 +367,12 @@ function Control() {
             <div className="flex flex-1 flex-col gap-4 p-5">
               <p className="text-[15px] leading-relaxed text-muted-foreground">
                 Wrap your app once. When you switch maintenance on in ServX, every visitor sees a maintenance screen within
-                about 15 seconds, or your own screen if you build one with <code className="font-mono text-[13px] text-foreground">useServX()</code>. Your PIN keeps the switch yours.
+                about 15 seconds, or your own screen if you build one with <code className="font-mono text-[13px] text-foreground">useServX()</code>. The PIN in your app only reads the switch; flipping it takes your ServX sign-in.
               </p>
+              <SwitchTiming />
+              <div className="relative">
+              {/* On phones the line runs past the edge: the fade says it scrolls */}
+              <span aria-hidden className="pointer-events-none absolute inset-y-px right-px w-10 bg-gradient-to-l from-secondary to-transparent sm:hidden" />
               <pre className="overflow-x-auto rounded-sm border bg-secondary p-4 font-mono text-[12.5px] leading-6">
                 <code>
                   <span className="text-muted-foreground">{"// main.tsx"}</span>{"\n"}
@@ -377,6 +382,7 @@ function Control() {
                   {"</ServXProvider>"}
                 </code>
               </pre>
+              </div>
             </div>
           </article>
 
@@ -427,21 +433,27 @@ function Access() {
           A password alone does not open ServX on a new device. And the people you invite only see the areas you give
           them.
         </SectionHead>
-        <ol className="relative grid gap-0 border">
-          {steps.map((s, i) => (
-            <li key={s.t} className="grid grid-cols-[56px_1fr] border-b last:border-b-0">
-              <div className="flex items-start justify-center border-r pt-5">
-                <span className="grid h-7 w-7 place-items-center rounded-full border border-foreground font-mono text-[12px] font-semibold">
-                  {i + 1}
-                </span>
-              </div>
-              <div className="p-5">
-                <h3 className="text-lg font-semibold">{s.t}</h3>
-                <p className="mt-1 text-[15px] text-muted-foreground">{s.d}</p>
-              </div>
-            </li>
-          ))}
-        </ol>
+        <div className="border">
+          {/* Too small to read on a phone: there the numbered notes carry it alone */}
+          <div className="hidden border-b p-4 sm:block md:p-6">
+            <ApprovalSequence />
+          </div>
+          <ol className="relative grid gap-0">
+            {steps.map((s, i) => (
+              <li key={s.t} className="grid grid-cols-[56px_1fr] border-b last:border-b-0">
+                <div className="flex items-start justify-center border-r pt-5">
+                  <span className="grid h-7 w-7 place-items-center rounded-full border border-foreground font-mono text-[12px] font-semibold">
+                    {i + 1}
+                  </span>
+                </div>
+                <div className="p-5">
+                  <h3 className="text-lg font-semibold">{s.t}</h3>
+                  <p className="mt-1 text-[15px] text-muted-foreground">{s.d}</p>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </div>
       </div>
       <TitleBlock sheet="S-04" title="Device approval" />
     </section>

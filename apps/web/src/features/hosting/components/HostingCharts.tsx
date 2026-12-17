@@ -1,8 +1,6 @@
 import React from 'react';
 import {
   ResponsiveContainer,
-  AreaChart,
-  Area,
   XAxis,
   YAxis,
   CartesianGrid,
@@ -20,9 +18,9 @@ export type StateTone = 'redline' | 'hold' | 'approved' | 'note' | 'neutral';
 interface HostingChartsProps {
   deploymentTimeline: { date: string, count: number }[];
   serviceStatusData: { name: string, value: number, tone?: StateTone }[];
-  readyCount: number;
-  errorCount: number;
-  totalResources: number;
+  deploysReady: number;
+  deploysFailed: number;
+  deploysTotal: number;
 }
 
 /** `ink` draws a series that is a plain count, not a state: the markup tones stay for status. */
@@ -63,56 +61,42 @@ const NoData = ({ children = 'No data' }: { children?: React.ReactNode }) => (
 export const HostingCharts: React.FC<HostingChartsProps> = ({
   deploymentTimeline,
   serviceStatusData,
-  readyCount,
-  errorCount,
-  totalResources
+  deploysReady,
+  deploysFailed,
+  deploysTotal,
 }) => {
-  const health = [
-    { name: 'Healthy', value: readyCount, tone: 'approved' as StateTone },
-    { name: 'Errors', value: errorCount, tone: 'redline' as StateTone },
-    { name: 'Other', value: totalResources - readyCount - errorCount, tone: 'neutral' as StateTone },
+  const outcomes = [
+    { name: 'Ready', value: deploysReady, tone: 'approved' as StateTone },
+    { name: 'Failed', value: deploysFailed, tone: 'redline' as StateTone },
+    { name: 'Other', value: deploysTotal - deploysReady - deploysFailed, tone: 'neutral' as StateTone },
   ].filter((d) => d.value > 0);
+  const shown = deploymentTimeline.reduce((acc, curr) => acc + curr.count, 0);
 
   return (
     <div className="grid grid-cols-1 gap-5 xl:grid-cols-3">
       <Panel
         title="Deployments over time"
-        description="Last 7 days with a deploy"
-        actions={<Caps>Total {deploymentTimeline.reduce((acc, curr) => acc + curr.count, 0)}</Caps>}
+        description={`Latest ${deploysTotal} deploys, by week`}
+        actions={<Caps>Total {shown}</Caps>}
         className="flex flex-col"
         bodyClassName="flex flex-1 flex-col"
       >
         <div className="relative min-h-44 flex-1 font-mono">
-          {deploymentTimeline.length > 0 ? (
+          {shown > 0 ? (
             <div className="absolute inset-0">
             <ResponsiveContainer width="100%" height="100%">
-              <AreaChart
-                key={`area-${deploymentTimeline.length}-${deploymentTimeline[0]?.date}`}
-                data={deploymentTimeline}
-                margin={{ top: 8, right: 22, left: -20, bottom: 0 }}
-              >
+              <BarChart data={deploymentTimeline} margin={{ top: 8, right: 22, left: -20, bottom: 0 }} barCategoryGap="22%" maxBarSize={36}>
                 {hatchDefs('hatch-deploys')}
                 <CartesianGrid stroke="hsl(var(--border))" vertical={false} />
                 <XAxis dataKey="date" tick={tick} tickLine={false} axisLine={{ stroke: 'hsl(var(--line-strong))' }} interval="preserveStartEnd" minTickGap={16} />
                 <YAxis tick={tick} tickLine={false} axisLine={false} allowDecimals={false} />
-                <ChartTooltip animationDuration={TOOLTIP_GLIDE_MS} cursor={{ stroke: 'hsl(var(--line-strong))' }} content={<ChartTooltipContent indicator="line" />} />
-                <Area
-                  type="linear"
-                  dataKey="count"
-                  name="Deployments"
-                  stroke={toneColor('ink')}
-                  strokeWidth={1.5}
-                  fill="url(#hatch-deploys-ink)"
-                  fillOpacity={1}
-                  dot={{ r: 2.5, fill: 'hsl(var(--card))', stroke: toneColor('ink'), strokeWidth: 1.5 }}
-                  activeDot={{ r: 3.5, fill: toneColor('ink'), stroke: 'hsl(var(--card))', strokeWidth: 1.5 }}
-                  isAnimationActive={false}
-                />
-              </AreaChart>
+                <ChartTooltip animationDuration={TOOLTIP_GLIDE_MS} cursor={{ fill: 'hsl(var(--accent))' }} content={<ChartTooltipContent indicatorColor={() => toneColor('ink')} labelFormatter={(label) => `Week of ${label}`} />} />
+                <Bar dataKey="count" name="Deploys" fill="url(#hatch-deploys-ink)" stroke={toneColor('ink')} strokeWidth={1.25} isAnimationActive={false} />
+              </BarChart>
             </ResponsiveContainer>
             </div>
           ) : (
-            <NoData />
+            <NoData>No deploys yet</NoData>
           )}
         </div>
       </Panel>
@@ -160,9 +144,9 @@ export const HostingCharts: React.FC<HostingChartsProps> = ({
         </div>
       </Panel>
 
-      <Panel title="Health overview" description="Services and recent deploys, by state" className="flex flex-col" bodyClassName="flex flex-1 flex-col justify-center">
-        {health.length > 0 ? (
-          <ShareMeter parts={health.map((d) => ({ id: d.name, ...d }))} unit="Services and deploys" />
+      <Panel title="Deploy outcomes" description="Latest deploys, by state" className="flex flex-col" bodyClassName="flex flex-1 flex-col justify-center">
+        {outcomes.length > 0 ? (
+          <ShareMeter parts={outcomes.map((d) => ({ id: d.name, ...d }))} unit="Latest deploys" />
         ) : (
           <div className="relative h-44 w-full">
             <NoData />

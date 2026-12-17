@@ -183,7 +183,7 @@ components:
 
 **Creative North Star: "The Engineering Drawing Set"**
 
-ServX draws a production stack the way an engineer draws a plant: every system on one sheet, ruled, numbered and marked up. The console and the landing page are sheets from the same set. Light mode is the **Whiteprint**: cool drafting film with blue-black ink. Dark mode is the **Blueprint**, a night cyanotype with white linework. The landing page also uses a saturated **cyanotype sheet** (`data-sheet="blue"`) that alternates with whiteprint sections. Theme switching relabels the sheet ("Light sheet" / "Dark sheet"). It does not change the world.
+ServX draws a production stack the way an engineer draws a plant: every system on one sheet, ruled, numbered and marked up. The console and the landing page are sheets from the same set. Light mode is the **Whiteprint**: cool drafting film with blue-black ink. Dark mode is the **Blueprint**, a night cyanotype with white linework. The landing page also uses a saturated **cyanotype sheet** (`data-sheet="blue"`) that alternates with whiteprint sections. The theme switch is labelled "Light" and "Dark". It does not change the world.
 
 Density is that of a working drawing: hairline frames, tight 2px corners, mono caps keys and tabular figures. Depth comes from line weight, double rules, hatching and dashes, not from floating cards. Colour does no decorating. It is markup: redline for act or at risk, amber for hold, green for approved, blue for note. Ink weight marks the selected item and the focused control. The landing page is persuasive. The console works in the same world with the theatre removed.
 

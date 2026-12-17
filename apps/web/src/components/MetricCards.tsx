@@ -8,8 +8,8 @@ const SEVERITIES = [
   { key: "CRITICAL", label: "Critical", mark: "bg-redline" },
   { key: "HIGH", label: "High", mark: "bg-redline/70" },
   { key: "MEDIUM", label: "Medium", mark: "bg-hold" },
-  { key: "LOW", label: "Low", mark: "bg-approved" },
-  { key: "INFO", label: "Info", mark: "bg-note" },
+  { key: "LOW", label: "Low", mark: "bg-note" },
+  { key: "INFO", label: "Info", mark: "bg-line-strong" },
 ] as const;
 
 /** Findings schedule: one ruled row per severity, read like a drawing's door schedule. */
