@@ -413,13 +413,6 @@ const HostingIntegrationCard: React.FC<HostingIntegrationCardProps> = ({
             accounts={accountsWithAvatars}
             selectedAccountId={selectedAccountId}
             activeAccountError={activeAccountError}
-            onAccountChange={setSelectedAccountId}
-            onAddAccount={() => {
-                setTokenInput('');
-                setAliasInput('');
-                setUrlInput('');
-                setStatus('idle');
-            }}
             refreshing={refreshing}
             disconnecting={disconnecting}
             onRefresh={handleRefresh}

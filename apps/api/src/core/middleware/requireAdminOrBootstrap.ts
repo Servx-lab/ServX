@@ -1,5 +1,7 @@
 import type { Request, Response, NextFunction } from 'express';
 
+import { findTeamMember } from './isAdmin';
+
 const AdminModel = require('../../../models/Admin');
 
 /**
@@ -11,48 +13,18 @@ const requireAdminOrBootstrap = async (
   res: Response,
   next: NextFunction
 ): Promise<void> => {
-  const id = req.user?.id;
-  if (!id) {
-    res.status(401).json({ message: 'Unauthorized' });
-    return;
-  }
-
   try {
-    const userEmail = (req.user?.email || '').toLowerCase();
-    let adminRecord = await AdminModel.findOne({ id });
-
-    // Fallback 1: Check if user is among the system admins defined in .env
-    const adminEmails = (process.env.ADMIN_EMAIL || '').split(',').map(e => e.trim().toLowerCase());
-    const isEnvAdmin = userEmail && adminEmails.includes(userEmail);
-    
-    if (!adminRecord && isEnvAdmin) {
-      adminRecord = {
-        id,
-        email: userEmail,
-        role: 'owner',
-      };
-    }
-
-    if (adminRecord) {
-      req.admin = adminRecord as Record<string, unknown>;
-      req.id = id;
-      next();
+    const member = await findTeamMember(req.user!);
+    if (!member && (await AdminModel.countDocuments()) > 0) {
+      res.status(403).json({ message: 'Forbidden: Admin access required' });
       return;
     }
-
-    // Fallback 2: Bootstrap mode if no admins exist at all
-    const count = await AdminModel.countDocuments();
-    if (count === 0) {
-      req.id = id;
-      next();
-      return;
-    }
-
-    res.status(403).json({ message: 'Forbidden: Admin access required' });
+    if (member) req.admin = member;
+    req.id = req.user!.id;
+    next();
   } catch (error) {
     next(error);
   }
 };
-
 
 export default requireAdminOrBootstrap;

@@ -3,6 +3,7 @@ import { promises as dns } from 'dns';
 import axios from 'axios';
 
 import { decrypt } from '@servx/crypto';
+import { ValidationError } from '@servx/errors';
 import { HOSTING_PROVIDERS, HOSTING_DB_NAME_TO_KEY } from '@servx/config';
 import type { HostingProviderKey } from '@servx/config';
 
@@ -128,10 +129,11 @@ export async function enumerateDns(domain: string): Promise<DiscoveredAsset[]> {
   }
 
   // MX / TXT / NS records (informational surface)
-  const [mx, txt, ns] = await Promise.all([
+  const [mx, txt, ns, ipv6] = await Promise.all([
     withTimeout(dns.resolveMx(domain).catch(() => []), DNS_TIMEOUT, []),
     withTimeout(dns.resolveTxt(domain).catch(() => []), DNS_TIMEOUT, []),
     withTimeout(dns.resolveNs(domain).catch(() => []), DNS_TIMEOUT, []),
+    withTimeout(dns.resolve6(domain).catch(() => []), DNS_TIMEOUT, []),
   ]);
   if (mx.length) push({ asset_type: 'DOMAIN', value: domain, source: 'dns', metadata: { mx } });
 
@@ -151,6 +153,12 @@ export async function enumerateDns(domain: string): Promise<DiscoveredAsset[]> {
       // NXDOMAIN — subdomain does not exist, skip silently
     }
   });
+
+  // No records at all: there is nothing to scan, and "no findings" would score a perfect 100
+  const resolved = assets.some((a) => a.asset_type === 'IP') || [mx, txt, ns, ipv6].some((r) => r.length > 0);
+  if (!resolved) {
+    throw new ValidationError(`No DNS records found for "${domain}". Check the spelling and try again.`);
+  }
 
   return assets;
 }
@@ -229,7 +237,7 @@ export async function checkSecurityHeaders(host: string): Promise<Finding[]> {
   const findings: Finding[] = [];
   const url = host.startsWith('http') ? host : `https://${host}`;
 
-  let headers: Record<string, string> = {};
+  const headers: Record<string, string> = {};
   try {
     const res = await fetch(url, { method: 'GET', redirect: 'follow', signal: AbortSignal.timeout(HTTP_TIMEOUT) });
     res.headers.forEach((value, key) => {
@@ -415,7 +423,8 @@ export async function runScan(userId: string, userEmail: string, domain: string)
     enumerateDns(domain),
     discoverCloudAssets(userId),
   ]);
-  const assets = [...dnsAssets, ...cloudAssets];
+  // A domain on Vercel shows up in both lists, and Postgres rejects an upsert that hits the same row twice
+  const assets = [...new Map([...cloudAssets, ...dnsAssets].map((a) => [`${a.asset_type}:${a.value}`, a])).values()];
   await persistAssets(userId, assets);
 
   // Phase 3: passive scanning
@@ -446,10 +455,17 @@ export async function runScan(userId: string, userEmail: string, domain: string)
 /**
  * Returns the aggregated exposure summary (score + counts) for the dashboard overview cards.
  */
+function countBy(findings: Finding[], key: 'severity' | 'category'): Record<string, number> {
+  const counts: Record<string, number> = {};
+  for (const finding of findings) counts[finding[key]] = (counts[finding[key]] || 0) + 1;
+  return counts;
+}
+
 export async function getExposureSummary(userId: string) {
-  const [{ data: assets }, { data: findings }] = await Promise.all([
+  const [{ data: assets }, { data: findings }, { count: resolvedFindings }] = await Promise.all([
     supabaseAdmin.from('exposure_assets').select('asset_type').eq('user_id', userId),
     supabaseAdmin.from('exposure_findings').select('*').eq('user_id', userId).eq('resolved', false),
+    supabaseAdmin.from('exposure_findings').select('id', { count: 'exact', head: true }).eq('user_id', userId).eq('resolved', true),
   ]);
 
   const findingsList: Finding[] = (findings || []).map((f: any) => ({
@@ -476,6 +492,12 @@ export async function getExposureSummary(userId: string) {
       buckets: assetList.filter((a: any) => a.asset_type === 'BUCKET').length,
     },
     criticalFindings,
+    openFindings: {
+      total: findingsList.length,
+      bySeverity: countBy(findingsList, 'severity'),
+      byCategory: countBy(findingsList, 'category'),
+    },
+    resolvedFindings: resolvedFindings ?? 0,
   };
 }
 

@@ -39,7 +39,8 @@ const AccessControlSchema = new mongoose.Schema({
     granularAllow: {
       repoKeys: [{ type: String }],
       serverIds: [{ type: String }],
-      databaseIds: [{ type: String }]
+      databaseIds: [{ type: String }],
+      maintenancePins: [{ type: String }]
     }
   },
   ownerLogoUrl: {

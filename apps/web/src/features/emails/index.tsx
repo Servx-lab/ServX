@@ -6,7 +6,15 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useSearchParams } from 'react-router-dom';
 import { useGmailStatus, useGmailInbox, useGoogleAuthUrl } from './hooks';
+import { connectGmail } from './api';
 import { EmailError } from './types';
+
+const OAUTH_STATE_KEY = 'gmail_oauth_state';
+
+const OAUTH_ERRORS: Record<string, string> = {
+  oauth_failed: 'Google sign-in was cancelled or refused.',
+  missing_code_or_state: 'Google did not return a complete response. Please try again.',
+};
 
 const Emails = () => {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -25,25 +33,51 @@ const Emails = () => {
   const { 
     data: emails = [], 
     isLoading: isLoadingEmails, 
+    error: inboxError,
     refetch: refetchEmails 
   } = useGmailInbox(isConnected);
 
   const { refetch: fetchAuthUrl } = useGoogleAuthUrl();
 
   useEffect(() => {
-    // Check for success/error from OAuth redirect
-    const success = searchParams.get('success');
-    const err = searchParams.get('error');
-    
-    if (success) {
-      // Clear params
-      setSearchParams({});
-      refetchStatus();
-    } else if (err) {
-      setError(`Authentication failed: ${err}`);
-      setSearchParams({});
+    const oauthError = searchParams.get('gmail_error');
+    const code = searchParams.get('google_code');
+    const state = searchParams.get('google_state');
+    if (!oauthError && !code) return;
+
+    const expectedState = sessionStorage.getItem(OAUTH_STATE_KEY);
+    sessionStorage.removeItem(OAUTH_STATE_KEY);
+    setSearchParams({}, { replace: true });
+
+    if (oauthError || !code) {
+      setError(OAUTH_ERRORS[oauthError ?? ''] ?? 'Connecting Gmail failed. Please try again.');
+      return;
     }
-  }, [searchParams, setSearchParams, refetchStatus]);
+    // Someone else's link must not connect their inbox to this account
+    if (!state || state !== expectedState) {
+      setError('This Gmail connection was not started in this tab. Please try again.');
+      return;
+    }
+
+    setIsConnecting(true);
+    connectGmail(code)
+      .then(() => {
+        refetchStatus();
+        refetchEmails();
+      })
+      .catch((err) => setError(err.response?.data?.message || 'Connecting Gmail failed. Please try again.'))
+      .finally(() => setIsConnecting(false));
+  }, [searchParams, setSearchParams, refetchStatus, refetchEmails]);
+
+  // The API drops the connection when Google has revoked access, so ask again for the status
+  useEffect(() => {
+    if (inboxError) refetchStatus();
+  }, [inboxError, refetchStatus]);
+
+  const inboxErrorMessage = inboxError
+    ? (inboxError as any).response?.data?.message || 'Gmail could not be reached. Try refreshing.'
+    : null;
+  const shownError = error || inboxErrorMessage;
 
   const handleConnect = async () => {
     setIsConnecting(true);
@@ -51,6 +85,7 @@ const Emails = () => {
     try {
       const { data } = await fetchAuthUrl();
       if (data?.url) {
+        sessionStorage.setItem(OAUTH_STATE_KEY, new URL(data.url).searchParams.get('state') ?? '');
         window.location.href = data.url;
       } else {
         throw new Error('No auth URL returned');
@@ -118,10 +153,10 @@ const Emails = () => {
                     Link your Google account to read your emails directly inside the ServX dashboard.
                   </p>
 
-                  {error && (
+                  {shownError && (
                     <div className="mb-6 p-3 bg-red-50 border border-red-200 rounded-lg flex items-center gap-2 text-red-600 text-sm text-left">
                       <AlertCircle className="w-4 h-4 flex-shrink-0" />
-                      <span>{error}</span>
+                      <span>{shownError}</span>
                     </div>
                   )}
 
@@ -155,19 +190,24 @@ const Emails = () => {
               >
                 <div className="flex items-center justify-between">
                   <h2 className="text-xl font-semibold text-black">Recent Emails</h2>
-                  <Badge variant="outline" className="border-blue-200 bg-blue-50 text-blue-600">
+                  {!inboxError && <Badge variant="outline" className="border-blue-200 bg-blue-50 text-blue-600">
                     <span className="relative flex h-1.5 w-1.5 mr-1.5">
                       <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-blue-500 opacity-75"></span>
                       <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-blue-500"></span>
                     </span>
                     Connected
-                  </Badge>
+                  </Badge>}
                 </div>
 
-                {error && (
+                {shownError && (
                   <div className="p-4 bg-red-50 border border-red-200 rounded-lg flex items-center gap-3 text-red-600">
                     <AlertCircle className="w-5 h-5 flex-shrink-0" />
-                    <p className="text-sm">{error}</p>
+                    <p className="text-sm flex-1">{shownError}</p>
+                    {inboxError && (
+                      <Button variant="outline" size="sm" onClick={handleConnect} disabled={isConnecting} className="rounded-xl">
+                        Reconnect Gmail
+                      </Button>
+                    )}
                   </div>
                 )}
 
@@ -176,6 +216,11 @@ const Emails = () => {
                     <div className="flex flex-col items-center justify-center h-64 text-gray-500">
                       <Loader2 className="w-8 h-8 animate-spin text-blue-500 mb-4" />
                       <p className="text-sm">Fetching your inbox...</p>
+                    </div>
+                  ) : inboxError ? (
+                    <div className="flex flex-col items-center justify-center h-64 text-gray-500">
+                      <Mail className="w-12 h-12 mb-4 opacity-20" />
+                      <p>Your inbox could not be loaded.</p>
                     </div>
                   ) : emails.length === 0 ? (
                     <div className="flex flex-col items-center justify-center h-64 text-gray-500">

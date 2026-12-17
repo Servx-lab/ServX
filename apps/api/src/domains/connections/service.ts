@@ -1,5 +1,4 @@
 import axios from 'axios';
-import crypto from 'crypto';
 
 
 import { HOSTING_PROVIDERS, HOSTING_DB_NAME_TO_KEY } from '@servx/config';
@@ -19,6 +18,7 @@ import { supabaseAdmin } from '../../utils/supabaseAdmin';
 import { cacheGet, cacheSet, cacheDel } from '../../core/services/redisCache';
 import { encrypt, decrypt } from '@servx/crypto';
 import cloudinary from '../../config/cloudinary';
+import { registerProviderWebhook, removeProviderWebhook } from '../webhooks/providerWebhooks';
 
 export { supabaseAdmin };
 
@@ -151,14 +151,16 @@ export async function updateConnectionAlias(id: string, ownerUid: string, alias:
 
 export async function deleteConnection(id: string, ownerUid: string): Promise<void> {
   // Try both vaults
-  const [{ error: dbError }, { error: hostingError }] = await Promise.all([
+  const [{ error: dbError }, { data: hostingRows, error: hostingError }] = await Promise.all([
     supabaseAdmin.from('db_vault').delete().eq('id', id).eq('user_id', ownerUid),
-    supabaseAdmin.from('hosting_vault').delete().eq('id', id).eq('user_id', ownerUid),
+    supabaseAdmin.from('hosting_vault').delete().eq('id', id).eq('user_id', ownerUid).select('provider, encrypted_config, iv'),
   ]);
 
   if (dbError && hostingError) {
     throw new NotFoundError('Connection not found or already deleted');
   }
+
+  await Promise.all((hostingRows || []).map(removeProviderWebhook));
 
   // Attempt to delete any associated avatar from Cloudinary
   try {
@@ -580,31 +582,13 @@ export async function saveHostingToken(
     // If it's a 500 or timeout, we might still want to fail or just allow it. For now, if it's explicitly auth error, we reject it.
   }
 
-  // Re-enabling encryption for stored credentials
-  let webhookSecret = crypto.randomBytes(16).toString('hex');
-  
-  // 1.5 Auto-register webhook (fire-and-forget fallback)
+  // 1.5 Register for instant failure alerts; without it the incident poller still finds them
   try {
-    const baseUrl = process.env.API_BASE_URL || 'https://api.servx.dev';
-    if (providerKey === 'vercel') {
-      await axios.post('https://api.vercel.com/v1/webhooks', {
-        url: `${baseUrl}/api/webhooks/vercel/deploy`,
-        events: ['deployment.error', 'deployment.failed']
-      }, { headers: { Authorization: `Bearer ${token}` } });
-    } else if (providerKey === 'render') {
-      // Assuming a hypothetical global webhook API for Render, or similar
-      // Note: If this fails (e.g. free tier), the catch block will ignore it and fallback to poller
-      await axios.post('https://api.render.com/v1/webhooks', {
-        url: `${baseUrl}/api/webhooks/render/deploy`,
-        secret: webhookSecret,
-        events: ['deploy_ended', 'deploy_failed']
-      }, { headers: { Authorization: `Bearer ${token}` } });
-    }
+    Object.assign(config, await registerProviderWebhook(providerKey, token));
   } catch (err: any) {
     console.warn(`[Hosting] Webhook auto-registration failed for ${providerInfo.label}:`, err.message);
   }
 
-  config.webhookSecret = webhookSecret;
   const { iv, content } = encrypt(JSON.stringify(config));
 
   const { data: connData, error: dbError } = await supabaseAdmin
@@ -664,15 +648,18 @@ export async function deleteHostingToken(
     }
   }
 
-  const { error } = await supabaseAdmin
+  const { data: removed, error } = await supabaseAdmin
     .from('hosting_vault')
     .delete()
     .eq('user_id', ownerUid)
-    .eq('provider', providerInfo.dbName);
+    .eq('provider', providerInfo.dbName)
+    .select('provider, encrypted_config, iv');
 
   if (error) {
     throw error;
   }
+
+  await Promise.all((removed || []).map(removeProviderWebhook));
 }
 
 async function fetchCoolify(instanceUrl: string | undefined, token: string): Promise<{

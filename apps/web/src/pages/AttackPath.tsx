@@ -25,6 +25,7 @@ import {
 } from "lucide-react";
 import apiClient from "@/lib/apiClient";
 import { supabase } from "@/lib/supabase";
+import { getDeviceUUID } from "@/lib/deviceUtils";
 import { useAuth } from "@/features/auth/AuthContext";
 
 /* ─── Interfaces ─── */
@@ -959,7 +960,7 @@ const AttackPath = () => {
     try {
       const { data: { session } } = await supabase.auth.getSession();
       if (!session?.access_token) throw new Error("Your session expired. Sign in again to follow this scan.");
-      const response = await fetch(streamUrl(jobId), { headers: { Accept: "text/event-stream", Authorization: `Bearer ${session.access_token}` }, signal: controller.signal });
+      const response = await fetch(streamUrl(jobId), { headers: { Accept: "text/event-stream", Authorization: `Bearer ${session.access_token}`, "x-device-uuid": await getDeviceUUID() }, signal: controller.signal });
       if (!response.ok || !response.body) throw new Error(`Unable to follow scan progress (${response.status}).`);
       const reader = response.body.getReader();
       const decoder = new TextDecoder();

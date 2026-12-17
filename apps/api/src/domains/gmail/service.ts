@@ -1,6 +1,5 @@
+import { randomUUID } from 'crypto';
 import { google } from 'googleapis';
-
-
 
 import UserConnection from './model';
 import type { EmailMessage } from './types';
@@ -13,21 +12,21 @@ function getOAuth2Client() {
   return new google.auth.OAuth2(GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_REDIRECT_URI);
 }
 
-export function getAuthUrl(uid: string): string {
+export function getAuthUrl(): string {
   const oauth2Client = getOAuth2Client();
 
   return oauth2Client.generateAuthUrl({
     access_type: 'offline',
     scope: ['https://www.googleapis.com/auth/gmail.readonly'],
     prompt: 'consent',
-    state: uid,
+    state: randomUUID(),
   });
 }
 
 // DATA MIGRATION NOTE: existing rows may store refresh tokens in legacy "iv:content"
 // string format. New writes store token as { iv, content } object. Run a one-time data
 // migration before deployment, or keep the format-detection shim in getRefreshToken().
-export async function handleOAuthCallback(code: string, uid: string): Promise<void> {
+export async function connectGmail(code: string, uid: string): Promise<void> {
   const oauth2Client = getOAuth2Client();
   const { tokens } = await oauth2Client.getToken(code);
 

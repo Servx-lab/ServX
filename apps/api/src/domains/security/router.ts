@@ -2,7 +2,6 @@ import { Router } from 'express';
 import requireAuth from '../../core/middleware/requireAuth';
 import requireRepoEditorOrAdmin from '../../core/middleware/requireRepoEditorOrAdmin';
 import { 
-  scanTarget, 
   listGroups, 
   saveGroup, 
   deleteGroup,
@@ -11,9 +10,6 @@ import {
 } from './controller';
 
 const router = Router();
-
-// Scanning
-router.post('/scan-target', requireAuth, scanTarget);
 
 // GitHub Security
 router.post('/installation-token', requireAuth, saveInstallationToken);

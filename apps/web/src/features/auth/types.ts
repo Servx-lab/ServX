@@ -27,6 +27,7 @@ export interface AuthContextValue {
   logout: () => Promise<void>;
   isDevicePendingApproval: boolean;
   isDeviceSetupRequired: boolean;
+  isDeviceDenied: boolean;
 }
 
 export interface SyncUserPayload {

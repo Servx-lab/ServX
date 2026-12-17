@@ -15,6 +15,8 @@ export const streamController = (req: Request, res: Response) => {
         'Cache-Control': 'no-cache',
         'Connection': 'keep-alive',
     });
+    // writeHead alone buffers the headers until the first event; flush so clients see the stream open at once.
+    res.flushHeaders();
 
     // 2. Define the listener function for internal events
     const faultListener = (payload: any) => {

@@ -1035,8 +1035,14 @@ INSERT INTO public.team_access_control (
     '8f14e45f-ceea-467a-9c1e-2d3bfb4d1a11',
     'a2b3c4d5-2222-4444-8888-111122223333',
     '{
-        "repos": ["100000001", "100000002"],
-        "dbs": ["2b3c4d5e-6f7a-8b9c-0d1e-2f3a4b5c6d7e", "7c9e6679-7425-40de-944b-e07fc1f90ae7"],
+        "repos": [
+            {"name": "servx-lab/servx-web", "canViewLogs": true, "canViewCommits": true, "canTriggerPipeline": true},
+            {"name": "servx-lab/checkout-api", "canViewLogs": true, "canViewCommits": true, "canTriggerPipeline": true}
+        ],
+        "dbs": [
+            {"name": "shop-mongo", "canView": true, "canModify": true},
+            {"name": "billing-postgres", "canView": true, "canModify": true}
+        ],
         "global": {
             "isFullControl": false,
             "canBanIPs": true,
@@ -1056,8 +1062,8 @@ INSERT INTO public.team_access_control (
     '8f14e45f-ceea-467a-9c1e-2d3bfb4d1a11',
     'b3c4d5e6-3333-5555-9999-222233334444',
     '{
-        "repos": ["100000003"],
-        "dbs": ["7c9e6679-7425-40de-944b-e07fc1f90ae7"],
+        "repos": [{"name": "servx-lab/status-page", "canViewLogs": true, "canViewCommits": true, "canTriggerPipeline": false}],
+        "dbs": [{"name": "billing-postgres", "canView": true, "canModify": false}],
         "global": {
             "isFullControl": false,
             "canBanIPs": false,

@@ -119,7 +119,7 @@ export async function runScannerCommand(params: {
 
     const timer = setTimeout(async () => {
       timedOut = true;
-      try { child.kill('SIGTERM'); } catch {}
+      try { child.kill('SIGTERM'); } catch { /* process already exited */ }
       const artifact: ScanArtifact = {
         tool: command,
         kind: 'log',

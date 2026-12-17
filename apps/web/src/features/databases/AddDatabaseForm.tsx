@@ -23,7 +23,7 @@ interface DatabaseConfig {
   projectId?: string;
   storageBucket?: string;
   projectUrl?: string;
-  anonKey?: string;
+  serviceRoleKey?: string;
   connectionUri?: string;
   endpoint?: string;
   port?: string;
@@ -76,8 +76,8 @@ const AddDatabaseForm = ({ onSuccess }: { onSuccess?: () => void }) => {
        if (selectedProvider === 'MongoDB') {
           return /^mongodb(?:\+srv)?:\/\/.+/.test(formData.connectionUri || '');
        }
-       const uriPattern = /^[a-z]+:\/\/[^:]+(:[^@]+)?@[^:]+:\d+\/.+/;
-       return uriPattern.test(formData.connectionUri || '');
+       // User, password, port and database are all optional in real URIs; the server test checks the rest
+       return /^[a-z]+:\/\/\S+$/.test(formData.connectionUri || '');
     }
     return true;
   };
@@ -250,33 +250,33 @@ const AddDatabaseForm = ({ onSuccess }: { onSuccess?: () => void }) => {
       case 'Supabase':
         return (
           <>
-            <InputField label="Project URL" field="projectUrl" placeholder="https://xyz.supabase.co" />
-            <InputField label="Anon / Public Key" field="anonKey" type="password" />
+            {renderInput({ label: "Project URL", field: "projectUrl", placeholder: "https://xyz.supabase.co" })}
+            {renderInput({ label: "Service Role / Secret Key", field: "serviceRoleKey", type: "password" })}
           </>
         );
       case 'AWS RDS':
         return (
           <>
             <div className="grid grid-cols-2 gap-4">
-                <InputField label="Endpoint" field="endpoint" placeholder="rds-endpoint.amazonaws.com" />
-                <InputField label="Port" field="port" placeholder="5432" />
+                {renderInput({ label: "Endpoint", field: "endpoint", placeholder: "rds-endpoint.amazonaws.com" })}
+                {renderInput({ label: "Port", field: "port", placeholder: "5432" })}
             </div>
-            <InputField label="Database Name" field="dbName" />
-            <InputField label="Master Username" field="username" />
-            <InputField label="Master Password" field="password" type="password" />
+            {renderInput({ label: "Database Name", field: "dbName" })}
+            {renderInput({ label: "Master Username", field: "username" })}
+            {renderInput({ label: "Master Password", field: "password", type: "password" })}
           </>
         );
       case 'Oracle':
         return (
           <>
             <div className="grid grid-cols-2 gap-4">
-                <InputField label="Host" field="host" />
-                <InputField label="Port" field="port" placeholder="1521" />
+                {renderInput({ label: "Host", field: "host" })}
+                {renderInput({ label: "Port", field: "port", placeholder: "1521" })}
             </div>
-            <InputField label="Service Name" field="serviceName" />
+            {renderInput({ label: "Service Name", field: "serviceName" })}
             <div className="grid grid-cols-2 gap-4">
-                <InputField label="Username" field="username" />
-                <InputField label="Password" field="password" type="password" />
+                {renderInput({ label: "Username", field: "username" })}
+                {renderInput({ label: "Password", field: "password", type: "password" })}
             </div>
           </>
         );
@@ -286,26 +286,19 @@ const AddDatabaseForm = ({ onSuccess }: { onSuccess?: () => void }) => {
       case 'Redis':
       case 'MongoDB':
         return (
-          <InputField 
-            label="Connection URI" 
-            field="connectionUri" 
-            placeholder={
-              selectedProvider === 'MongoDB' 
+          renderInput({
+            label: "Connection URI",
+            field: "connectionUri",
+            placeholder: selectedProvider === 'MongoDB'
               ? 'mongodb+srv://user:password@cluster.mongodb.net/db'
-              : `${selectedProvider?.toLowerCase()}://user:pass@host:port/db`
-            } 
-            type="password"
-          />
+              : `${selectedProvider?.toLowerCase()}://user:pass@host:port/db`,
+            type: "password",
+          })
         );
       case 'Vercel':
         return (
           <div className="space-y-4">
-            <InputField 
-                label="Vercel Personal Access Token" 
-                field="token" 
-                type="password" 
-                placeholder="vk1_..." 
-            />
+            {renderInput({ label: "Vercel Personal Access Token", field: "token", type: "password", placeholder: "vk1_..." })}
             <div className="bg-gray-50 border border-gray-200 rounded-lg p-4 space-y-2">
                 <p className="text-xs font-semibold text-gray-500 uppercase tracking-widest flex items-center gap-2">
                    <HelpCircle size={12} className="text-blue-500" /> 
@@ -327,7 +320,7 @@ const AddDatabaseForm = ({ onSuccess }: { onSuccess?: () => void }) => {
   const renderHelpText = () => {
      switch (selectedProvider) {
         case 'Firebase': return 'Go to Firebase Console → Project Settings → Service Accounts → Click "Generate New Private Key". Download the JSON and paste its entire contents into the editor above.';
-        case 'Supabase': return 'Copy from Settings > API.';
+        case 'Supabase': return 'Copy both from Project Settings > API. The service role (secret) key is required: the anon key only sees rows your RLS policies make public.';
         case 'MongoDB': return 'Format: mongodb+srv://username:password@cluster.mongodb.net/database';
         case 'MySQL':
         case 'PostgreSQL':
@@ -337,7 +330,8 @@ const AddDatabaseForm = ({ onSuccess }: { onSuccess?: () => void }) => {
      }
   };
 
-  const InputField = ({ label, field, type = 'text', placeholder }: { label: string, field: keyof DatabaseConfig, type?: string, placeholder?: string }) => {
+  // A plain function, not a component: a component defined here would remount, and drop focus, on every keystroke
+  const renderInput = ({ label, field, type = 'text', placeholder }: { label: string, field: keyof DatabaseConfig, type?: string, placeholder?: string }) => {
     const isPassword = type === 'password';
     const isVisible = showPassword[field];
     

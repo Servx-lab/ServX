@@ -42,13 +42,5 @@ export const DB_PROVIDERS = [
 	'MariaDB',
 ] as const;
 
-/** Canonical frontend origin. Use this everywhere instead of repeating the env fallback. */
-export const FRONTEND_URL = process.env.FRONTEND_URL ?? 'http://localhost:5173';
-
-/** Vercel OAuth callback URI */
-export const VERCEL_REDIRECT_URI =
-	process.env.VERCEL_REDIRECT_URI ?? 'http://localhost:5000/api/oauth/vercel/callback';
-
-/** DigitalOcean OAuth callback URI */
-export const DO_REDIRECT_URI =
-	process.env.DO_REDIRECT_URI ?? 'http://localhost:5000/api/oauth/digitalocean/callback';
+/** Canonical frontend origin: the first entry when FRONTEND_URL lists several for CORS. */
+export const FRONTEND_URL = (process.env.FRONTEND_URL || 'http://localhost:5173').split(',')[0].trim();

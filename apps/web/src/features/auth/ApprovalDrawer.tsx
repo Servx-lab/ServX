@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { supabase } from '@/lib/supabase';
 import { getDeviceUUID } from '@/lib/deviceUtils';
-import apiClient, { buildApiBaseUrl } from '@/lib/apiClient';
+import apiClient, { buildEventStreamUrl } from '@/lib/apiClient';
+import { useAuth } from './hooks';
 import { ShieldAlert, Check, X, Smartphone, Laptop, MapPin, Globe } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
@@ -14,48 +14,51 @@ interface PendingRequest {
   isp?: string;
 }
 
+// A request older than this is shown in Settings only
+const RECENT_REQUEST_MS = 10 * 60 * 1000;
+
 const ApprovalDrawer = () => {
+  const { user } = useAuth();
+  const userId = user?.id;
   const [isMainDevice, setIsMainDevice] = useState(false);
   const [pendingRequests, setPendingRequests] = useState<PendingRequest[]>([]);
 
   useEffect(() => {
+    if (!userId) {
+      setIsMainDevice(false);
+      setPendingRequests([]);
+      return;
+    }
+
     const checkMainDeviceStatus = async () => {
       try {
-        const { data: { session } } = await supabase.auth.getSession();
-        if (!session) return;
-
         const fingerprint = await getDeviceUUID();
-        const res = await apiClient.get('/devices');
-        const myDevice = res.data.find((d: any) => d.device_fingerprint === fingerprint);
-        
-        if (myDevice && myDevice.is_main) {
-          setIsMainDevice(true);
-        }
-      } catch (err) {
-        console.error('Failed to check main device status', err);
+        const { data: devices } = await apiClient.get('/devices');
+        if (!devices.some((d: any) => d.device_fingerprint === fingerprint && d.is_main_device)) return;
+
+        // Requests sent while this page was closed or reloading never reach the stream below
+        setPendingRequests(devices.filter((d: any) =>
+          d.status === 'PENDING' && Date.now() - new Date(d.last_login).getTime() < RECENT_REQUEST_MS
+        ));
+        setIsMainDevice(true);
+      } catch (err: any) {
+        // An unapproved device is refused here, and its own screen explains why
+        if (err.response?.status !== 403) console.error('Failed to check main device status', err);
       }
     };
     checkMainDeviceStatus();
-  }, []);
+  }, [userId]);
 
   useEffect(() => {
     if (!isMainDevice) return;
 
     let sse: EventSource | null = null;
+    let closed = false;
 
     const connectSSE = async () => {
-      const { data: { session } } = await supabase.auth.getSession();
-      if (!session?.access_token) return;
-
-      const rawUrl = import.meta.env.VITE_API_BASE_URL || import.meta.env.VITE_API_URL || "";
-      const apiBase = buildApiBaseUrl(rawUrl);
-      const isRelative = apiBase.startsWith("/") || !apiBase.startsWith("http");
-      const absoluteBase = isRelative
-        ? `${window.location.protocol}//${window.location.host}${apiBase.replace(/\/$/, "")}`
-        : apiBase.replace(/\/$/, "");
-
-      const sseUrl = `${absoluteBase}/devices/listen-requests?token=${session.access_token}`;
-      sse = new EventSource(sseUrl);
+      const url = await buildEventStreamUrl('/devices/listen-requests');
+      if (!url || closed) return;
+      sse = new EventSource(url);
 
       sse.onmessage = (event) => {
         try {
@@ -79,14 +82,15 @@ const ApprovalDrawer = () => {
 
       sse.onerror = () => {
         sse?.close();
-        setTimeout(connectSSE, 5000);
+        if (!closed) setTimeout(connectSSE, 5000);
       };
     };
 
     connectSSE();
 
     return () => {
-      if (sse) sse.close();
+      closed = true;
+      sse?.close();
     };
   }, [isMainDevice]);
 

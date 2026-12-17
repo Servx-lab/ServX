@@ -2,17 +2,12 @@ import React, { useState, useEffect } from 'react';
 import {
   User,
   Loader2,
-  CheckCircle2,
   ShieldCheck,
   Smartphone,
   Laptop,
   ShieldAlert,
   Pencil,
-  CloudLightning,
   ExternalLink,
-  Settings,
-  Server as ServerIcon,
-  AlertCircle,
   Key,
   Trash2
 } from 'lucide-react';
@@ -21,16 +16,10 @@ import { InputOTP, InputOTPGroup, InputOTPSlot } from '@/components/ui/input-otp
 import { useToast } from '@/hooks/use-toast';
 import apiClient from '@/lib/apiClient';
 import { supabase } from '@/lib/supabase';
+import { getDeviceUUID } from '@/lib/deviceUtils';
 import { useAuth } from '@/features/auth/hooks';
-
-// --- MOCK INTEGRATIONS LOGIC ---
-const MOCK_CONNECTIONS = {
-  vercel: true,
-  digitalocean: false,
-  railway: true,
-  render: false,
-  fly: false,
-};
+import { approveDeviceApi, revokeDeviceApi } from '@/features/admin/api';
+import { connectHostingProvider, getConnections } from '@/features/hosting/api';
 
 const VercelLogo = () => (
   <svg viewBox="0 0 1155 1000" fill="none" className="w-8 h-8 fill-black">
@@ -67,6 +56,16 @@ const FlyLogo = () => (
   </svg>
 );
 
+// dbName is how GET /connections names the provider (HOSTING_PROVIDERS in @servx/config)
+const INTEGRATIONS = [
+  { key: 'vercel', dbName: 'Vercel', Logo: VercelLogo, description: 'Enter your Personal Access Token to sync deployments and domains.', placeholder: 'vk1_xxxxxxxxxxxxxxxx', tokenUrl: 'https://vercel.com/account/tokens' },
+  { key: 'render', dbName: 'Render', Logo: RenderLogo, description: 'Enter your API key to manage web services and databases.', placeholder: 'rnd_QK9...', tokenUrl: 'https://dashboard.render.com/u/settings#api-keys' },
+  { key: 'digitalocean', dbName: 'DigitalOcean', Logo: DigitalOceanLogo, description: 'Enter your Personal Access Token to manage apps and droplets.', placeholder: 'dop_v1_...', tokenUrl: 'https://cloud.digitalocean.com/account/api/tokens' },
+  { key: 'railway', dbName: 'Railway', Logo: RailwayLogo, description: 'Enter your account token to sync projects and services.', placeholder: 'xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx', tokenUrl: 'https://railway.com/account/tokens' },
+  { key: 'fly', dbName: 'Fly.io', Logo: FlyLogo, description: 'Enter your Personal Access Token to deploy edge machines.', placeholder: 'fly_token...', tokenUrl: 'https://fly.io/user/personal_access_tokens' },
+];
+type Integration = (typeof INTEGRATIONS)[number];
+
 const SettingsPage = () => {
   const { user, logout } = useAuth();
   const { toast } = useToast();
@@ -84,6 +83,7 @@ const SettingsPage = () => {
   
   // Legacy Security State
   const [devices, setDevices] = useState<any[]>([]);
+  const [thisDevice, setThisDevice] = useState('');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   
@@ -94,9 +94,8 @@ const SettingsPage = () => {
   const [verifying, setVerifying] = useState(false);
 
   // Integrations State
-  const [connections, setConnections] = useState(MOCK_CONNECTIONS);
-  const [connectionIds, setConnectionIds] = useState<Record<string, string>>({});
-  const [apiKeys, setApiKeys] = useState({ render: '', fly: '', vercel: '' });
+  const [keyCounts, setKeyCounts] = useState<Record<string, number>>({}); // saved API keys per provider dbName
+  const [apiKeys, setApiKeys] = useState<Record<string, string>>({});
   const [isConnecting, setIsConnecting] = useState<string | null>(null);
 
   useEffect(() => {
@@ -119,6 +118,7 @@ const SettingsPage = () => {
     
     fetchDevices();
     fetchConnections();
+    getDeviceUUID().then(setThisDevice);
   }, [user]);
 
   const fetchDevices = async () => {
@@ -132,21 +132,12 @@ const SettingsPage = () => {
 
   const fetchConnections = async () => {
     try {
-        const response = await apiClient.get('/connections');
-        const newConnState = { ...MOCK_CONNECTIONS };
-        const newConnIds: Record<string, string> = {};
-        
-        response.data.forEach((c: any) => {
-            const provider = c.provider.toLowerCase();
-            if (provider in newConnState) {
-                (newConnState as any)[provider] = true;
-                newConnIds[provider] = c._id;
-            }
-        });
-        setConnections(newConnState);
-        setConnectionIds(newConnIds);
+      const counts: Record<string, number> = {};
+      for (const { provider } of await getConnections()) counts[provider] = (counts[provider] || 0) + 1;
+      setKeyCounts(counts);
     } catch (err) {
-        console.error('Failed to fetch connections:', err);
+      console.error('Failed to fetch connections:', err);
+      toast({ title: 'Could not load your integrations', variant: 'destructive' });
     }
   };
 
@@ -244,70 +235,53 @@ const SettingsPage = () => {
   };
 
   // Device Handlers
-  const handleSetMainDevice = async (fingerprint: string) => {
+  const runDeviceAction = async (action: () => Promise<unknown>, done: string) => {
     try {
-      await apiClient.post('/devices/set-main', { device_fingerprint: fingerprint });
-      toast({ title: 'Main Device Updated' });
+      await action();
+      toast({ title: done });
       fetchDevices();
     } catch (err: any) {
-      toast({ title: 'Failed to update', variant: 'destructive' });
+      toast({ title: err.response?.data?.message || 'Failed to update device', variant: 'destructive' });
     }
   };
 
   // Integration Handlers
-  const handleConnectProvider = async (provider: 'digitalocean' | 'railway' | 'vercel' | 'render' | 'fly') => {
-    if (provider === 'digitalocean' || provider === 'railway') {
-        window.location.href = `/api/oauth/${provider}`;
-        return;
-    }
-
-    const token = apiKeys[provider as keyof typeof apiKeys];
+  const handleConnectProvider = async ({ key, dbName }: Integration) => {
+    const token = apiKeys[key]?.trim();
     if (!token) return;
 
-    setIsConnecting(provider);
+    setIsConnecting(key);
     try {
-        const res = await apiClient.post('/connections', {
-            name: `${provider} Connection`,
-            provider: provider.charAt(0).toUpperCase() + provider.slice(1),
-            config: { apiKey: token }
-        });
-        setConnections(prev => ({ ...prev, [provider]: true }));
-        setConnectionIds(prev => ({ ...prev, [provider]: res.data.connection._id }));
-        setApiKeys(prev => ({ ...prev, [provider]: '' }));
-        toast({ title: `${provider} Connected Successfully` });
-    } catch (err) {
-        toast({ title: `Failed to connect ${provider}`, variant: 'destructive' });
+      await connectHostingProvider(key, { token });
+      setApiKeys(prev => ({ ...prev, [key]: '' }));
+      await fetchConnections();
+      toast({ title: `${dbName} Connected Successfully` });
+    } catch (err: any) {
+      toast({ title: err.response?.data?.message || `Failed to connect ${dbName}`, variant: 'destructive' });
     } finally {
-        setIsConnecting(null);
+      setIsConnecting(null);
     }
   };
 
-  const handleDisconnectProvider = async (provider: keyof typeof MOCK_CONNECTIONS) => {
-      const connId = connectionIds[provider];
-      
-      if (!window.confirm(`Are you sure you want to delete the ${provider} API key? This will break dependent services.`)) return;
+  const handleDisconnectProvider = async ({ key, dbName }: Integration) => {
+    const count = keyCounts[dbName];
+    if (!window.confirm(`Delete ${count > 1 ? `all ${count} ${dbName} API keys` : `the ${dbName} API key`}? This will break dependent services.`)) return;
 
-      setIsConnecting(provider);
-      try {
-          if (connId) {
-              await apiClient.delete(`/connections/${connId}`);
-          }
-          
-          setConnections(prev => ({ ...prev, [provider]: false }));
-          setConnectionIds(prev => {
-              const newIds = { ...prev };
-              delete newIds[provider];
-              return newIds;
-          });
-          toast({ title: `${provider} Disconnected` });
-      } catch (err) {
-          toast({ title: `Failed to disconnect ${provider}`, variant: 'destructive' });
-      } finally {
-          setIsConnecting(null);
-      }
+    setIsConnecting(key);
+    try {
+      await apiClient.delete(`/connections/hosting/${key}`);
+      await fetchConnections();
+      toast({ title: `${dbName} Disconnected` });
+    } catch (err: any) {
+      toast({ title: err.response?.data?.message || `Failed to disconnect ${dbName}`, variant: 'destructive' });
+    } finally {
+      setIsConnecting(null);
+    }
   };
 
-  const hasMainDevice = devices.some(d => d.is_main_device);
+  const mainDevice = devices.find(d => d.is_main_device);
+  const hasMainDevice = Boolean(mainDevice);
+  const canManageDevices = !mainDevice || mainDevice.device_fingerprint === thisDevice;
 
   if (loading) {
     return (
@@ -561,213 +535,55 @@ const SettingsPage = () => {
                     <p className="text-xs text-gray-500">Manage your cloud provider integrations. Connect your infrastructure to enable automated deployments, monitoring, and scaling.</p>
                 </div>
 
-                {/* 1-Click OAuth */}
-                <div className="space-y-6 mb-12">
-                    <div className="flex items-center gap-2 border-b border-gray-100 pb-2">
-                        <CloudLightning className="w-5 h-5 text-blue-500" />
-                        <h3 className="text-lg font-bold text-black">OAuth Integrations (1-Click)</h3>
-                    </div>
-                    
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                        {/* DigitalOcean */}
-                        <div className={`border rounded-3xl p-6 flex flex-col justify-between transition-all ${connections.digitalocean ? 'border-green-200 bg-green-50/10' : 'border-gray-100 bg-gray-50/30 hover:border-blue-100'}`}>
-                            <div>
-                                <div className="flex justify-between items-start mb-4">
-                                    <DigitalOceanLogo />
-                                    {connections.digitalocean ? (
-                                        <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-green-100 border border-green-200">
-                                            <span className="relative flex h-2 w-2"><span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-500 opacity-75"></span><span className="relative inline-flex rounded-full h-2 w-2 bg-green-600"></span></span>
-                                            <span className="text-xs font-bold text-green-800">Connected</span>
-                                        </div>
-                                    ) : (
-                                        <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-gray-100 border border-gray-200">
-                                            <div className="h-2 w-2 rounded-full bg-gray-400" />
-                                            <span className="text-xs font-bold text-gray-600">Disconnected</span>
-                                        </div>
-                                    )}
-                                </div>
-                                <h4 className="font-bold text-black mb-2">DigitalOcean</h4>
-                                <p className="text-sm text-gray-500 mb-6 line-clamp-2">Manage droplets and Kubernetes clusters via OAuth integration.</p>
-                            </div>
-                            {connections.digitalocean ? (
-                                <Button onClick={() => handleDisconnectProvider('digitalocean')} disabled={isConnecting === 'digitalocean'} className="w-full bg-white hover:bg-red-50 text-red-600 font-bold rounded-xl h-11 border border-red-200 transition-colors flex items-center justify-center gap-2">
-                                    {isConnecting === 'digitalocean' ? <Loader2 className="w-4 h-4 animate-spin" /> : <><Trash2 className="w-4 h-4"/> Disconnect</>}
-                                </Button>
-                            ) : (
-                                <Button onClick={() => handleConnectProvider('digitalocean')} disabled={isConnecting === 'digitalocean'} className="w-full bg-[#0080FF] hover:bg-[#006bd6] text-white font-bold rounded-xl h-11 shadow-lg shadow-blue-500/20">
-                                    Sign in with DigitalOcean
-                                </Button>
-                            )}
-                        </div>
-
-                        {/* Railway */}
-                        <div className={`border rounded-3xl p-6 flex flex-col justify-between transition-all ${connections.railway ? 'border-green-200 bg-green-50/10' : 'border-gray-100 bg-gray-50/30 hover:border-purple-100'}`}>
-                            <div>
-                                <div className="flex justify-between items-start mb-4">
-                                    <RailwayLogo />
-                                    {connections.railway ? (
-                                        <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-green-100 border border-green-200">
-                                            <span className="relative flex h-2 w-2"><span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-500 opacity-75"></span><span className="relative inline-flex rounded-full h-2 w-2 bg-green-600"></span></span>
-                                            <span className="text-xs font-bold text-green-800">Connected</span>
-                                        </div>
-                                    ) : (
-                                        <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-gray-100 border border-gray-200">
-                                            <div className="h-2 w-2 rounded-full bg-gray-400" />
-                                            <span className="text-xs font-bold text-gray-600">Disconnected</span>
-                                        </div>
-                                    )}
-                                </div>
-                                <h4 className="font-bold text-black mb-2">Railway</h4>
-                                <p className="text-sm text-gray-500 mb-6 line-clamp-2">Connect securely via OAuth 2.0 to sync infrastructure services.</p>
-                            </div>
-                            {connections.railway ? (
-                                <Button onClick={() => handleDisconnectProvider('railway')} disabled={isConnecting === 'railway'} className="w-full bg-white hover:bg-red-50 text-red-600 font-bold rounded-xl h-11 border border-red-200 transition-colors flex items-center justify-center gap-2">
-                                    {isConnecting === 'railway' ? <Loader2 className="w-4 h-4 animate-spin" /> : <><Trash2 className="w-4 h-4"/> Disconnect</>}
-                                </Button>
-                            ) : (
-                                <Button onClick={() => handleConnectProvider('railway')} disabled={isConnecting === 'railway'} className="w-full bg-[#0B0D0E] hover:bg-black text-white font-bold rounded-xl h-11 shadow-lg shadow-black/10">
-                                    Connect Railway
-                                </Button>
-                            )}
-                        </div>
-                    </div>
-                </div>
-
-                {/* Manual API Connections */}
                 <div className="space-y-6">
                     <div className="flex items-center gap-2 border-b border-gray-100 pb-2">
                         <Key className="w-5 h-5 text-gray-500" />
-                        <h3 className="text-lg font-bold text-black">Manual API Connections</h3>
+                        <h3 className="text-lg font-bold text-black">API Key Connections</h3>
                     </div>
-                    
+
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                        
-                        {/* Vercel */}
-                        <div className={`border rounded-3xl p-6 flex flex-col transition-all ${connections.vercel ? 'border-green-200 bg-green-50/10' : 'border-gray-100 bg-gray-50/30 hover:border-gray-300'}`}>
-                            <div className="flex justify-between items-start mb-4">
-                                <VercelLogo />
-                                {connections.vercel ? (
-                                    <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-green-100 border border-green-200">
-                                        <span className="relative flex h-2 w-2"><span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-500 opacity-75"></span><span className="relative inline-flex rounded-full h-2 w-2 bg-green-600"></span></span>
-                                        <span className="text-xs font-bold text-green-800">Connected</span>
+                        {INTEGRATIONS.map((integration) => {
+                            const { key, dbName, Logo, description, placeholder, tokenUrl } = integration;
+                            const isConnected = Boolean(keyCounts[dbName]);
+                            const isBusy = isConnecting === key;
+                            return (
+                                <div key={key} className={`border rounded-3xl p-6 flex flex-col transition-all ${isConnected ? 'border-green-200 bg-green-50/10' : 'border-gray-100 bg-gray-50/30 hover:border-gray-300'}`}>
+                                    <div className="flex justify-between items-start mb-4">
+                                        <Logo />
+                                        <div className={`flex items-center gap-1.5 px-3 py-1 rounded-full border ${isConnected ? 'bg-green-100 border-green-200' : 'bg-gray-100 border-gray-200'}`}>
+                                            <div className={`h-2 w-2 rounded-full ${isConnected ? 'bg-green-600' : 'bg-gray-400'}`} />
+                                            <span className={`text-xs font-bold ${isConnected ? 'text-green-800' : 'text-gray-600'}`}>{isConnected ? 'Connected' : 'Disconnected'}</span>
+                                        </div>
                                     </div>
-                                ) : (
-                                    <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-gray-100 border border-gray-200">
-                                        <div className="h-2 w-2 rounded-full bg-gray-400" />
-                                        <span className="text-xs font-bold text-gray-600">Disconnected</span>
-                                    </div>
-                                )}
-                            </div>
-                            <h4 className="font-bold text-black mb-2">Vercel</h4>
-                            <p className="text-sm text-gray-500 mb-6 flex-grow">Enter your Personal Access Token to sync deployments and domains.</p>
-                            
-                            {connections.vercel ? (
-                                <Button onClick={() => handleDisconnectProvider('vercel')} disabled={isConnecting === 'vercel'} className="w-full bg-white hover:bg-red-50 text-red-600 font-bold rounded-xl h-11 border border-red-200 transition-colors flex items-center justify-center gap-2">
-                                    {isConnecting === 'vercel' ? <Loader2 className="w-4 h-4 animate-spin" /> : <><Trash2 className="w-4 h-4"/> Delete API Key</>}
-                                </Button>
-                            ) : (
-                                <div className="space-y-3">
-                                    <input 
-                                        type="password"
-                                        value={apiKeys.vercel}
-                                        onChange={(e) => setApiKeys(p => ({ ...p, vercel: e.target.value }))}
-                                        placeholder="vk1_xxxxxxxxxxxxxxxx"
-                                        className="w-full h-11 px-4 rounded-xl border border-gray-200 focus:border-gray-900 outline-none transition-all text-sm font-mono bg-white"
-                                    />
-                                    <Button onClick={() => handleConnectProvider('vercel')} disabled={isConnecting === 'vercel' || !apiKeys.vercel} className="w-full bg-black hover:bg-gray-800 text-white font-bold rounded-xl h-11 shadow-lg shadow-black/10">
-                                        {isConnecting === 'vercel' ? <Loader2 className="w-4 h-4 animate-spin" /> : "Connect Key"}
-                                    </Button>
-                                    <a href="https://vercel.com/account/tokens" target="_blank" rel="noreferrer" className="text-xs text-blue-500 hover:underline flex items-center justify-center gap-1 mt-2 font-medium">
-                                        Get Token <ExternalLink className="w-3 h-3" />
-                                    </a>
-                                </div>
-                            )}
-                        </div>
+                                    <h4 className="font-bold text-black mb-2">{dbName}</h4>
+                                    <p className="text-sm text-gray-500 mb-6 flex-grow">{description}</p>
 
-                        {/* Render */}
-                        <div className={`border rounded-3xl p-6 flex flex-col transition-all ${connections.render ? 'border-green-200 bg-green-50/10' : 'border-gray-100 bg-gray-50/30 hover:border-gray-300'}`}>
-                            <div className="flex justify-between items-start mb-4">
-                                <RenderLogo />
-                                {connections.render ? (
-                                    <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-green-100 border border-green-200">
-                                        <span className="relative flex h-2 w-2"><span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-500 opacity-75"></span><span className="relative inline-flex rounded-full h-2 w-2 bg-green-600"></span></span>
-                                        <span className="text-xs font-bold text-green-800">Connected</span>
-                                    </div>
-                                ) : (
-                                    <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-gray-100 border border-gray-200">
-                                        <div className="h-2 w-2 rounded-full bg-gray-400" />
-                                        <span className="text-xs font-bold text-gray-600">Disconnected</span>
-                                    </div>
-                                )}
-                            </div>
-                            <h4 className="font-bold text-black mb-2">Render</h4>
-                            <p className="text-sm text-gray-500 mb-6 flex-grow">Enter your API key to manage web services and databases.</p>
-                            
-                            {connections.render ? (
-                                <Button onClick={() => handleDisconnectProvider('render')} disabled={isConnecting === 'render'} className="w-full bg-white hover:bg-red-50 text-red-600 font-bold rounded-xl h-11 border border-red-200 transition-colors flex items-center justify-center gap-2">
-                                    {isConnecting === 'render' ? <Loader2 className="w-4 h-4 animate-spin" /> : <><Trash2 className="w-4 h-4"/> Delete API Key</>}
-                                </Button>
-                            ) : (
-                                <div className="space-y-3">
-                                    <input 
-                                        type="password"
-                                        value={apiKeys.render}
-                                        onChange={(e) => setApiKeys(p => ({ ...p, render: e.target.value }))}
-                                        placeholder="rnd_QK9..."
-                                        className="w-full h-11 px-4 rounded-xl border border-gray-200 focus:border-gray-900 outline-none transition-all text-sm font-mono bg-white"
-                                    />
-                                    <Button onClick={() => handleConnectProvider('render')} disabled={isConnecting === 'render' || !apiKeys.render} className="w-full bg-black hover:bg-gray-800 text-white font-bold rounded-xl h-11 shadow-lg shadow-black/10">
-                                        {isConnecting === 'render' ? <Loader2 className="w-4 h-4 animate-spin" /> : "Connect Key"}
-                                    </Button>
-                                    <a href="https://dashboard.render.com/u/settings#api-keys" target="_blank" rel="noreferrer" className="text-xs text-blue-500 hover:underline flex items-center justify-center gap-1 mt-2 font-medium">
-                                        Get Token <ExternalLink className="w-3 h-3" />
-                                    </a>
+                                    {isConnected ? (
+                                        <Button onClick={() => handleDisconnectProvider(integration)} disabled={isBusy} className="w-full bg-white hover:bg-red-50 text-red-600 font-bold rounded-xl h-11 border border-red-200 transition-colors flex items-center justify-center gap-2">
+                                            {isBusy ? <Loader2 className="w-4 h-4 animate-spin" /> : <><Trash2 className="w-4 h-4"/> Delete API Key</>}
+                                        </Button>
+                                    ) : (
+                                        <div className="space-y-3">
+                                            <input
+                                                type="password"
+                                                autoComplete="off"
+                                                aria-label={`${dbName} API key`}
+                                                value={apiKeys[key] || ''}
+                                                onChange={(e) => setApiKeys(p => ({ ...p, [key]: e.target.value }))}
+                                                placeholder={placeholder}
+                                                className="w-full h-11 px-4 rounded-xl border border-gray-200 focus:border-gray-900 outline-none transition-all text-sm font-mono bg-white"
+                                            />
+                                            <Button onClick={() => handleConnectProvider(integration)} disabled={isBusy || !apiKeys[key]?.trim()} className="w-full bg-black hover:bg-gray-800 text-white font-bold rounded-xl h-11">
+                                                {isBusy ? <Loader2 className="w-4 h-4 animate-spin" /> : "Connect Key"}
+                                            </Button>
+                                            <a href={tokenUrl} target="_blank" rel="noreferrer" className="text-xs text-blue-500 hover:underline flex items-center justify-center gap-1">
+                                                Get Token <ExternalLink className="w-3 h-3" />
+                                            </a>
+                                        </div>
+                                    )}
                                 </div>
-                            )}
-                        </div>
-
-                        {/* Fly.io */}
-                        <div className={`border rounded-3xl p-6 flex flex-col transition-all ${connections.fly ? 'border-green-200 bg-green-50/10' : 'border-gray-100 bg-gray-50/30 hover:border-gray-300'}`}>
-                            <div className="flex justify-between items-start mb-4">
-                                <FlyLogo />
-                                {connections.fly ? (
-                                    <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-green-100 border border-green-200">
-                                        <span className="relative flex h-2 w-2"><span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-500 opacity-75"></span><span className="relative inline-flex rounded-full h-2 w-2 bg-green-600"></span></span>
-                                        <span className="text-xs font-bold text-green-800">Connected</span>
-                                    </div>
-                                ) : (
-                                    <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-gray-100 border border-gray-200">
-                                        <div className="h-2 w-2 rounded-full bg-gray-400" />
-                                        <span className="text-xs font-bold text-gray-600">Disconnected</span>
-                                    </div>
-                                )}
-                            </div>
-                            <h4 className="font-bold text-black mb-2">Fly.io</h4>
-                            <p className="text-sm text-gray-500 mb-6 flex-grow">Enter your Personal Access Token to deploy edge machines.</p>
-                            
-                            {connections.fly ? (
-                                <Button onClick={() => handleDisconnectProvider('fly')} disabled={isConnecting === 'fly'} className="w-full bg-white hover:bg-red-50 text-red-600 font-bold rounded-xl h-11 border border-red-200 transition-colors flex items-center justify-center gap-2">
-                                    {isConnecting === 'fly' ? <Loader2 className="w-4 h-4 animate-spin" /> : <><Trash2 className="w-4 h-4"/> Delete API Key</>}
-                                </Button>
-                            ) : (
-                                <div className="space-y-3">
-                                    <input 
-                                        type="password"
-                                        value={apiKeys.fly}
-                                        onChange={(e) => setApiKeys(p => ({ ...p, fly: e.target.value }))}
-                                        placeholder="fly_token..."
-                                        className="w-full h-11 px-4 rounded-xl border border-gray-200 focus:border-gray-900 outline-none transition-all text-sm font-mono bg-white"
-                                    />
-                                    <Button onClick={() => handleConnectProvider('fly')} disabled={isConnecting === 'fly' || !apiKeys.fly} className="w-full bg-[#24185B] hover:bg-[#1a1142] text-white font-bold rounded-xl h-11 shadow-lg shadow-purple-500/10">
-                                        {isConnecting === 'fly' ? <Loader2 className="w-4 h-4 animate-spin" /> : "Connect Key"}
-                                    </Button>
-                                    <a href="https://fly.io/user/personal_access_tokens" target="_blank" rel="noreferrer" className="text-xs text-blue-500 hover:underline flex items-center justify-center gap-1 mt-2 font-medium">
-                                        Get Token <ExternalLink className="w-3 h-3" />
-                                    </a>
-                                </div>
-                            )}
-                        </div>
-
+                            );
+                        })}
                     </div>
                 </div>
             </div>
@@ -814,20 +630,45 @@ const SettingsPage = () => {
                                             {device.is_main_device && (
                                             <span className="text-[10px] bg-indigo-600 text-white px-2 py-0.5 rounded-full font-bold tracking-wide uppercase">Main Authenticator</span>
                                             )}
+                                            {device.status !== 'APPROVED' && (
+                                            <span className="text-[10px] bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full font-bold tracking-wide uppercase">{device.status === 'DENIED' ? 'Denied' : 'Waiting for approval'}</span>
+                                            )}
                                         </p>
                                         <p className="text-xs text-gray-500 font-mono">ID: {device.device_fingerprint}</p>
                                     </div>
                                 </div>
                                 
-                                {!device.is_main_device && (
-                                    <Button 
-                                        variant="outline" 
-                                        size="sm"
-                                        onClick={() => handleSetMainDevice(device.device_fingerprint)}
-                                        className="text-xs font-bold border-indigo-200 text-indigo-700 hover:bg-indigo-50 rounded-xl h-10 px-4"
-                                    >
-                                        Set as Main Device
-                                    </Button>
+                                {canManageDevices && !device.is_main_device && (
+                                    <div className="flex items-center gap-2 shrink-0">
+                                        {device.status === 'APPROVED' ? (
+                                            <Button
+                                                variant="outline"
+                                                size="sm"
+                                                onClick={() => runDeviceAction(() => apiClient.post('/devices/set-main', { device_fingerprint: device.device_fingerprint }), 'Main Device Updated')}
+                                                className="text-xs font-bold border-indigo-200 text-indigo-700 hover:bg-indigo-50 rounded-xl h-10 px-4"
+                                            >
+                                                Set as Main Device
+                                            </Button>
+                                        ) : (
+                                            <Button
+                                                variant="outline"
+                                                size="sm"
+                                                onClick={() => runDeviceAction(() => approveDeviceApi({ device_fingerprint: device.device_fingerprint, status: 'APPROVED' }), 'Device Approved')}
+                                                className="text-xs font-bold border-green-200 text-green-700 hover:bg-green-50 rounded-xl h-10 px-4"
+                                            >
+                                                Approve
+                                            </Button>
+                                        )}
+                                        <Button
+                                            variant="outline"
+                                            size="sm"
+                                            aria-label={`Remove ${device.device_name || 'device'}`}
+                                            onClick={() => runDeviceAction(() => revokeDeviceApi(device.id), 'Device Removed')}
+                                            className="border-red-200 text-red-600 hover:bg-red-50 rounded-xl h-10 px-3"
+                                        >
+                                            <Trash2 className="w-4 h-4" />
+                                        </Button>
+                                    </div>
                                 )}
                             </div>
                         );

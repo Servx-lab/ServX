@@ -24,7 +24,6 @@ import { Label } from "@/components/ui/label";
 import ServXLogo from "@/components/ServXLogo";
 import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/lib/supabase';
-import { AnimatedCodeEditor } from './components/AnimatedCodeEditor';
 import { AutoMedicShowcase } from './components/AutoMedicShowcase';
 import { HostingIntegrationShowcase } from './components/HostingIntegrationShowcase';
 import { AttackPathScene } from './components/AttackPathScene';
