@@ -43,6 +43,8 @@ export interface ConnectionListItem {
   alias?: string;
   createdAt?: string;
   updatedAt?: string;
+  /** A team owner's connection shared with this user: read only for them */
+  shared?: boolean;
 }
 
 export interface ConnectionResponse {

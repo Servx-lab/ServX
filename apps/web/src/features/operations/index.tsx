@@ -1,52 +1,72 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { createPortal } from 'react-dom';
-import { 
-  ShieldAlert, 
-  UserPlus, 
-  Fingerprint, 
-  Database, 
-  Trash2, 
-  RefreshCw, 
+import {
+  ShieldAlert,
+  Fingerprint,
+  Database,
+  Trash2,
+  RefreshCw,
   CheckCircle2,
   Lock,
-  Zap,
   Activity,
   ChevronDown,
   Loader2,
   Search,
   Check,
-  Server,
   ShieldX,
   Power,
   Key,
-  Copy,
   Circle,
-  HelpCircle
+  AlertTriangle,
 } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
 import { toast } from "sonner";
-import { motion, AnimatePresence } from 'framer-motion';
 import apiClient from '@/lib/apiClient';
+import { cn, personName } from '@/lib/utils';
+import { ProfilePhoto } from '@/components/ProfilePhoto';
 import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Link } from "react-router-dom";
+import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { ScrollArea } from "@/components/ui/scroll-area";
+import { Caps, EmptySheet, Panel, Status } from "@/components/drawing";
+import { Badge } from "@/components/ui/badge";
+import { PageLayout } from '@/components/layout/PageLayout';
 import { useAdminList } from '../admin/hooks';
 import { assessTask, executeTask as runRemoteTask, logClientEvent } from './api';
+import { CopyButton } from '@/components/vendor/arc/copy-button';
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+
+// --- Shared: code block ---
+/** A command or config line with a copy button, in the code-block style of the drawing set. */
+const CodeLine = ({ label, text, copyLabel }: { label?: string; text: string; message?: string; copyLabel: string }) => (
+    <div className="min-w-0">
+        {label && <Caps className="mb-1.5 block">{label}</Caps>}
+        <div className="flex items-start gap-2 rounded-sm border bg-secondary p-3">
+            <pre className="min-w-0 flex-1 select-all overflow-x-auto whitespace-pre font-mono text-[12px] leading-5">{text}</pre>
+            <CopyButton value={text} label={copyLabel} iconOnly variant="plain" className="-m-1 shrink-0" />
+        </div>
+    </div>
+);
 
 // --- 1. Repository Control & Maintenance ---
 interface RepositoryControlProps {
     impersonatingUser: { id: string; email: string; name: string } | null;
     onStopImpersonating: () => void;
 }
+
+// A handshake step is done once the status reaches one of `done`, and in progress while it equals `active`.
+const VERIFY_STEPS = [
+    { label: 'CLI Authenticated', done: ['AUTH_OK', 'ENV_OK', 'VERIFIED'], active: 'PENDING' },
+    { label: 'Environment Scanned', done: ['ENV_OK', 'VERIFIED'], active: 'AUTH_OK' },
+    { label: 'Connection Tested', done: ['VERIFIED'], active: 'ENV_OK' },
+];
 
 const RepositoryControl: React.FC<RepositoryControlProps> = ({
     impersonatingUser,
@@ -61,33 +81,6 @@ const RepositoryControl: React.FC<RepositoryControlProps> = ({
     const [toggling, setToggling] = useState(false);
     const [impersonatedPermissions, setImpersonatedPermissions] = useState<any | null>(null);
 
-    const handleCopyToClipboard = (text: string, successMessage: string) => {
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-            navigator.clipboard.writeText(text)
-                .then(() => toast.success(successMessage))
-                .catch(() => fallbackCopy(text, successMessage));
-        } else {
-            fallbackCopy(text, successMessage);
-        }
-    };
-
-    const fallbackCopy = (text: string, successMessage: string) => {
-        try {
-            const textArea = document.createElement("textarea");
-            textArea.value = text;
-            textArea.style.position = "fixed";
-            textArea.style.left = "-9999px";
-            document.body.appendChild(textArea);
-            textArea.focus();
-            textArea.select();
-            document.execCommand('copy');
-            document.body.removeChild(textArea);
-            toast.success(successMessage);
-        } catch (err) {
-            toast.error("Failed to copy text automatically.");
-        }
-    };
-
     const fetchData = useCallback(async () => {
         setLoading(true);
         try {
@@ -98,7 +91,7 @@ const RepositoryControl: React.FC<RepositoryControlProps> = ({
             setLoadFailed(false);
             setRepos(ghRes.data || []);
             setRegisteredRepos(apiRes.data?.repositories || []);
-            
+
             if ((ghRes.data || []).length > 0 && !selectedRepoFullName) {
                 setSelectedRepoFullName(ghRes.data[0].full_name);
             }
@@ -120,7 +113,7 @@ const RepositoryControl: React.FC<RepositoryControlProps> = ({
             setImpersonatedPermissions(null);
             return;
         }
-        
+
         (async () => {
             try {
                 const res = await apiClient.get(`/admin/permissions/${impersonatingUser.id}`);
@@ -135,7 +128,7 @@ const RepositoryControl: React.FC<RepositoryControlProps> = ({
     const filteredRegisteredRepos = useMemo(() => {
         if (!impersonatingUser) return registeredRepos;
         if (!impersonatedPermissions) return [];
-        
+
         const allowedPins = impersonatedPermissions.granularAllow?.maintenancePins || [];
         return registeredRepos.filter(r => allowedPins.includes(r.servx_pin));
     }, [registeredRepos, impersonatingUser, impersonatedPermissions]);
@@ -154,12 +147,12 @@ const RepositoryControl: React.FC<RepositoryControlProps> = ({
     useEffect(() => {
         const registeredData = filteredRegisteredRepos.find(r => r.github_repo_full_name === selectedRepoFullName);
         if (!registeredData?.servx_pin) return;
-        
+
         setVerificationStatus(registeredData.verification_status || 'PENDING');
-        
+
         const sseUrl = `${apiClient.defaults.baseURL}/verify/status/${registeredData.servx_pin}`;
         const eventSource = new EventSource(sseUrl);
-        
+
         eventSource.onmessage = (e) => {
             try {
                 const data = JSON.parse(e.data);
@@ -170,7 +163,7 @@ const RepositoryControl: React.FC<RepositoryControlProps> = ({
                 console.error("SSE parse error", err);
             }
         };
-        
+
         return () => eventSource.close();
     }, [filteredRegisteredRepos, selectedRepoFullName]);
 
@@ -184,7 +177,7 @@ const RepositoryControl: React.FC<RepositoryControlProps> = ({
                 githubRepoId: repo.id,
                 githubRepoFullName: repo.full_name
             });
-            toast.success("Kill Switch Initialized Successfully");
+            toast.success("Maintenance switch set up");
             await fetchData();
         } catch (err: any) {
             toast.error(err.response?.data?.message || "Failed to register repository.");
@@ -210,185 +203,148 @@ const RepositoryControl: React.FC<RepositoryControlProps> = ({
 
     const activeRepo = repos.find(r => r.full_name === selectedRepoFullName);
     const registeredData = filteredRegisteredRepos.find(r => r.github_repo_full_name === selectedRepoFullName);
+    const maintenanceOn = !!registeredData?.is_maintenance;
+    const locked = verificationStatus !== 'VERIFIED';
 
     return (
-        <div className="bg-white border border-slate-100 shadow-[0_4px_24px_rgba(0,0,0,0.02)] rounded-2xl p-6 md:p-8 flex flex-col w-full h-fit min-w-0">
-             {impersonatingUser && (
-                <div className="mb-6 flex items-center justify-between gap-4 rounded-xl bg-purple-50 border border-purple-100/60 px-4 py-3 text-purple-700 animate-pulse">
-                    <div className="flex items-center gap-3">
-                        <Fingerprint className="h-5 w-5 text-purple-600" />
-                        <div className="flex flex-col">
-                            <span className="text-xs font-extrabold text-slate-700">Previewing repositories for {impersonatingUser.name}</span>
-                            <span className="text-[9px] text-purple-500 font-bold uppercase tracking-wider">{filteredRegisteredRepos.length} in their maintenance list. You are still signed in as yourself.</span>
+        <Panel
+            title="Repository Control & Maintenance"
+            description="Switch a repository's app in or out of maintenance mode through the ServX SDK."
+            className="h-fit"
+        >
+            <div className="flex flex-col gap-5">
+                {impersonatingUser && (
+                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-sm border border-note/50 bg-note/10 px-3 py-2.5 text-note">
+                        <div className="flex min-w-0 items-start gap-3">
+                            <Fingerprint className="mt-0.5 h-4 w-4 shrink-0" />
+                            <div className="min-w-0">
+                                <p className="text-sm font-semibold">Previewing repositories for {impersonatingUser.name}</p>
+                                <p className="text-[13px]">{filteredRegisteredRepos.length} in their maintenance list. You are still signed in as yourself.</p>
+                            </div>
                         </div>
+                        <Button size="sm" variant="outline" onClick={onStopImpersonating}>
+                            Exit Preview
+                        </Button>
                     </div>
-                    <Button 
-                        size="sm" 
-                        variant="outline" 
-                        onClick={onStopImpersonating}
-                        className="h-8 text-xs font-bold text-purple-600 bg-white hover:bg-purple-50 border-purple-200"
-                    >
-                        Exit Preview
-                    </Button>
-                </div>
-             )}
+                )}
 
-             <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-8">
-                <div>
-                    <div className="flex items-center gap-2 text-slate-400 text-[10px] font-bold font-mono uppercase tracking-widest mb-1.5">
-                        <ShieldAlert className="w-4 h-4 text-emerald-500" />
-                        Control Plane Layer
-                    </div>
-                    <h2 className="text-2xl font-extrabold tracking-tight text-slate-800">
-                        Repository Control & Maintenance
-                    </h2>
-                </div>
-            </div>
-
-            <div className="flex flex-col lg:flex-row gap-8">
-                {/* Repository Selector */}
-                <div className="w-full lg:w-1/3 flex flex-col gap-3">
-                    <label className="text-xs font-bold text-slate-500 uppercase tracking-wider font-mono">Target Repository</label>
+                {/* Repository selector */}
+                <div className="flex max-w-md flex-col gap-1.5">
+                    <Caps>Target repository</Caps>
                     <DropdownMenu>
                         <DropdownMenuTrigger asChild>
                             <button
+                                type="button"
                                 disabled={loading}
-                                className="flex items-center gap-2.5 px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 text-black hover:bg-slate-100 transition-all focus:outline-none focus:ring-2 focus:ring-emerald-500/20 w-full justify-between"
+                                className="flex h-10 w-full items-center justify-between gap-2 rounded-md border border-input bg-card px-3 text-left text-sm transition-colors hover:border-line-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
                             >
                                 {loading ? (
-                                    <span className="flex items-center gap-2 text-sm text-slate-500">
-                                        <Loader2 className="w-4 h-4 animate-spin" /> Loading...
+                                    <span className="flex items-center gap-2 text-muted-foreground">
+                                        <Loader2 className="h-4 w-4 animate-spin" /> Loading...
                                     </span>
                                 ) : activeRepo ? (
-                                    <span className="font-semibold text-sm truncate">{activeRepo.full_name}</span>
+                                    <span className="truncate font-mono text-[12px]">{activeRepo.full_name}</span>
                                 ) : (
-                                    <span className="text-sm text-slate-500">Select a repository</span>
+                                    <span className="text-muted-foreground">Select a repository</span>
                                 )}
-                                <ChevronDown className="w-4 h-4 text-slate-400" />
+                                <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />
                             </button>
                         </DropdownMenuTrigger>
-                        <DropdownMenuContent align="start" className="w-[var(--radix-dropdown-menu-trigger-width)] max-h-[240px] overflow-y-auto bg-white border border-slate-200 shadow-xl p-1.5 rounded-xl scrollbar-thin scrollbar-thumb-slate-100">
+                        <DropdownMenuContent align="start" className="max-h-[240px] w-[var(--radix-dropdown-menu-trigger-width)] overflow-y-auto">
                             {(!impersonatingUser ? repos : repos.filter(r => filteredRegisteredRepos.some(fr => fr.github_repo_full_name === r.full_name))).map(r => (
                                 <DropdownMenuRadioItem
                                     key={r.id}
                                     value={r.full_name}
                                     onClick={() => setSelectedRepoFullName(r.full_name)}
-                                    className="cursor-pointer font-medium px-3 py-2 text-sm hover:bg-slate-50 rounded-lg truncate"
+                                    className="cursor-pointer truncate font-mono text-[12px]"
                                 >
                                     {r.full_name}
                                 </DropdownMenuRadioItem>
                             ))}
                         </DropdownMenuContent>
                     </DropdownMenu>
-
-                    {registeredData && (
-                        <div className="mt-4 flex flex-col gap-3 bg-slate-50/50 p-4 rounded-xl border border-slate-100">
-                            <h5 className="text-[10px] font-bold text-slate-500 uppercase tracking-widest font-mono mb-1">E2E Verification Status</h5>
-                            
-                            <div className="flex flex-col gap-3">
-                                <div className="flex items-center gap-3">
-                                    {['AUTH_OK', 'ENV_OK', 'VERIFIED'].includes(verificationStatus) ? (
-                                        <CheckCircle2 className="w-5 h-5 text-emerald-500 flex-shrink-0" />
-                                    ) : verificationStatus === 'PENDING' ? (
-                                        <Loader2 className="w-5 h-5 text-indigo-500 animate-spin flex-shrink-0" />
-                                    ) : (
-                                        <Circle className="w-5 h-5 text-slate-300 flex-shrink-0" />
-                                    )}
-                                    <span className={`text-xs font-semibold transition-colors duration-300 ${['AUTH_OK', 'ENV_OK', 'VERIFIED'].includes(verificationStatus) ? 'text-slate-700' : verificationStatus === 'PENDING' ? 'text-indigo-600' : 'text-slate-400'}`}>CLI Authenticated</span>
-                                </div>
-                                <div className="flex items-center gap-3">
-                                    {['ENV_OK', 'VERIFIED'].includes(verificationStatus) ? (
-                                        <CheckCircle2 className="w-5 h-5 text-emerald-500 flex-shrink-0" />
-                                    ) : verificationStatus === 'AUTH_OK' ? (
-                                        <Loader2 className="w-5 h-5 text-indigo-500 animate-spin flex-shrink-0" />
-                                    ) : (
-                                        <Circle className="w-5 h-5 text-slate-300 flex-shrink-0" />
-                                    )}
-                                    <span className={`text-xs font-semibold transition-colors duration-300 ${['ENV_OK', 'VERIFIED'].includes(verificationStatus) ? 'text-slate-700' : verificationStatus === 'AUTH_OK' ? 'text-indigo-600' : 'text-slate-400'}`}>Environment Scanned</span>
-                                </div>
-                                <div className="flex items-center gap-3">
-                                    {verificationStatus === 'VERIFIED' ? (
-                                        <CheckCircle2 className="w-5 h-5 text-emerald-500 flex-shrink-0" />
-                                    ) : verificationStatus === 'ENV_OK' ? (
-                                        <Loader2 className="w-5 h-5 text-indigo-500 animate-spin flex-shrink-0" />
-                                    ) : (
-                                        <Circle className="w-5 h-5 text-slate-300 flex-shrink-0" />
-                                    )}
-                                    <span className={`text-xs font-semibold transition-colors duration-300 ${verificationStatus === 'VERIFIED' ? 'text-slate-700' : verificationStatus === 'ENV_OK' ? 'text-indigo-600' : 'text-slate-400'}`}>Connection Tested</span>
-                                </div>
-                            </div>
-                        </div>
-                    )}
                 </div>
 
-                {/* Status & Actions */}
-                <div className="w-full lg:w-2/3">
-                    {loading ? (
-                        <div className="h-full w-full rounded-xl bg-slate-50 animate-pulse border border-slate-100 min-h-[120px]"></div>
-                    ) : loadFailed ? (
-                         <div className="h-full w-full rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-center min-h-[120px] text-slate-500 text-sm font-medium">
-                            Could not load your repositories.
-                         </div>
-                    ) : !activeRepo ? (
-                         <div className="h-full w-full rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-center min-h-[120px] text-slate-400 text-sm font-medium">
-                            Please select a valid GitHub repository.
-                         </div>
-                    ) : !registeredData && impersonatingUser ? (
-                         <div className="h-full w-full rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-center min-h-[120px] text-slate-500 text-sm font-medium">
-                            {activeRepo.full_name} is not in this person's maintenance list.
-                         </div>
-                    ) : !registeredData ? (
-                        <div className="h-full w-full rounded-xl bg-amber-50/50 border border-amber-100 p-6 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-                            <div>
-                                <h4 className="font-bold text-slate-800 flex items-center gap-2">
-                                    <Lock className="w-4 h-4 text-amber-500" />
-                                    Not Connected
-                                </h4>
-                                <p className="text-xs text-slate-500 mt-1 max-w-md">
-                                    This repository is not yet bound to the ServX Control Plane. Initialize the Kill Switch to securely generate a PIN and enable remote SDK maintenance controls.
-                                </p>
-                            </div>
-                            <Button 
-                                onClick={handleRegister} 
-                                disabled={registering}
-                                className="bg-amber-500 hover:bg-amber-600 text-white font-bold tracking-wide shadow-md shadow-amber-500/20"
-                            >
-                                {registering ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Key className="w-4 h-4 mr-2" />}
-                                Initialize Kill Switch
-                            </Button>
-                        </div>
+                {/* Status and actions */}
+                {loading ? (
+                    <Skeleton className="h-28 w-full" />
+                ) : loadFailed ? (
+                    <EmptySheet icon={AlertTriangle} title="Could not load your repositories." />
+                ) : !activeRepo ? (
+                    repos.length === 0 ? (
+                        <EmptySheet
+                            icon={Search}
+                            title="No GitHub repositories to pick from."
+                            action={
+                                <Button asChild size="sm" variant="outline">
+                                    <Link to="/github">Open GitHub</Link>
+                                </Button>
+                            }
+                        >
+                            Connect GitHub, or reconnect it if its access has expired, then come back to set up a maintenance switch.
+                        </EmptySheet>
                     ) : (
-                        <div className={`h-full w-full rounded-xl border p-6 flex flex-col gap-5 transition-all duration-300 ${registeredData.is_maintenance ? 'bg-red-50 border-red-200' : 'bg-emerald-50/50 border-emerald-100'}`}>
-                            {/* Top row with status header text and toggle switch side-by-side */}
-                            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 w-full">
-                                <div>
-                                    <h4 className={`font-extrabold text-sm flex items-center gap-2 ${registeredData.is_maintenance ? 'text-red-700' : 'text-emerald-700'}`}>
-                                        <Power className="w-4 h-4" />
-                                        {registeredData.is_maintenance ? 'MAINTENANCE MODE ACTIVE' : 'MAINTENANCE MODE OFF'}
-                                    </h4>
-                                    <p className={`text-xs mt-1 ${registeredData.is_maintenance ? 'text-red-500/80' : 'text-emerald-600/80'}`}>
-                                        SDK instances running on client devices will {registeredData.is_maintenance ? 'be blocked entirely' : 'run normally'}.
+                        <EmptySheet icon={Search} title="Pick a repository to see its maintenance switch.">
+                            Choose one of your GitHub repositories above.
+                        </EmptySheet>
+                    )
+                ) : !registeredData && impersonatingUser ? (
+                    <EmptySheet icon={Lock} title={`${activeRepo.full_name} is not in this person's maintenance list.`} />
+                ) : !registeredData ? (
+                    <EmptySheet
+                        icon={Lock}
+                        title="Not set up yet"
+                        action={
+                            <Button onClick={handleRegister} disabled={registering}>
+                                {registering ? <Loader2 className="h-4 w-4 animate-spin" /> : <Key className="h-4 w-4" />}
+                                Set up maintenance switch
+                            </Button>
+                        }
+                    >
+                        Create a PIN for this repository. Your app uses it, through <code className="font-mono text-[12px]">@servx/react</code>, to show a maintenance screen when you switch it on here.
+                    </EmptySheet>
+                ) : (
+                    <>
+                        {/* The signature control: calm when off, redline when on */}
+                        <div
+                            className={cn(
+                                'relative overflow-hidden rounded-md border-2 transition-colors duration-150',
+                                maintenanceOn ? 'border-redline bg-redline/10' : 'border-border bg-card',
+                            )}
+                        >
+                            {maintenanceOn && (
+                                <span aria-hidden className="hatch pointer-events-none absolute inset-x-0 top-0 h-2 text-redline/70" />
+                            )}
+                            <div className={cn('flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between', maintenanceOn && 'pt-5')}>
+                                <div className="min-w-0" aria-live="polite">
+                                    <h3 className={cn('flex items-center gap-2 text-lg font-semibold', maintenanceOn ? 'text-redline' : 'text-foreground')}>
+                                        <Power className="h-5 w-5 shrink-0" />
+                                        {maintenanceOn ? 'Maintenance on' : 'Maintenance off'}
+                                    </h3>
+                                    <p className={cn('mt-1 text-sm', maintenanceOn ? 'text-redline' : 'text-muted-foreground')}>
+                                        SDK instances running on client devices will {maintenanceOn ? 'be blocked entirely' : 'run normally'}.
                                     </p>
                                 </div>
 
-                                <div className="flex items-center gap-3 bg-white px-4 py-2.5 rounded-xl border border-slate-200/60 shadow-sm flex-shrink-0">
-                                    <div className="flex flex-col items-start sm:items-end">
-                                        <span className="text-xs font-bold text-slate-800">Master Toggle</span>
-                                        <span className="text-[10px] text-slate-400 font-mono uppercase tracking-widest leading-none">Kill Switch</span>
+                                <div className="flex shrink-0 items-center gap-3 self-start rounded-sm border bg-background px-3 py-2 sm:self-center">
+                                    <div className="flex flex-col">
+                                        <span className="text-sm font-medium">Master Toggle</span>
+                                        <Caps className="leading-none">Maintenance switch</Caps>
                                     </div>
                                     <TooltipProvider>
                                         <Tooltip>
                                             <TooltipTrigger asChild>
                                                 <div className="inline-flex">
-                                                    <Switch 
+                                                    <Switch
+                                                        aria-label="Maintenance mode"
                                                         checked={registeredData.is_maintenance}
                                                         onCheckedChange={() => handleToggleMaintenance(registeredData.servx_pin, registeredData.is_maintenance)}
-                                                        disabled={toggling || verificationStatus !== 'VERIFIED'}
-                                                        className={`${registeredData.is_maintenance ? 'data-[state=checked]:bg-red-500' : 'data-[state=unchecked]:bg-emerald-400'}`}
+                                                        disabled={toggling || locked}
+                                                        className="data-[state=checked]:border-redline data-[state=checked]:bg-redline"
                                                     />
                                                 </div>
                                             </TooltipTrigger>
-                                            {verificationStatus !== 'VERIFIED' && (
+                                            {locked && (
                                                 <TooltipContent>
                                                     <p>Pending E2E Verification Handshake</p>
                                                 </TooltipContent>
@@ -397,74 +353,67 @@ const RepositoryControl: React.FC<RepositoryControlProps> = ({
                                     </TooltipProvider>
                                 </div>
                             </div>
-
-                            {/* PIN Badge below the status */}
-                            <div className="flex items-center gap-2 bg-white/60 px-3 py-1.5 rounded-lg border border-white/40 w-fit backdrop-blur-sm">
-                                <Key className="w-3.5 h-3.5 text-slate-400" />
-                                <span className="text-xs font-mono font-bold text-slate-700">PIN:</span>
-                                <code className="text-xs font-mono font-extrabold text-indigo-600 select-all">{registeredData.servx_pin}</code>
-                            </div>
-
-                            {/* Stacked Code snippets widgets (above/below each other!) */}
-                            <div className="flex flex-col gap-3 w-full mt-1">
-                                {/* Raw Env Variable Widget */}
-                                <div className="flex items-center justify-between gap-3 bg-white/70 backdrop-blur-sm border border-slate-200/80 rounded-xl px-4 py-2.5 w-full shadow-sm hover:border-slate-300 transition-all duration-200 group">
-                                    <div className="flex flex-col min-w-0">
-                                        <span className="text-[9px] font-bold text-slate-400 font-mono uppercase tracking-wider">Env Configuration</span>
-                                        <code className="text-xs font-mono font-bold text-slate-700 truncate select-all">
-                                            NEXT_PUBLIC_SERVX_PIN={registeredData.servx_pin}
-                                            <br />
-                                            VITE_SERVX_PIN={registeredData.servx_pin}
-                                        </code>
-                                    </div>
-                                    <button
-                                        onClick={() => handleCopyToClipboard(`NEXT_PUBLIC_SERVX_PIN=${registeredData.servx_pin}\nVITE_SERVX_PIN=${registeredData.servx_pin}`, "Copied environment variables!")}
-                                        className="p-1.5 rounded-lg hover:bg-slate-100/80 active:bg-slate-200/80 text-slate-400 hover:text-slate-700 transition-colors flex-shrink-0 focus:outline-none focus:ring-2 focus:ring-slate-400/20"
-                                        title="Copy Env String"
-                                    >
-                                        <Copy className="w-3.5 h-3.5" />
-                                    </button>
-                                </div>
-
-                                {/* Local CLI Command Widget */}
-                                <div className="flex items-center justify-between gap-3 bg-white/70 backdrop-blur-sm border border-slate-200/80 rounded-xl px-4 py-2.5 w-full shadow-sm hover:border-slate-300 transition-all duration-200 group">
-                                    <div className="flex flex-col min-w-0">
-                                        <span className="text-[9px] font-bold text-slate-400 font-mono uppercase tracking-wider">CLI Initialize</span>
-                                        <code className="text-xs font-mono font-bold text-slate-700 truncate select-all">
-                                            npx @servx/cli init --key={registeredData.servx_pin}
-                                        </code>
-                                    </div>
-                                    <button
-                                        onClick={() => handleCopyToClipboard(`npx @servx/cli init --key=${registeredData.servx_pin}`, "Copied CLI command string!")}
-                                        className="p-1.5 rounded-lg hover:bg-slate-100/80 active:bg-slate-200/80 text-slate-400 hover:text-slate-700 transition-colors flex-shrink-0 focus:outline-none focus:ring-2 focus:ring-slate-400/20"
-                                        title="Copy CLI Command"
-                                    >
-                                        <Copy className="w-3.5 h-3.5" />
-                                    </button>
-                                </div>
-
-                                {/* React SDK Package Widget */}
-                                <div className="flex items-center justify-between gap-3 bg-white/70 backdrop-blur-sm border border-slate-200/80 rounded-xl px-4 py-2.5 w-full shadow-sm hover:border-slate-300 transition-all duration-200 group">
-                                    <div className="flex flex-col min-w-0">
-                                        <span className="text-[9px] font-bold text-slate-400 font-mono uppercase tracking-wider">React SDK Install</span>
-                                        <code className="text-xs font-mono font-bold text-slate-700 truncate select-all">
-                                            npm install @servx/react
-                                        </code>
-                                    </div>
-                                    <button
-                                        onClick={() => handleCopyToClipboard(`npm install @servx/react`, "Copied React SDK install command!")}
-                                        className="p-1.5 rounded-lg hover:bg-slate-100/80 active:bg-slate-200/80 text-slate-400 hover:text-slate-700 transition-colors flex-shrink-0 focus:outline-none focus:ring-2 focus:ring-slate-400/20"
-                                        title="Copy React SDK Install Command"
-                                    >
-                                        <Copy className="w-3.5 h-3.5" />
-                                    </button>
-                                </div>
-                            </div>
+                            {locked && (
+                                <p className="border-t px-4 py-2 text-[13px] text-muted-foreground">
+                                    Pending E2E verification handshake. The switch unlocks once the CLI has connected this repository.
+                                </p>
+                            )}
                         </div>
-                    )}
-                </div>
+
+                        {/* Connection test: the CLI handshake */}
+                        <div>
+                            <h3 className="mb-2 text-sm font-semibold">E2E Verification Status</h3>
+                            <ul className="grid divide-y rounded-sm border sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+                                {VERIFY_STEPS.map((step) => {
+                                    const done = step.done.includes(verificationStatus);
+                                    const active = verificationStatus === step.active;
+                                    return (
+                                        <li key={step.label} className="flex items-center gap-2.5 px-3 py-2.5">
+                                            {done ? (
+                                                <CheckCircle2 className="h-4 w-4 shrink-0 text-approved" />
+                                            ) : active ? (
+                                                <Loader2 className="h-4 w-4 shrink-0 animate-spin text-hold" />
+                                            ) : (
+                                                <Circle className="h-4 w-4 shrink-0 text-muted-foreground" />
+                                            )}
+                                            <span className={cn('min-w-0 flex-1 text-sm', !done && !active && 'text-muted-foreground')}>{step.label}</span>
+                                            <span className="font-mono text-[11px] text-muted-foreground">{done ? 'done' : active ? 'checking' : 'waiting'}</span>
+                                        </li>
+                                    );
+                                })}
+                            </ul>
+                        </div>
+
+                        {/* PIN and setup snippets */}
+                        <div className="flex flex-col gap-3 border-t pt-5">
+                            <div className="flex flex-wrap items-center gap-2">
+                                <Key className="h-4 w-4 text-muted-foreground" />
+                                <Caps>PIN</Caps>
+                                <code className="select-all rounded-sm border bg-secondary px-1.5 py-0.5 font-mono text-[12px] font-semibold">{registeredData.servx_pin}</code>
+                            </div>
+                            <CodeLine
+                                label="Env Configuration"
+                                text={`NEXT_PUBLIC_SERVX_PIN=${registeredData.servx_pin}\nVITE_SERVX_PIN=${registeredData.servx_pin}`}
+                                message="Copied environment variables!"
+                                copyLabel="Copy Env String"
+                            />
+                            <CodeLine
+                                label="CLI Initialize"
+                                text={`npx @servx/cli init --key=${registeredData.servx_pin}`}
+                                message="Copied CLI command string!"
+                                copyLabel="Copy CLI Command"
+                            />
+                            <CodeLine
+                                label="React SDK Install"
+                                text="npm install @servx/react"
+                                message="Copied React SDK install command!"
+                                copyLabel="Copy React SDK Install Command"
+                            />
+                        </div>
+                    </>
+                )}
             </div>
-        </div>
+        </Panel>
     );
 };
 
@@ -474,11 +423,6 @@ interface UserCRMProps {
     onStartImpersonate: (user: { id: string; email: string; name: string }) => void;
     onStopImpersonate: () => void;
 }
-
-const formatNameFromEmail = (email: string) => {
-    const parts = email.split('@')[0].split('.');
-    return parts.map(p => p.charAt(0).toUpperCase() + p.slice(1)).join(' ');
-};
 
 const UserCRM: React.FC<UserCRMProps> = ({
     impersonatingUser,
@@ -493,91 +437,68 @@ const UserCRM: React.FC<UserCRMProps> = ({
     };
 
     return (
-        <div className="bg-transparent relative overflow-hidden h-full flex flex-col w-full">
-            <div className="p-6 border-b border-slate-100 bg-slate-50/50 flex items-center justify-between">
-                <div className="flex items-center gap-3 text-slate-800">
-                    <div className="p-2 rounded-xl bg-purple-50 text-purple-500 border border-purple-100/50">
-                        <Fingerprint className="w-5 h-5" />
-                    </div>
-                    <div>
-                        <h3 className="text-lg font-bold tracking-tight">Access Preview</h3>
-                        <p className="text-xs text-slate-400">See which repositories are in a teammate's maintenance list</p>
-                    </div>
+        <Panel
+            title="Access Preview"
+            description="See which repositories are in a teammate's maintenance list"
+            actions={<Badge variant="outline">Admin only</Badge>}
+            bodyClassName="p-0"
+        >
+            {isLoading ? (
+                <div className="flex flex-col gap-3 p-4">
+                    <Skeleton className="h-4 w-2/3" />
+                    <Skeleton className="h-4 w-1/2" />
+                    <p className="text-[13px] text-muted-foreground">Fetching active team list...</p>
                 </div>
-                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-purple-50 text-purple-600 border border-purple-100 uppercase tracking-widest font-mono">
-                    ADMIN ONLY
-                </span>
-            </div>
-            
-            <div className="p-4 flex-1 overflow-y-auto scrollbar-thin scrollbar-thumb-slate-200">
-                {isLoading ? (
-                    <div className="space-y-3 py-6 text-center animate-pulse">
-                        <div className="h-4 bg-slate-100 rounded-full w-2/3 mx-auto"></div>
-                        <div className="h-4 bg-slate-100 rounded-full w-1/2 mx-auto"></div>
-                        <p className="text-xs text-slate-400 font-semibold">Fetching active team list...</p>
-                    </div>
-                ) : admins.length === 0 ? (
-                    <div className="py-10 text-center flex flex-col items-center justify-center gap-2.5">
-                        <div className="p-2.5 rounded-full bg-slate-50 border border-slate-100 text-slate-400">
-                            <ShieldX className="w-5 h-5" />
-                        </div>
-                        <div className="space-y-1">
-                            <h4 className="text-xs font-bold text-slate-700">No Teammates</h4>
-                            <p className="text-[11px] text-slate-400 max-w-[200px] leading-normal font-medium mx-auto">
-                                Invite teammates under Team &amp; Access Management first.
-                            </p>
-                        </div>
-                    </div>
-                ) : (
-                    <div className="space-y-2">
-                        {admins.map((u) => {
-                            const name = formatNameFromEmail(u.email);
-                            const roleDisplay = u.role.charAt(0).toUpperCase() + u.role.slice(1);
-                            const isCurrentImpersonating = impersonatingUser?.id === u.id;
-                            return (
-                                <div key={u.id} className="group flex items-center justify-between p-3.5 rounded-xl hover:bg-slate-50/50 border border-transparent hover:border-slate-100 transition-all duration-200">
-                                    <div className="flex items-center gap-3 min-w-0">
-                                        <Avatar className="h-10 w-10 border border-slate-100 shadow-sm flex-shrink-0">
-                                            <AvatarFallback className="bg-purple-50 text-purple-600 text-xs font-bold font-mono">
-                                                {name.substring(0, 2).toUpperCase()}
-                                            </AvatarFallback>
-                                        </Avatar>
-                                        <div className="min-w-0">
-                                            <p className="text-sm font-bold text-slate-800 group-hover:text-purple-600 transition-colors truncate">{name}</p>
-                                            <div className="flex items-center gap-2 truncate">
-                                                <span className="text-xs text-slate-400 font-medium truncate">{u.email}</span>
-                                                <span className="text-[10px] text-slate-300 font-bold">•</span>
-                                                <span className={`inline-flex items-center px-1.5 py-0.2 rounded text-[9px] font-bold ${
-                                                    u.role === 'owner' ? 'bg-red-50 text-red-600' : u.role === 'editor' ? 'bg-blue-50 text-blue-600' : 'bg-slate-100 text-slate-600'
-                                                }`}>
-                                                    {roleDisplay}
-                                                </span>
-                                            </div>
+            ) : admins.length === 0 ? (
+                <div className="p-4">
+                    <EmptySheet icon={ShieldX} title="No Teammates">
+                        Invite teammates under Administration first.
+                    </EmptySheet>
+                </div>
+            ) : (
+                <ul>
+                    {admins.map((u) => {
+                        const name = personName(u.email, u.name);
+                        const roleDisplay = u.role.charAt(0).toUpperCase() + u.role.slice(1);
+                        const isCurrentImpersonating = impersonatingUser?.id === u.id;
+                        return (
+                            <li
+                                key={u.id}
+                                className={cn(
+                                    'flex items-center justify-between gap-3 border-b px-4 py-2.5 last:border-b-0',
+                                    isCurrentImpersonating && 'bg-accent',
+                                )}
+                            >
+                                <div className="flex min-w-0 items-center gap-3">
+                                    <ProfilePhoto src={u.avatarUrl} alt="" label={name} className="h-8 w-8" />
+                                    <div className="min-w-0">
+                                        <p className="truncate text-sm font-medium">{name}</p>
+                                        <div className="flex items-center gap-2">
+                                            <span className="truncate font-mono text-[11px] text-muted-foreground">{u.email}</span>
+                                            <Badge variant={u.role === 'owner' ? 'default' : 'secondary'}>{roleDisplay}</Badge>
                                         </div>
                                     </div>
-                                    <Button 
-                                        size="sm" 
-                                        variant={isCurrentImpersonating ? "default" : "outline"} 
-                                        onClick={() => {
-                                            if (isCurrentImpersonating) {
-                                                onStopImpersonate();
-                                            } else {
-                                                handleImpersonate(u.id, u.email, name);
-                                            }
-                                        }}
-                                        className={`h-8 text-xs font-semibold transition-all ml-2 flex-shrink-0 ${
-                                            isCurrentImpersonating ? "bg-purple-600 hover:bg-purple-700 text-white border-purple-600 shadow-md shadow-purple-600/20 animate-pulse" : "hover:bg-purple-50 hover:text-purple-600 hover:border-purple-200"
-                                        }`}
-                                    >
-                                        {isCurrentImpersonating ? "Stop" : "Preview"}
-                                    </Button>
                                 </div>
-                            );
-                        })}
-                    </div>
-                )}
-            </div>
-        </div>
+                                <Button
+                                    size="sm"
+                                    variant={isCurrentImpersonating ? "default" : "outline"}
+                                    onClick={() => {
+                                        if (isCurrentImpersonating) {
+                                            onStopImpersonate();
+                                        } else {
+                                            handleImpersonate(u.id, u.email, name);
+                                        }
+                                    }}
+                                    className="shrink-0"
+                                >
+                                    {isCurrentImpersonating ? "Stop" : "Preview"}
+                                </Button>
+                            </li>
+                        );
+                    })}
+                </ul>
+            )}
+        </Panel>
     );
 };
 
@@ -593,30 +514,31 @@ const TargetSelect = ({ options, value, onChange, placeholder, disabled }: any) 
     const dropdownContent = open ? (
         <>
             <div className="fixed inset-0 z-[100]" onClick={() => { onOpenChange(false); setSearchQuery(''); }} />
-            <div 
-                className="fixed z-[101] w-full max-w-sm bg-white rounded-xl shadow-2xl border border-gray-100 overflow-hidden flex flex-col transform origin-top animate-in fade-in zoom-in-95 duration-200"
+            <div
+                className="fixed z-[101] flex w-full max-w-sm origin-top flex-col overflow-hidden rounded-md border bg-popover text-popover-foreground shadow-float animate-in fade-in zoom-in-95 duration-150"
                 style={{
                     top: buttonRef.current ? buttonRef.current.getBoundingClientRect().bottom + 8 : 0,
                     left: buttonRef.current ? buttonRef.current.getBoundingClientRect().left : 0,
                     width: buttonRef.current ? buttonRef.current.getBoundingClientRect().width : 'auto',
                 }}
             >
-                <div className="p-3 border-b border-gray-100 bg-gray-50/50">
+                <div className="border-b p-2">
                     <div className="relative flex items-center">
-                        <Search className="w-4 h-4 text-gray-400 absolute left-3" />
-                        <input
+                        <Search className="absolute left-3 h-4 w-4 text-muted-foreground" />
+                        <Input
                             autoFocus
                             type="text"
                             placeholder="Search targets..."
+                            aria-label="Search targets"
                             value={searchQuery}
                             onChange={e => setSearchQuery(e.target.value)}
-                            className="w-full pl-9 pr-4 py-2 bg-white border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                            className="pl-9"
                         />
                     </div>
                 </div>
-                <div className="max-h-[240px] overflow-y-auto p-1.5 flex flex-col gap-0.5">
+                <div className="flex max-h-[240px] flex-col overflow-y-auto p-1">
                     {filteredOptions.length === 0 ? (
-                        <div className="p-4 text-center text-sm text-gray-500 font-medium">
+                        <div className="p-4 text-center text-sm text-muted-foreground">
                             {options.length === 0 ? 'No options available' : 'No matches found'}
                         </div>
                     ) : (
@@ -625,10 +547,16 @@ const TargetSelect = ({ options, value, onChange, placeholder, disabled }: any) 
                                 key={opt.id ? `${opt.id}-${index}` : index}
                                 type="button"
                                 onClick={() => { onChange(opt.id); onOpenChange(false); setSearchQuery(''); }}
-                                className={`w-full px-4 py-3 text-left text-base hover:bg-gray-50 transition-colors flex items-center gap-3 ${value === opt.id ? 'bg-blue-50 text-blue-600' : 'text-black'}`}
+                                className={cn(
+                                    'flex w-full items-center gap-3 rounded-sm px-3 py-2 text-left text-sm transition-colors hover:bg-accent/60',
+                                    value === opt.id && 'bg-accent',
+                                )}
                             >
-                                <span className={`w-5 h-5 rounded border flex items-center justify-center flex-shrink-0 ${value === opt.id ? 'bg-blue-500 border-blue-500' : 'border-gray-300'}`}>
-                                    {value === opt.id && <Check className="w-3 h-3 text-white" />}
+                                <span className={cn(
+                                    'grid h-4 w-4 shrink-0 place-items-center rounded-[2px] border',
+                                    value === opt.id ? 'border-primary bg-primary text-primary-foreground' : 'border-line-strong',
+                                )}>
+                                    {value === opt.id && <Check className="h-3 w-3" />}
                                 </span>
                                 <span className="truncate">{opt.label}</span>
                             </button>
@@ -646,17 +574,15 @@ const TargetSelect = ({ options, value, onChange, placeholder, disabled }: any) 
                 type="button"
                 disabled={disabled}
                 onClick={() => { onOpenChange(!open); if (!open) setSearchQuery(''); }}
-                className={`
-                    w-full min-w-0 px-4 py-3 text-left text-base rounded-lg
-                    bg-white border transition-all duration-200
-                    flex items-center justify-between gap-2
-                    ${open ? 'border-blue-500 shadow-[0_0_0_1px_rgba(59,130,246,0.5)]' : 'border-gray-200'}
-                    ${selectedLabel ? 'text-black' : 'text-gray-500'}
-                    hover:border-gray-300 focus:outline-none focus:border-blue-500 focus:shadow-[0_0_0_1px_rgba(59,130,246,0.5)]
-                `}
+                className={cn(
+                    'flex h-10 w-full min-w-0 items-center justify-between gap-2 rounded-md border bg-card px-3 text-left text-sm transition-colors',
+                    'hover:border-line-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50',
+                    open ? 'border-foreground' : 'border-input',
+                    !selectedLabel && 'text-muted-foreground',
+                )}
             >
-                <span className="truncate text-sm">{selectedLabel || placeholder}</span>
-                <ChevronDown className={`w-4 h-4 flex-shrink-0 text-gray-400 transition-transform ${open ? 'rotate-180' : ''}`} />
+                <span className="truncate">{selectedLabel || placeholder}</span>
+                <ChevronDown className={cn('h-4 w-4 shrink-0 text-muted-foreground transition-transform', open && 'rotate-180')} />
             </button>
             {typeof document !== 'undefined' && document.body && createPortal(dropdownContent, document.body)}
         </div>
@@ -762,18 +688,13 @@ const TaskExecutor = () => {
     };
 
     return (
-        <div className="bg-white border border-slate-100 shadow-[0_4px_24px_rgba(0,0,0,0.02)] hover:shadow-[0_8px_30px_rgba(0,0,0,0.05)] transition-all duration-300 relative overflow-hidden rounded-2xl p-6 flex flex-col gap-4 flex-shrink-0 h-fit">
-            <div className="flex items-center gap-3 mb-2">
-                <div className="p-2 rounded-xl bg-amber-50 text-amber-500 border border-amber-100/50">
-                    <Zap className="w-5 h-5 fill-amber-50" />
-                </div>
-                <div>
-                    <h3 className="text-lg font-bold tracking-tight text-slate-800">Remote Tasks</h3>
-                    <p className="text-xs text-slate-400">Execute verified system automation pipelines</p>
-                </div>
-            </div>
-
-            <div className="space-y-4 flex-1">
+        <Panel
+            title="Remote Tasks"
+            description="Run backups, cache clears and syncs. Each task shows what it will do before it runs."
+            bodyClassName="p-0"
+            className="h-fit"
+        >
+            <ul>
                 {tasks.map(task => {
                     const selected = selections[task.id];
                     const hasSelection = !!selected;
@@ -781,37 +702,32 @@ const TaskExecutor = () => {
                     const placeholder = getPlaceholderForTask(task.id);
                     const preflightState = preflightStates[task.id];
                     const taskPreflight = preflightData[task.id];
+                    const high = taskPreflight?.impactLevel === 'high';
 
                     return (
-                        <div key={task.id} className="rounded-2xl border border-slate-100 bg-slate-50/50 p-4 relative overflow-visible flex flex-col gap-3 transition-all hover:bg-slate-55 hover:border-slate-200">
-                            <div className="flex items-center justify-between w-full relative z-10">
-                                <div className="flex items-center gap-2.5">
-                                    <div className="p-2 rounded-lg bg-white border border-slate-100 shadow-sm text-slate-500">
-                                        <task.icon className="w-4 h-4" />
-                                    </div>
-                                    <span className="text-sm font-bold text-slate-800">{task.name}</span>
+                        <li key={task.id} className="flex flex-col gap-3 border-b px-4 py-4 last:border-b-0">
+                            <div className="flex items-center justify-between gap-3">
+                                <div className="flex min-w-0 items-center gap-2.5">
+                                    <span className="grid h-8 w-8 shrink-0 place-items-center rounded-sm border bg-background text-muted-foreground">
+                                        <task.icon className="h-4 w-4" />
+                                    </span>
+                                    <span className="text-sm font-medium">{task.name}</span>
                                 </div>
-                                
+
                                 {task.done ? (
-                                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-green-50 text-green-600 border border-green-100 uppercase tracking-widest font-mono">
-                                        <CheckCircle2 className="w-3 h-3 mr-1" /> Done
-                                    </span>
+                                    <Status tone="approved">Done</Status>
                                 ) : preflightState !== 'idle' ? (
-                                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-50 text-amber-600 border border-amber-100 uppercase tracking-widest font-mono animate-pulse">
-                                        {preflightState}
-                                    </span>
+                                    <Status tone="hold">{preflightState}</Status>
                                 ) : null}
                             </div>
 
-                            <p className="text-xs text-slate-400 leading-relaxed font-medium">
-                                {task.desc}
-                            </p>
+                            <p className="text-[13px] leading-snug text-muted-foreground">{task.desc}</p>
 
-                            <div className="flex flex-col sm:flex-row items-center gap-2.5 w-full mt-1 relative z-10">
-                                <div className="flex-1 w-full min-w-0">
+                            <div className="flex w-full flex-col gap-2 sm:flex-row sm:items-center">
+                                <div className="min-w-0 w-full flex-1">
                                     {loadingOptions ? (
-                                        <div className="w-full h-11 rounded-xl border border-slate-100 bg-white flex items-center justify-center gap-2 text-slate-400 text-xs font-semibold">
-                                            <Loader2 className="w-4 h-4 animate-spin text-slate-400" /> Loading targets...
+                                        <div className="flex h-10 w-full items-center justify-center gap-2 rounded-md border border-dashed text-[13px] text-muted-foreground">
+                                            <Loader2 className="h-4 w-4 animate-spin" /> Loading targets...
                                         </div>
                                     ) : (
                                         <TargetSelect
@@ -831,272 +747,194 @@ const TaskExecutor = () => {
                                     <Button
                                         onClick={() => runPreflight(task.id)}
                                         disabled={!hasSelection || task.running}
-                                        className={`h-11 px-5 rounded-xl flex-shrink-0 transition-all shadow-sm ${hasSelection ? 'bg-slate-800 text-white hover:bg-slate-900 shadow-slate-800/20' : 'bg-slate-100 text-slate-400 border-slate-200'}`}
+                                        className="shrink-0"
                                     >
                                         Run Task
                                     </Button>
                                 )}
                             </div>
 
-                            <AnimatePresence mode="wait">
-                                {preflightState !== 'idle' && preflightState !== 'done' && (
-                                    <motion.div
-                                        initial={{ height: 0, opacity: 0 }}
-                                        animate={{ height: 'auto', opacity: 1 }}
-                                        exit={{ height: 0, opacity: 0 }}
-                                        className="overflow-hidden relative z-10 mt-1"
-                                    >
-                                        {preflightState === 'assessing' && (
-                                            <div className="flex items-center gap-2 text-xs font-bold text-amber-500 bg-amber-50/50 p-3 rounded-xl border border-amber-100">
-                                                <Loader2 className="w-4 h-4 animate-spin" />
-                                                Checking what this task will do...
-                                            </div>
-                                        )}
+                            {preflightState === 'assessing' && (
+                                <div className="flex items-center gap-2 rounded-sm border border-hold-mark/60 bg-hold-mark/10 p-3 text-sm text-hold">
+                                    <Loader2 className="h-4 w-4 animate-spin" />
+                                    Checking what this task will do...
+                                </div>
+                            )}
 
-                                        {preflightState === 'preflight' && taskPreflight && (
-                                            <div className={`p-4 rounded-xl border space-y-3 ${taskPreflight.impactLevel === 'high' ? 'bg-red-50/50 border-red-100' : 'bg-blue-50/50 border-blue-100'}`}>
-                                                <div className="flex items-center gap-2">
-                                                    {taskPreflight.impactLevel === 'high' ? <ShieldAlert className="w-4 h-4 text-red-500" /> : <Activity className="w-4 h-4 text-blue-500" />}
-                                                    <h4 className={`text-xs font-extrabold uppercase tracking-widest ${taskPreflight.impactLevel === 'high' ? 'text-red-700' : 'text-blue-700'}`}>
-                                                        Pre-Flight Verification
-                                                    </h4>
-                                                </div>
-                                                <p className="text-xs text-slate-600 leading-relaxed font-medium">
-                                                    {taskPreflight.description}
-                                                </p>
-                                                <div className="flex items-center justify-end pt-2">
-                                                    <div className="flex gap-2">
-                                                        <Button 
-                                                            variant="ghost" 
-                                                            size="sm"
-                                                            onClick={() => {
-                                                                setPreflightStates(prev => ({ ...prev, [task.id]: 'idle' }));
-                                                                setPreflightData(prev => ({ ...prev, [task.id]: null }));
-                                                            }}
-                                                            className="h-8 text-xs font-bold hover:bg-slate-200"
-                                                        >
-                                                            Abort
-                                                        </Button>
-                                                        <Button 
-                                                            size="sm" 
-                                                            onClick={() => executeTask(task.id)}
-                                                            className={`h-8 text-xs font-bold text-white rounded-lg shadow-sm border-transparent ${
-                                                                taskPreflight.impactLevel === 'high'
-                                                                    ? 'bg-red-600 hover:bg-red-700 shadow-red-500/10'
-                                                                    : 'bg-blue-600 hover:bg-blue-700 shadow-blue-500/10'
-                                                            }`}
-                                                        >
-                                                            Confirm & Run Task
-                                                        </Button>
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        )}
+                            {preflightState === 'preflight' && taskPreflight && (
+                                <div className={cn(
+                                    'flex flex-col gap-3 rounded-sm border p-3',
+                                    high ? 'border-redline/50 bg-redline/10' : 'border-note/50 bg-note/10',
+                                )}>
+                                    <div className={cn('flex items-center gap-2', high ? 'text-redline' : 'text-note')}>
+                                        {high ? <ShieldAlert className="h-4 w-4" /> : <Activity className="h-4 w-4" />}
+                                        <h4 className="text-sm font-semibold">Pre-Flight Verification</h4>
+                                    </div>
+                                    <p className="text-sm leading-relaxed text-foreground">{taskPreflight.description}</p>
+                                    <div className="flex flex-wrap justify-end gap-2">
+                                        <Button
+                                            variant="ghost"
+                                            size="sm"
+                                            onClick={() => {
+                                                setPreflightStates(prev => ({ ...prev, [task.id]: 'idle' }));
+                                                setPreflightData(prev => ({ ...prev, [task.id]: null }));
+                                            }}
+                                        >
+                                            Abort
+                                        </Button>
+                                        <Button
+                                            size="sm"
+                                            variant={high ? 'destructive' : 'default'}
+                                            onClick={() => executeTask(task.id)}
+                                        >
+                                            Confirm & Run Task
+                                        </Button>
+                                    </div>
+                                </div>
+                            )}
 
-                                        {preflightState === 'executing' && (
-                                            <div className="flex flex-col gap-2 p-3.5 rounded-xl border border-amber-200 bg-amber-50/40">
-                                                <div className="flex items-center gap-2 text-xs font-bold text-amber-600">
-                                                    <Loader2 className="w-4 h-4 animate-spin text-amber-500" />
-                                                    <span>Firing Task Action...</span>
-                                                </div>
-                                                <div className="h-1 bg-amber-400 w-full animate-pulse rounded" />
-                                            </div>
-                                        )}
-                                    </motion.div>
-                                )}
-                            </AnimatePresence>
-
-                        </div>
+                            {preflightState === 'executing' && (
+                                <div className="flex flex-col gap-2 rounded-sm border border-hold-mark/60 bg-hold-mark/10 p-3">
+                                    <div className="flex items-center gap-2 text-sm text-hold">
+                                        <Loader2 className="h-4 w-4 animate-spin" />
+                                        <span>Firing Task Action...</span>
+                                    </div>
+                                    <div aria-hidden className="hatch h-1.5 w-full animate-pulse text-hold" />
+                                </div>
+                            )}
+                        </li>
                     );
                 })}
-            </div>
-        </div>
+            </ul>
+        </Panel>
     );
 };
 
 const IntegrationHelpCenter = () => {
     const [activeTab, setActiveTab] = useState<'what' | 'can' | 'do'>('what');
 
-    const fallbackCopy = (text: string, successMessage: string) => {
-        try {
-            const textArea = document.createElement("textarea");
-            textArea.value = text;
-            textArea.style.position = "fixed";
-            textArea.style.left = "-9999px";
-            document.body.appendChild(textArea);
-            textArea.focus();
-            textArea.select();
-            document.execCommand('copy');
-            document.body.removeChild(textArea);
-            toast.success(successMessage);
-        } catch (err) {
-            toast.error("Failed to copy text automatically.");
-        }
-    };
-
-    const handleCopyToClipboard = (text: string, successMessage: string) => {
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-            navigator.clipboard.writeText(text)
-                .then(() => toast.success(successMessage))
-                .catch(() => fallbackCopy(text, successMessage));
-        } else {
-            fallbackCopy(text, successMessage);
-        }
-    };
+    const steps = [
+        {
+            title: 'Generate a PIN',
+            body: (
+                <p>Pick your repository above and click <strong>Set up maintenance switch</strong>. ServX creates a PIN for it.</p>
+            ),
+        },
+        {
+            title: 'Run the CLI initialization command',
+            body: (
+                <>
+                    <p>In your app's repository, run the CLI with that PIN. It checks the PIN, your framework and the live connection:</p>
+                    <div className="mt-2">
+                        <CodeLine text="npx @servx/cli init --key=svx_YOUR_PIN" message="Copied CLI initialization command!" copyLabel="Copy CLI initialization command" />
+                    </div>
+                </>
+            ),
+        },
+        {
+            title: 'Install the React SDK package',
+            body: (
+                <>
+                    <p>Install the React SDK in your web app:</p>
+                    <div className="mt-2">
+                        <CodeLine text="npm install @servx/react" message="Copied React SDK install command!" copyLabel="Copy React SDK install command" />
+                    </div>
+                </>
+            ),
+        },
+        {
+            title: 'Wrap your application',
+            body: (
+                <p>Wrap your root component in <code className="rounded-sm border bg-secondary px-1 py-0.5 font-mono text-[12px]">&lt;ServXProvider projectKey="YOUR_PIN" /&gt;</code>. Your app then shows a maintenance screen within about 15 seconds of the switch going on.</p>
+            ),
+        },
+    ];
 
     return (
-        <div className="bg-white border border-slate-100 shadow-[0_4px_24px_rgba(0,0,0,0.02)] hover:shadow-[0_8px_30px_rgba(0,0,0,0.05)] transition-all duration-300 relative overflow-hidden rounded-2xl p-6 flex flex-col gap-5 min-w-0 h-fit">
-            <div className="flex items-center gap-3">
-                <div className="p-2 rounded-xl bg-indigo-50 text-indigo-500 border border-indigo-100/50">
-                    <HelpCircle className="w-5 h-5" />
-                </div>
-                <div>
-                    <h3 className="text-lg font-bold tracking-tight text-slate-800">E2E Help Center & Quick Start</h3>
-                    <p className="text-xs text-slate-400">Master the remote kill switch and E2E integration sequence</p>
-                </div>
-            </div>
+        <Panel
+            title="Help Center & Quick Start"
+            description="How the maintenance switch, the CLI check and the React SDK fit together."
+            className="h-fit"
+        >
+            <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as 'what' | 'can' | 'do')}>
+                <TabsList className="w-full overflow-x-auto">
+                    <TabsTrigger value="what">What is this?</TabsTrigger>
+                    <TabsTrigger value="can">What can it do?</TabsTrigger>
+                    <TabsTrigger value="do">What do I do?</TabsTrigger>
+                </TabsList>
 
-            {/* Tab Selectors */}
-            <div className="flex border-b border-slate-100 gap-2">
-                <button
-                    onClick={() => setActiveTab('what')}
-                    className={`pb-2.5 px-2 text-xs font-bold transition-all relative ${activeTab === 'what' ? 'text-indigo-600 border-b-2 border-indigo-500 font-extrabold' : 'text-slate-400 hover:text-slate-700'}`}
-                >
-                    1. What is this?
-                </button>
-                <button
-                    onClick={() => setActiveTab('can')}
-                    className={`pb-2.5 px-2 text-xs font-bold transition-all relative ${activeTab === 'can' ? 'text-indigo-600 border-b-2 border-indigo-500 font-extrabold' : 'text-slate-400 hover:text-slate-700'}`}
-                >
-                    2. What can it do?
-                </button>
-                <button
-                    onClick={() => setActiveTab('do')}
-                    className={`pb-2.5 px-2 text-xs font-bold transition-all relative ${activeTab === 'do' ? 'text-indigo-600 border-b-2 border-indigo-500 font-extrabold' : 'text-slate-400 hover:text-slate-700'}`}
-                >
-                    3. What do I do? (Step-by-Step)
-                </button>
-            </div>
-
-            {/* Tab Contents */}
-            <div className="text-xs text-slate-600 leading-relaxed font-medium space-y-4">
-                {activeTab === 'what' && (
-                    <div className="space-y-3">
-                        <p>
-                            The <strong>ServX Control Plane</strong> is a centralized remote management system for switching your connected applications (repositories) in and out of maintenance mode.
+                <TabsContent value="what" className="mt-4 flex flex-col gap-3 text-sm leading-relaxed">
+                    <p>
+                        The <strong>maintenance switch</strong> puts your connected apps into maintenance mode, and takes them out again, from this page.
+                    </p>
+                    <p>
+                        Your app checks the switch with a <strong>PIN</strong>. The PIN can only read the switch; flipping it takes your ServX sign-in. No tokens, passwords or server keys are shared.
+                    </p>
+                    <div className="rounded-sm border bg-secondary p-3">
+                        <p className="font-medium">How it connects</p>
+                        <p className="mt-1 font-mono text-[12px] text-muted-foreground">
+                            ServX ➔ status by PIN ➔ your app, checked every 15 seconds
                         </p>
-                        <p>
-                            Through the use of <strong>cryptographically secure PINs</strong>, external applications can establish a trusted relationship with this dashboard without sharing access tokens, GitHub passwords, or server credentials.
-                        </p>
-                        <div className="bg-slate-50 p-3.5 rounded-xl border border-slate-100/50 flex flex-col gap-2">
-                            <span className="font-bold text-slate-700 block">Core Architecture Model:</span>
-                            <span className="text-[11px] text-slate-500 font-mono">
-                                Dashboard (Hub) ➔ Maintenance status by PIN ➔ Connected Client (Spoke), checked every 15 seconds
-                            </span>
-                        </div>
                     </div>
-                )}
+                </TabsContent>
 
-                {activeTab === 'can' && (
-                    <div className="space-y-3">
-                        <p>
-                            By integrating the `@servx/cli` and `@servx/react` SDK into your repository, you can:
-                        </p>
-                        <ul className="list-disc pl-5 space-y-2">
-                            <li>
-                                <strong className="text-slate-700">Remote Kill Switch:</strong> Take down or restore your client-facing application from this dashboard. Open pages follow within about 15 seconds.
+                <TabsContent value="can" className="mt-4 flex flex-col gap-3 text-sm leading-relaxed">
+                    <p>
+                        By integrating the <code className="font-mono text-[12px]">@servx/cli</code> and <code className="font-mono text-[12px]">@servx/react</code> SDK into your repository, you can:
+                    </p>
+                    <ul className="list-disc space-y-2 pl-5">
+                        <li>
+                            <strong>Maintenance switch:</strong> Take your app down for maintenance, or bring it back, from here. Open pages follow within about 15 seconds.
+                        </li>
+                        <li>
+                            <strong>Safe to flip:</strong> The switch stays locked until the CLI has confirmed the repository is connected.
+                        </li>
+                    </ul>
+                </TabsContent>
+
+                <TabsContent value="do" className="mt-4 flex flex-col gap-4 text-sm leading-relaxed">
+                    <p>Follow these 4 simple steps to connect an external project to this dashboard:</p>
+                    <ol className="flex flex-col">
+                        {steps.map((step, i) => (
+                            <li key={step.title} className="flex items-start gap-3 border-b py-3 first:pt-0 last:border-b-0 last:pb-0">
+                                <span className="grid h-6 w-6 shrink-0 place-items-center rounded-sm border bg-background font-mono text-[11px] text-muted-foreground">{i + 1}</span>
+                                <div className="min-w-0 flex-1">
+                                    <h4 className="font-medium">{step.title}</h4>
+                                    <div className="mt-1 text-muted-foreground [&_strong]:font-medium [&_strong]:text-foreground">{step.body}</div>
+                                </div>
                             </li>
-                            <li>
-                                <strong className="text-slate-700">Safe Toggle:</strong> The kill switch stays off limits until the CLI has proven that the repository is connected.
-                            </li>
-                        </ul>
-                    </div>
-                )}
-
-                {activeTab === 'do' && (
-                    <div className="space-y-4">
-                        <p>Follow these 4 simple steps to connect an external project to this dashboard:</p>
-                        
-                        <div className="space-y-3">
-                            <div className="flex gap-3 items-start">
-                                <span className="flex-shrink-0 w-5 h-5 rounded-full bg-indigo-50 border border-indigo-100 flex items-center justify-center font-mono font-extrabold text-[10px] text-indigo-600">1</span>
-                                <div className="space-y-1">
-                                    <strong className="text-slate-800 block text-[11px]">Generate a PIN</strong>
-                                    <p>Select your repository in the dropdown above, and click <strong className="text-amber-600">Initialize Kill Switch</strong> to securely create a new PIN in our database.</p>
-                                </div>
-                            </div>
-
-                            <div className="flex gap-3 items-start">
-                                <span className="flex-shrink-0 w-5 h-5 rounded-full bg-indigo-50 border border-indigo-100 flex items-center justify-center font-mono font-extrabold text-[10px] text-indigo-600">2</span>
-                                <div className="space-y-1 w-full">
-                                    <strong className="text-slate-800 block text-[11px]">Run the CLI initialization command</strong>
-                                    <p>Open your external repository's terminal and run the local initialization script with your generated PIN. This fires our 3-step E2E handshake:</p>
-                                    <div className="bg-slate-50 border border-slate-200/60 rounded-xl px-4 py-2 mt-1.5 flex items-center justify-between gap-3 group">
-                                        <code className="text-[10px] font-mono font-bold text-slate-600 truncate">npx @servx/cli init --key=svx_YOUR_PIN</code>
-                                        <button
-                                            onClick={() => handleCopyToClipboard(`npx @servx/cli init --key=svx_YOUR_PIN`, "Copied CLI initialization command!")}
-                                            className="p-1 rounded-lg hover:bg-slate-100 active:bg-slate-200 text-slate-400 hover:text-indigo-600 transition-all flex-shrink-0"
-                                        >
-                                            <Copy className="w-3.5 h-3.5" />
-                                        </button>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <div className="flex gap-3 items-start">
-                                <span className="flex-shrink-0 w-5 h-5 rounded-full bg-indigo-50 border border-indigo-100 flex items-center justify-center font-mono font-extrabold text-[10px] text-indigo-600">3</span>
-                                <div className="space-y-1 w-full">
-                                    <strong className="text-slate-800 block text-[11px]">Install the React SDK package</strong>
-                                    <p>Install the React hooks in your web project to listen to active control plane signals:</p>
-                                    <div className="bg-slate-50 border border-slate-200/60 rounded-xl px-4 py-2 mt-1.5 flex items-center justify-between gap-3 group">
-                                        <code className="text-[10px] font-mono font-bold text-slate-600">npm install @servx/react</code>
-                                        <button
-                                            onClick={() => handleCopyToClipboard("npm install @servx/react", "Copied React SDK install command!")}
-                                            className="p-1 rounded-lg hover:bg-slate-100 active:bg-slate-200 text-slate-400 hover:text-indigo-600 transition-all flex-shrink-0"
-                                        >
-                                            <Copy className="w-3 h-3" />
-                                        </button>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <div className="flex gap-3 items-start">
-                                <span className="flex-shrink-0 w-5 h-5 rounded-full bg-indigo-50 border border-indigo-100 flex items-center justify-center font-mono font-extrabold text-[10px] text-indigo-600">4</span>
-                                <div className="space-y-1">
-                                    <strong className="text-slate-800 block text-[11px]">Wrap your application</strong>
-                                    <p>Wrap your root component in <code className="text-indigo-600 font-mono font-bold">&lt;ServXProvider projectKey="YOUR_PIN" /&gt;</code>. The SDK then blocks the application within about 15 seconds of switching maintenance mode on.</p>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                )}
-            </div>
-        </div>
+                        ))}
+                    </ol>
+                </TabsContent>
+            </Tabs>
+        </Panel>
     );
 };
 
 // --- PAGE LAYOUT & MAIN ENTRY ---
-import { PageLayout } from '@/components/layout/PageLayout';
-
 const OperationsContent = () => {
     const [impersonatingUser, setImpersonatingUser] = useState<{ id: string; email: string; name: string } | null>(null);
 
     return (
-        <PageLayout title="Global Operations & Security" fullWidth={true}>
-            <div className="flex flex-col xl:flex-row gap-6 xl:gap-8 w-full min-w-0">
-                {/* Main Dashboard Area */}
-                <div className="flex-1 min-w-0 flex flex-col gap-6">
-                    <RepositoryControl 
-                        impersonatingUser={impersonatingUser} 
+        <PageLayout
+            title="Global Operations"
+            subtitle="Maintenance mode and remote tasks for your connected repositories."
+            fullWidth={true}
+        >
+            <div className="grid animate-sheet-in gap-5 xl:grid-cols-[minmax(0,1fr)_340px] xl:items-start">
+                {/* Main area */}
+                <div className="flex min-w-0 flex-col gap-5">
+                    <RepositoryControl
+                        impersonatingUser={impersonatingUser}
                         onStopImpersonating={() => setImpersonatingUser(null)}
                     />
                     <IntegrationHelpCenter />
                     <TaskExecutor />
                 </div>
 
-                {/* Right Sidebar (Ghost Mode CRM) */}
-                <aside className="w-full xl:w-80 2xl:w-96 shrink-0 border border-gray-100 rounded-3xl overflow-hidden bg-gray-50/50 flex flex-col">
-                    <UserCRM 
+                {/* Right column: access preview */}
+                <aside className="min-w-0">
+                    <UserCRM
                         impersonatingUser={impersonatingUser}
                         onStartImpersonate={(u) => setImpersonatingUser(u)}
                         onStopImpersonate={() => setImpersonatingUser(null)}

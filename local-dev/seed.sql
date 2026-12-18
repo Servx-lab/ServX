@@ -62,7 +62,7 @@ INSERT INTO auth.users (
     NULL,
     now(),
     '{"provider": "email", "providers": ["email", "github"]}'::jsonb,
-    '{"full_name": "Alex Rivera", "name": "Alex Rivera", "displayName": "Alex Rivera", "avatar_url": "https://api.dicebear.com/9.x/initials/svg?seed=Alex%20Rivera&backgroundColor=0d9488"}'::jsonb,
+    '{"full_name": "Alex Rivera", "name": "Alex Rivera", "displayName": "Alex Rivera"}'::jsonb,
     false,
     now() - interval '30 days',
     now(),
@@ -98,7 +98,7 @@ INSERT INTO auth.users (
     NULL,
     now() - interval '2 days',
     '{"provider": "email", "providers": ["email"]}'::jsonb,
-    '{"full_name": "Priya Nair", "name": "Priya Nair", "displayName": "Priya Nair", "avatar_url": "https://api.dicebear.com/9.x/initials/svg?seed=Priya%20Nair&backgroundColor=7c3aed"}'::jsonb,
+    '{"full_name": "Priya Nair", "name": "Priya Nair", "displayName": "Priya Nair"}'::jsonb,
     false,
     now() - interval '20 days',
     now(),
@@ -134,7 +134,7 @@ INSERT INTO auth.users (
     NULL,
     now() - interval '1 day',
     '{"provider": "email", "providers": ["email"]}'::jsonb,
-    '{"full_name": "Sam Okafor", "name": "Sam Okafor", "displayName": "Sam Okafor", "avatar_url": "https://api.dicebear.com/9.x/initials/svg?seed=Sam%20Okafor&backgroundColor=ea580c"}'::jsonb,
+    '{"full_name": "Sam Okafor", "name": "Sam Okafor", "displayName": "Sam Okafor"}'::jsonb,
     false,
     now() - interval '10 days',
     now(),
@@ -194,7 +194,7 @@ INSERT INTO auth.identities (
     '1d111111-1111-4111-8111-111111111112',
     '12345678',
     '8f14e45f-ceea-467a-9c1e-2d3bfb4d1a11',
-    '{"sub": "12345678", "email": "alex@servx.dev", "user_name": "alexrivera", "name": "Alex Rivera", "avatar_url": "https://api.dicebear.com/9.x/initials/svg?seed=Alex%20Rivera&backgroundColor=0d9488"}'::jsonb,
+    '{"sub": "12345678", "email": "alex@servx.dev", "user_name": "alexrivera", "name": "Alex Rivera"}'::jsonb,
     'github',
     now(),
     now() - interval '30 days',
@@ -228,21 +228,21 @@ VALUES
     '8f14e45f-ceea-467a-9c1e-2d3bfb4d1a11',
     'alex@servx.dev',
     'Alex Rivera',
-    'https://api.dicebear.com/9.x/initials/svg?seed=Alex%20Rivera&backgroundColor=0d9488',
+    NULL,
     now()
 ),
 (
     'a2b3c4d5-2222-4444-8888-111122223333',
     'priya@servx.dev',
     'Priya Nair',
-    'https://api.dicebear.com/9.x/initials/svg?seed=Priya%20Nair&backgroundColor=7c3aed',
+    NULL,
     now()
 ),
 (
     'b3c4d5e6-3333-5555-9999-222233334444',
     'sam@servx.dev',
     'Sam Okafor',
-    'https://api.dicebear.com/9.x/initials/svg?seed=Sam%20Okafor&backgroundColor=ea580c',
+    NULL,
     now()
 )
 ON CONFLICT (id) DO UPDATE SET

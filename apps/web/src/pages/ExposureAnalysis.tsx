@@ -1,22 +1,29 @@
 import React, { useEffect, useMemo, useState, useCallback } from 'react';
-import { motion } from 'framer-motion';
 import { toast } from 'sonner';
 import { useNavigate } from 'react-router-dom';
-import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { Area, AreaChart, CartesianGrid, ResponsiveContainer, XAxis, YAxis } from 'recharts';
+import { ChartTooltip, ChartTooltipContent, TOOLTIP_GLIDE_MS } from '@/components/vendor/evilcharts/chart-tooltip';
 import { PageLayout } from '@/components/layout/PageLayout';
+import { Caps, EmptySheet, Figure, Panel, Status } from '@/components/drawing';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { openFindingsTrend, type FindingSpan } from '@/features/exposure/trend';
 import apiClient from '@/lib/apiClient';
+import { cn } from '@/lib/utils';
 import {
-  ShieldAlert,
+  ShieldCheck,
   Globe,
   Server,
   Cloud,
   ChevronDown,
-  ArrowDownUp,
   Lock,
   KeyRound,
   Wallet,
   RefreshCw,
+  LineChart,
 } from 'lucide-react';
 
 // ─── Types ──────────────────────────────────────────────────────────────────
@@ -99,22 +106,30 @@ function timeAgo(iso: string): string {
   return `${days}d ago`;
 }
 
-const STATUS_STYLES: Record<AssetStatus, { badge: string; dot: string; label: string }> = {
-  critical: { badge: 'bg-red-50 text-[#EF4444] border-red-100', dot: 'bg-[#EF4444]', label: 'Critical' },
-  warning: { badge: 'bg-amber-50 text-[#B45309] border-amber-100', dot: 'bg-[#F59E0B]', label: 'Warning' },
-  info: { badge: 'bg-cyan-50 text-[#00C2CB] border-cyan-100', dot: 'bg-[#00C2CB]', label: 'Info' },
+const STATUS_STYLES: Record<AssetStatus, { tone: 'redline' | 'hold' | 'note'; label: string }> = {
+  critical: { tone: 'redline', label: 'Critical' },
+  warning: { tone: 'hold', label: 'Warning' },
+  info: { tone: 'note', label: 'Info' },
 };
+
+const FILTERS: ('all' | AssetStatus)[] = ['all', 'critical', 'warning', 'info'];
+const TOP_N = 8;
+
+const weightTone = (weight: number) => (weight >= 18 ? 'text-redline' : weight >= 8 ? 'text-hold' : 'text-approved');
 
 // ─── Open findings over time ─────────────────────────────────────────────────
 
+const axisTick = { fontSize: 11, fill: 'hsl(var(--muted-foreground))', fontFamily: 'Martian Mono Variable, monospace' };
+
+/** Step area, hatched in ink: every severity is in this count, so redline stays for critical alone. */
 const OpenFindingsChart: React.FC<{ history: FindingSpan[]; range: TimeRange }> = ({ history, range }) => {
   const points = useMemo(() => openFindingsTrend(history, RANGE_MS[range], Date.now()), [history, range]);
 
   if (!points.length) {
     return (
-      <div className="flex h-[280px] items-center justify-center text-sm font-medium text-slate-400">
-        No findings recorded yet.
-      </div>
+      <EmptySheet icon={LineChart} title="No findings recorded yet." className="py-12">
+        Open findings appear here over time once a scan has found something.
+      </EmptySheet>
     );
   }
 
@@ -123,37 +138,51 @@ const OpenFindingsChart: React.FC<{ history: FindingSpan[]; range: TimeRange }> 
     new Date(time).toLocaleString('en-US', spansDays ? { month: 'short', day: 'numeric' } : { hour: 'numeric', minute: '2-digit' });
 
   return (
-    <div className="h-[280px] w-full">
-      <ResponsiveContainer width="100%" height="100%">
-        <AreaChart data={points} margin={{ top: 8, right: 8, left: -20, bottom: 0 }}>
-          <CartesianGrid stroke="#e2e8f0" vertical={false} />
+    <div
+      role="img"
+      aria-label={`Open findings over time, ${points[points.length - 1].open} open now`}
+      className="min-h-[240px] w-full flex-1"
+    >
+      <ResponsiveContainer width="100%" height="100%" minHeight={240}>
+        <AreaChart data={points} margin={{ top: 8, right: 24, left: 0, bottom: 0 }}>
+          <defs>
+            <pattern id="open-findings-hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+              <line x1="0" y1="0" x2="0" y2="6" stroke="hsl(var(--foreground))" strokeWidth={1.25} strokeOpacity={0.45} />
+            </pattern>
+          </defs>
+          <CartesianGrid stroke="hsl(var(--border))" vertical={false} />
           <XAxis
             dataKey="time"
             type="number"
             domain={['dataMin', 'dataMax']}
             tickFormatter={tick}
             minTickGap={48}
-            stroke="#64748b"
-            fontSize={11}
+            tickMargin={8}
+            tick={axisTick}
             tickLine={false}
-            axisLine={false}
+            axisLine={{ stroke: 'hsl(var(--line-strong))' }}
           />
-          <YAxis allowDecimals={false} stroke="#64748b" fontSize={11} tickLine={false} axisLine={false} />
-          <Tooltip
-            labelFormatter={(time) =>
-              new Date(Number(time)).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+          <YAxis allowDecimals={false} width={32} tick={axisTick} tickLine={false} axisLine={false} />
+          <ChartTooltip
+            animationDuration={TOOLTIP_GLIDE_MS}
+            cursor={{ stroke: 'hsl(var(--line-strong))' }}
+            content={
+              <ChartTooltipContent
+                indicator="line"
+                labelFormatter={(time) =>
+                  new Date(Number(time)).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+                }
+              />
             }
-            contentStyle={{ backgroundColor: '#fff', border: '1px solid #e2e8f0', borderRadius: '8px' }}
-            itemStyle={{ color: '#0f172a' }}
           />
           <Area
             type="stepAfter"
             dataKey="open"
             name="Open findings"
-            stroke="#00A5AD"
-            strokeWidth={2}
-            fill="#00C2CB"
-            fillOpacity={0.12}
+            stroke="hsl(var(--foreground))"
+            strokeWidth={1.5}
+            fill="url(#open-findings-hatch)"
+            fillOpacity={1}
             isAnimationActive={false}
           />
         </AreaChart>
@@ -170,6 +199,8 @@ const ExposureAnalysis = () => {
   const [timeRange, setTimeRange] = useState<TimeRange>('1m');
   const navigate = useNavigate();
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [filter, setFilter] = useState<'all' | AssetStatus>('all');
+  const [showAll, setShowAll] = useState(false);
   const [targetOpen, setTargetOpen] = useState(false);
   const [domains, setDomains] = useState<string[]>([]);
   const [selectedTarget, setSelectedTarget] = useState('');
@@ -236,17 +267,32 @@ const ExposureAnalysis = () => {
   // With nothing scanned the API has no findings to subtract, so its score is a meaningless 100
   const scanned = (summary?.assets.total ?? 0) > 0;
   const bySeverity = summary?.openFindings.bySeverity ?? {};
-  const criticalCount = (bySeverity.CRITICAL ?? 0) + (bySeverity.HIGH ?? 0);
-  const warningCount = (bySeverity.MEDIUM ?? 0) + (bySeverity.LOW ?? 0);
-  const infoCount = bySeverity.INFO ?? 0;
+  // The same five levels the Dashboard counts by; Info only when there is any
+  const severityParts = (['CRITICAL', 'HIGH', 'MEDIUM', 'LOW', 'INFO'] as const)
+    .filter((s) => s !== 'INFO' || (bySeverity.INFO ?? 0) > 0)
+    .map((s) => `${bySeverity[s] ?? 0} ${s[0]}${s.slice(1).toLowerCase()}`);
 
-  const topFindings = useMemo(
-    () =>
-      [...findings]
-        .sort((a, b) => SEVERITY_WEIGHT[b.severity] - SEVERITY_WEIGHT[a.severity])
-        .slice(0, 8),
-    [findings]
+  const sortedFindings = useMemo(
+    () => [...findings].sort((a, b) => SEVERITY_WEIGHT[b.severity] - SEVERITY_WEIGHT[a.severity]),
+    [findings],
   );
+  const filterCounts = useMemo(() => {
+    const counts: Record<'all' | AssetStatus, number> = { all: findings.length, critical: 0, warning: 0, info: 0 };
+    for (const f of findings) counts[severityToStatus(f.severity)] += 1;
+    return counts;
+  }, [findings]);
+  const filtered = useMemo(
+    () => (filter === 'all' ? sortedFindings : sortedFindings.filter((f) => severityToStatus(f.severity) === filter)),
+    [sortedFindings, filter],
+  );
+  const visibleFindings = showAll ? filtered : filtered.slice(0, TOP_N);
+
+  const healthRows = (['network', 'cloud_storage', 'web_headers'] as ExposureCategory[]).map((cat) => {
+    const val = summary?.score.breakdown[cat] ?? 0;
+    const checked = Boolean(scanned && summary?.checkedCategories.includes(cat));
+    const tone = val >= 80 ? 'approved' : val >= 50 ? 'hold' : 'redline';
+    return { cat, val, checked, tone };
+  });
 
   return (
     <PageLayout
@@ -254,307 +300,326 @@ const ExposureAnalysis = () => {
       subtitle="Discovery and risk scoring for the domains and servers you expose to the internet."
       fullWidth
       headerContent={
-        <div className="flex items-center gap-2 px-3 py-1 bg-white border border-slate-200 rounded-full shadow-sm w-fit">
-          <span className={`h-1.5 w-1.5 rounded-full ${loadFailed ? 'bg-[#EF4444]' : 'bg-[#00C2CB] animate-pulse'}`} />
-          <span className="text-[10px] font-black uppercase tracking-widest text-slate-500">
-            {loadFailed
-              ? 'Could not load the latest data'
-              : lastUpdated
-                ? `Updated ${timeAgo(lastUpdated.toISOString())}`
-                : 'Loading…'}
-          </span>
+        <div role="status" className="inline-flex items-center gap-2 font-mono text-[11px] text-muted-foreground">
+          <span
+            aria-hidden
+            className={cn('h-2 w-2 shrink-0', loadFailed ? 'bg-redline' : lastUpdated ? 'bg-approved' : 'bg-muted-foreground')}
+          />
+          {loadFailed
+            ? 'Could not load the latest data'
+            : lastUpdated
+              ? `Updated ${timeAgo(lastUpdated.toISOString())}`
+              : 'Loading…'}
         </div>
       }
     >
-      <div className="space-y-8">
-        {/* ─── Hero Section: Chart + Action Panel ───────────────────────── */}
-        <div className="grid grid-cols-1 xl:grid-cols-[1fr_360px] gap-6 items-start">
-          {/* Left: Score + Chart */}
-          <div className="rounded-3xl border border-slate-100 bg-white p-6 shadow-md">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
-              {/* Target selector */}
-              <div className="relative">
-                <button
-                  onClick={() => setTargetOpen(!targetOpen)}
-                  className="flex items-center gap-2 px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl hover:border-[#00C2CB]/50 transition-all"
-                >
-                  <Globe className="h-3.5 w-3.5 text-[#00C2CB]" />
-                  <span className="text-xs font-bold text-slate-700">{selectedTarget || 'Choose a domain'}</span>
-                  <ChevronDown className={`h-3.5 w-3.5 text-slate-400 transition-transform ${targetOpen ? 'rotate-180' : ''}`} />
-                </button>
-                {targetOpen && (
-                  <div className="absolute top-[calc(100%+8px)] left-0 w-56 bg-white border border-slate-200 rounded-xl shadow-xl p-1.5 z-30">
-                    <div className="max-h-48 overflow-y-auto">
-                      {domains.map((domain) => (
-                        <button
-                          key={domain}
-                          onClick={() => {
-                            setSelectedTarget(domain);
-                            setTargetOpen(false);
-                          }}
-                          className="w-full text-left px-3 py-2 rounded-lg hover:bg-slate-50 transition-colors text-xs font-bold text-slate-800 truncate"
-                        >
-                          {domain}
-                        </button>
-                      ))}
-                    </div>
-                    <form onSubmit={handleAddDomain} className="flex gap-1.5 p-1.5">
-                      <input
-                        value={newDomain}
-                        onChange={(e) => setNewDomain(e.target.value)}
-                        placeholder="yourcompany.com"
-                        aria-label="Domain to scan"
-                        className="min-w-0 flex-1 px-2 py-1.5 text-xs text-slate-800 border border-slate-200 rounded-lg focus:outline-none focus:border-[#00C2CB]"
-                      />
-                      <button type="submit" className="px-2.5 py-1.5 text-xs font-bold text-white bg-slate-900 rounded-lg">
-                        Use
-                      </button>
-                    </form>
-                  </div>
+      <div className="animate-sheet-in space-y-5">
+        {/* ─── Overview: score, assets, open findings ───────────────────── */}
+        <Panel bodyClassName="p-0">
+          <div className="grid grid-cols-1 divide-y sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+            <div className="p-4 sm:p-5">
+              <h2><Caps>Exposure score</Caps></h2>
+              <div className="mt-2 flex flex-wrap items-center gap-3">
+                <span className="font-mono text-5xl font-semibold leading-none tabular-nums">
+                  <Figure value={scanned ? summary?.score.score ?? null : null} />
+                </span>
+                {scanned && summary && (
+                  <Status tone={summary.score.score >= 80 ? 'approved' : summary.score.score >= 50 ? 'hold' : 'redline'}>
+                    {summary.score.grade} · {summary.score.status}
+                  </Status>
                 )}
               </div>
+              <p className="mt-3 text-[13px] text-muted-foreground">
+                {summary && !scanned ? 'Not scanned yet · Run a scan to get a score' : 'Global score · all monitored assets'}
+              </p>
+            </div>
 
-              {/* Time range tabs */}
-              <div className="flex items-center gap-1 bg-slate-50 border border-slate-200 rounded-xl p-1">
+            <div className="p-4 sm:p-5">
+              <h2><Caps>Assets you monitor</Caps></h2>
+              <div className="mt-2 font-mono text-5xl font-semibold leading-none tabular-nums">
+                <Figure value={summary?.assets.total ?? null} />
+              </div>
+              <p className="mt-3 font-mono text-[12px] text-muted-foreground">
+                {summary
+                  ? `${summary.assets.domains} Domains · ${summary.assets.ips} IPs · ${summary.assets.buckets} Buckets`
+                  : '–'}
+              </p>
+            </div>
+
+            <div className="p-4 sm:p-5">
+              <h2><Caps>Open findings</Caps></h2>
+              <div className="mt-2 font-mono text-5xl font-semibold leading-none tabular-nums">
+                <Figure value={summary?.openFindings.total ?? null} />
+              </div>
+              <p className="mt-3 font-mono text-[12px] text-muted-foreground">
+                {summary
+                  ? severityParts.map((part, i) => (
+                      // A count never wraps away from its label
+                      <React.Fragment key={part}>
+                        {i > 0 && ' · '}
+                        <span className="whitespace-nowrap">{part}</span>
+                      </React.Fragment>
+                    ))
+                  : '–'}
+              </p>
+            </div>
+          </div>
+        </Panel>
+
+        {/* ─── Chart + scan controls ─────────────────────────────────────── */}
+        <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
+          <Panel
+            title="Open findings over time"
+            className="flex flex-col"
+            bodyClassName="flex min-h-0 flex-1 flex-col"
+            actions={
+              <div role="group" aria-label="Time range" className="inline-flex rounded-sm border border-line-strong bg-card p-0.5">
                 {TIME_RANGES.map((range) => (
                   <button
                     key={range}
+                    type="button"
+                    aria-pressed={timeRange === range}
                     onClick={() => setTimeRange(range)}
-                    className={`px-3 py-1.5 rounded-lg text-[11px] font-bold uppercase transition-all ${
+                    className={cn(
+                      'h-7 min-w-9 rounded-sm px-2 font-mono text-[11px] uppercase transition-colors duration-150',
                       timeRange === range
-                        ? 'bg-white text-slate-900 shadow-sm'
-                        : 'text-slate-400 hover:text-slate-600'
-                    }`}
+                        ? 'bg-primary text-primary-foreground'
+                        : 'text-muted-foreground hover:bg-accent hover:text-foreground',
+                    )}
                   >
                     {range}
                   </button>
                 ))}
               </div>
-            </div>
-
-            {/* Score + change (live) */}
-            <div className="flex items-end gap-3 mb-2">
-              <span className="text-5xl font-black text-slate-900 leading-none tabular-nums">
-                {scanned ? summary?.score.score : '—'}
-              </span>
-              {scanned && summary && (
-                <span
-                  className={`text-sm font-bold mb-1.5 px-2 py-0.5 rounded-lg ${
-                    summary.score.score >= 70 ? 'text-emerald-600 bg-emerald-50' : 'text-[#EF4444] bg-red-50'
-                  }`}
-                >
-                  {summary.score.grade} · {summary.score.status}
-                </span>
-              )}
-            </div>
-            <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wide mb-6">
-              {summary && !scanned ? 'Not scanned yet · Run a scan to get a score' : 'Global Exposure Score · All monitored assets'}
-            </p>
-
-            <h2 className="text-xs font-bold text-slate-600 mb-3">Open findings over time</h2>
+            }
+          >
             {summary ? (
               <OpenFindingsChart history={summary.history} range={timeRange} />
             ) : (
-              <div className="flex h-[280px] items-center justify-center text-sm font-medium text-slate-400">
-                {loadFailed ? 'Could not load findings.' : 'Loading…'}
-              </div>
+              <EmptySheet icon={LineChart} title={loadFailed ? 'Could not load findings.' : 'Loading…'} className="py-12" />
             )}
-          </div>
+          </Panel>
 
-          {/* Right: Action Panel */}
-          <div className="flex flex-col gap-4">
-            {/* Assets Monitored card (live) */}
-            <div className="relative rounded-2xl border border-slate-100 bg-white p-5 shadow-sm">
-              <div className="flex items-center justify-between mb-3">
-                <div className="flex items-center gap-2.5">
-                  <div className="h-8 w-8 rounded-full bg-cyan-50 flex items-center justify-center">
-                    <Globe className="h-4 w-4 text-[#00C2CB]" />
-                  </div>
-                  <span className="text-sm font-bold text-slate-800">Assets</span>
+          <div className="space-y-5">
+            <Panel title="Manual scan" description="Checks web headers, and open ports when a Shodan key is set.">
+              <div className="space-y-3">
+                <div>
+                  <Caps>Target</Caps>
+                  <Popover open={targetOpen} onOpenChange={setTargetOpen}>
+                    <PopoverTrigger asChild>
+                      <Button variant="outline" aria-label="Choose a domain to scan" className="mt-1.5 w-full justify-between font-mono text-[13px]">
+                        <span className="flex min-w-0 items-center gap-2">
+                          <Globe className="text-muted-foreground" />
+                          <span className="truncate">{selectedTarget || 'Choose a domain'}</span>
+                        </span>
+                        <ChevronDown className={cn('text-muted-foreground transition-transform', targetOpen && 'rotate-180')} />
+                      </Button>
+                    </PopoverTrigger>
+                    <PopoverContent align="start" className="w-[var(--radix-popover-trigger-width)] p-1.5">
+                      <div className="max-h-48 overflow-y-auto">
+                        {domains.length === 0 && (
+                          <p className="px-2 py-2 text-[13px] text-muted-foreground">No monitored domains yet. Add one below.</p>
+                        )}
+                        {domains.map((domain) => (
+                          <button
+                            key={domain}
+                            type="button"
+                            aria-current={domain === selectedTarget || undefined}
+                            onClick={() => {
+                              setSelectedTarget(domain);
+                              setTargetOpen(false);
+                            }}
+                            className={cn(
+                              'block w-full truncate rounded-sm px-2 py-1.5 text-left font-mono text-[12px] transition-colors duration-150 hover:bg-accent',
+                              domain === selectedTarget && 'bg-accent',
+                            )}
+                          >
+                            {domain}
+                          </button>
+                        ))}
+                      </div>
+                      <form onSubmit={handleAddDomain} className="mt-1.5 flex gap-1.5 border-t pt-1.5">
+                        <Input
+                          value={newDomain}
+                          onChange={(e) => setNewDomain(e.target.value)}
+                          placeholder="yourcompany.com"
+                          aria-label="Domain to scan"
+                          className="h-8 min-w-0 flex-1 font-mono text-[12px]"
+                        />
+                        <Button type="submit" size="sm">Use</Button>
+                      </form>
+                    </PopoverContent>
+                  </Popover>
                 </div>
-                <span className="text-[10px] font-bold text-slate-400 uppercase">You Monitor</span>
+                <Button onClick={handleRunScan} disabled={scanning || !selectedTarget} className="w-full">
+                  {scanning && <RefreshCw className="animate-spin" />}
+                  {scanning ? 'Scanning…' : 'Run full scan'}
+                </Button>
+                <Button variant="outline" onClick={() => navigate('/settings')} className="w-full">
+                  <Wallet className="text-muted-foreground" />
+                  Connect integration
+                </Button>
               </div>
-              <div className="flex items-end justify-between">
-                <span className="text-3xl font-black text-slate-900 tabular-nums">
-                  {summary?.assets.total ?? '—'}
-                </span>
-                <div className="text-right">
-                  <p className="text-[9px] font-bold text-slate-400 uppercase">Breakdown</p>
-                  <p className="text-[10px] font-medium text-slate-500">
-                    {summary ? `${summary.assets.domains} Domains · ${summary.assets.ips} IPs · ${summary.assets.buckets} Buckets` : '—'}
-                  </p>
-                </div>
-              </div>
-            </div>
+            </Panel>
 
-            {/* Swap divider */}
-            <div className="flex justify-center -my-6 z-10">
-              <div className="h-8 w-8 rounded-full bg-white border border-slate-200 shadow-sm flex items-center justify-center">
-                <ArrowDownUp className="h-3.5 w-3.5 text-slate-400" />
-              </div>
-            </div>
-
-            {/* Open Findings card (live) */}
-            <div className="relative rounded-2xl border border-slate-100 bg-white p-5 shadow-sm">
-              <div className="flex items-center justify-between mb-3">
-                <div className="flex items-center gap-2.5">
-                  <div className="h-8 w-8 rounded-full bg-red-50 flex items-center justify-center">
-                    <ShieldAlert className="h-4 w-4 text-[#EF4444]" />
-                  </div>
-                  <span className="text-sm font-bold text-slate-800">Findings</span>
-                </div>
-                <span className="text-[10px] font-bold text-slate-400 uppercase">You Remediate</span>
-              </div>
-              <div className="flex items-end justify-between">
-                <span className="text-3xl font-black text-slate-900 tabular-nums">{summary?.openFindings.total ?? '—'}</span>
-                <div className="text-right">
-                  <p className="text-[9px] font-bold text-slate-400 uppercase">Breakdown</p>
-                  <p className="text-[10px] font-medium text-slate-500">
-                    {summary ? `${criticalCount} Critical · ${warningCount} Warning · ${infoCount} Info` : '—'}
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            {/* CTAs */}
-            <button
-              onClick={handleRunScan}
-              disabled={scanning || !selectedTarget}
-              className="w-full py-3.5 rounded-xl bg-[#00C2CB] text-white text-sm font-black uppercase tracking-wide shadow-md hover:shadow-lg hover:brightness-105 transition-all duration-300 flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed"
+            {/* Category health (live, from the real score breakdown) */}
+            <Panel
+              title="Attack surface health"
+              description={scanned ? `${summary?.score.score}% overall` : 'Not scanned yet'}
+              bodyClassName="p-0"
             >
-              {scanning && <RefreshCw className="h-4 w-4 animate-spin" />}
-              {scanning ? 'Scanning…' : 'Run Full Scan'}
-            </button>
-            <button
-              onClick={() => navigate('/settings')}
-              className="w-full py-3.5 rounded-xl bg-white border border-slate-200 text-slate-700 text-sm font-bold uppercase tracking-wide hover:border-[#00C2CB]/50 transition-all duration-300 flex items-center justify-center gap-2"
-            >
-              <Wallet className="h-4 w-4 text-slate-400" />
-              Connect Integration
-            </button>
-
-            {/* Category health panel (live, from real score breakdown) */}
-            <div className="rounded-2xl bg-gradient-to-br from-[#00C2CB]/10 via-[#6C63FF]/10 to-white border border-slate-100 p-5">
-              <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-1">
-                Attack Surface Health
-              </p>
-              <p className="text-2xl font-black text-slate-900 mb-4">
-                {scanned ? `${summary?.score.score}%` : '—'} <span className="text-xs font-bold text-slate-400">overall</span>
-              </p>
-              <div className="grid grid-cols-3 gap-2 pt-3 border-t border-slate-200/70">
-                {(['network', 'cloud_storage', 'web_headers'] as ExposureCategory[]).map((cat) => {
-                  const val = summary?.score.breakdown[cat] ?? 0;
-                  const checked = scanned && summary?.checkedCategories.includes(cat);
-                  const color = !checked ? '#94A3B8' : val >= 80 ? '#10B981' : val >= 50 ? '#F59E0B' : '#EF4444';
-                  return (
-                    <div key={cat}>
-                      <p className="text-[9px] font-bold text-slate-400 uppercase tracking-wide">{CATEGORY_LABEL[cat]}</p>
-                      <p className="text-sm font-black" style={{ color }}>
-                        {checked ? `${val}%` : scanned ? 'Not checked' : '—'}
-                      </p>
+              <ul>
+                {healthRows.map(({ cat, val, checked, tone }) => (
+                  <li key={cat} className="border-b px-4 py-2.5 last:border-b-0">
+                    <div className="flex items-baseline justify-between gap-3">
+                      <span className="text-sm">{CATEGORY_LABEL[cat]}</span>
+                      <span className={cn('font-mono text-[12px]', checked ? (tone === 'approved' ? 'text-approved' : tone === 'hold' ? 'text-hold' : 'text-redline') : 'text-muted-foreground')}>
+                        {checked ? `${val}%` : scanned ? 'Not checked' : '–'}
+                      </span>
                     </div>
+                    <div
+                      className={cn('mt-1.5 h-2 border', checked ? 'border-line-strong' : 'border-dashed border-line-strong')}
+                      aria-hidden
+                    >
+                      {checked && (
+                        <div
+                          className={cn('h-full', tone === 'approved' ? 'bg-approved' : tone === 'hold' ? 'bg-hold-mark' : 'bg-redline')}
+                          style={{ width: `${Math.max(0, Math.min(100, val))}%` }}
+                        />
+                      )}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </Panel>
+          </div>
+        </div>
+
+        {/* ─── Exposed assets: ruled schedule ────────────────────────────── */}
+        <Panel
+          title="Top exposed assets"
+          description="Open findings, worst first. Score impact is what each one takes off the score."
+          bodyClassName="p-0"
+        >
+          <Tabs
+            value={filter}
+            onValueChange={(v) => {
+              setFilter(v as 'all' | AssetStatus);
+              setShowAll(false);
+              setExpandedId(null);
+            }}
+          >
+            <div className="overflow-x-auto">
+              <TabsList className="h-10 w-full justify-start px-3">
+                {FILTERS.map((f) => (
+                  <TabsTrigger key={f} value={f} aria-controls={undefined /* a filter: no panel to point at */}>
+                    {f === 'all' ? 'All' : STATUS_STYLES[f].label}
+                    <span className="font-mono text-[11px] text-muted-foreground">{filterCounts[f]}</span>
+                  </TabsTrigger>
+                ))}
+              </TabsList>
+            </div>
+          </Tabs>
+
+          {!loading && !loadFailed && filtered.length === 0 ? (
+            <div className="p-4">
+              <EmptySheet icon={ShieldCheck} title={scanned ? (filter === 'all' ? 'No open findings.' : `No ${STATUS_STYLES[filter].label.toLowerCase()} findings.`) : 'Nothing scanned yet.'}>
+                {scanned ? null : 'Run a scan to discover exposed assets.'}
+              </EmptySheet>
+            </div>
+          ) : (
+            <Table className="min-w-[760px]">
+              <TableHeader>
+                <TableRow className="hover:bg-transparent">
+                  <TableHead className="px-4">Asset</TableHead>
+                  <TableHead>Category</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead className="whitespace-nowrap">Score impact</TableHead>
+                  <TableHead>Detected</TableHead>
+                  <TableHead className="px-4 text-right">Action</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {visibleFindings.map((finding) => {
+                  const status = STATUS_STYLES[severityToStatus(finding.severity)];
+                  const Icon = CATEGORY_ICON[finding.category];
+                  const expanded = expandedId === finding.id;
+                  const weight = SEVERITY_WEIGHT[finding.severity];
+                  return (
+                    <React.Fragment key={finding.id}>
+                      <TableRow data-state={expanded ? 'selected' : undefined}>
+                        <TableCell className="px-4 py-2.5">
+                          <div className="flex items-center gap-3">
+                            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-sm border bg-background text-muted-foreground">
+                              <Icon className="h-4 w-4" />
+                            </span>
+                            <div className="min-w-0">
+                              <p className="truncate font-mono text-[12px] font-medium">{finding.asset_value}</p>
+                              <p className="truncate text-[13px] text-muted-foreground">{finding.title}</p>
+                            </div>
+                          </div>
+                        </TableCell>
+                        <TableCell className="whitespace-nowrap py-2.5 text-[13px] text-muted-foreground">{CATEGORY_LABEL[finding.category]}</TableCell>
+                        <TableCell className="py-2.5">
+                          <Status tone={status.tone}>{status.label}</Status>
+                        </TableCell>
+                        <TableCell className="py-2.5">
+                          <span className={cn('font-mono text-[13px] font-semibold tabular-nums', weightTone(weight))}>
+                            {weight ? `-${weight}` : '0'}
+                          </span>
+                        </TableCell>
+                        <TableCell className="whitespace-nowrap py-2.5 font-mono text-[12px] text-muted-foreground">
+                          {timeAgo(finding.created_at)}
+                        </TableCell>
+                        <TableCell className="px-4 py-2.5 text-right">
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => setExpandedId(expanded ? null : finding.id)}
+                            aria-expanded={expanded}
+                          >
+                            {expanded ? 'Hide fix' : 'How to fix'}
+                            <ChevronDown className={cn('transition-transform duration-150', expanded && 'rotate-180')} />
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                      {expanded && (
+                        <TableRow className="bg-secondary/50 hover:bg-secondary/50">
+                          <TableCell colSpan={6} className="px-4 py-4">
+                            {/* Sticky so the text stays on screen when a phone scrolls the wide table sideways */}
+                            <div className="sticky left-4 grid w-[min(calc(100vw-4.5rem),44rem)] gap-4 md:w-[min(calc(100vw-20rem),44rem)] md:grid-cols-2">
+                              <div>
+                                <Caps>Description</Caps>
+                                <p className="mt-1.5 text-sm">{finding.description || 'No description recorded.'}</p>
+                              </div>
+                              {finding.remediation && (
+                                <div>
+                                  <Caps>How to fix</Caps>
+                                  <p className="mt-1.5 border-l-2 border-foreground pl-3 text-sm">{finding.remediation}</p>
+                                </div>
+                              )}
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      )}
+                    </React.Fragment>
                   );
                 })}
-              </div>
-            </div>
-          </div>
-        </div>
+              </TableBody>
+            </Table>
+          )}
 
-        {/* ─── Bottom Section: Top Exposed Assets Table ─────────────────── */}
-        <div className="rounded-3xl border border-slate-100 bg-white overflow-hidden shadow-md">
-          <div className="px-6 py-5 border-b border-slate-100">
-            <h2 className="text-xs font-black uppercase tracking-[0.2em] text-slate-900">
-              Top Exposed Assets
-            </h2>
-          </div>
-          <table className="w-full text-left border-collapse">
-            <thead>
-              <tr className="bg-slate-50">
-                <th className="px-6 py-3 text-[10px] font-black text-slate-400 uppercase tracking-widest">Asset</th>
-                <th className="px-6 py-3 text-[10px] font-black text-slate-400 uppercase tracking-widest">Category</th>
-                <th className="px-6 py-3 text-[10px] font-black text-slate-400 uppercase tracking-widest">Status</th>
-                <th className="px-6 py-3 text-[10px] font-black text-slate-400 uppercase tracking-widest">Score Impact</th>
-                <th className="px-6 py-3 text-[10px] font-black text-slate-400 uppercase tracking-widest">Detected</th>
-                <th className="px-6 py-3 text-[10px] font-black text-slate-400 uppercase tracking-widest text-right">Action</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {!loading && !loadFailed && topFindings.length === 0 && (
-                <tr>
-                  <td colSpan={6} className="px-6 py-10 text-center text-sm font-medium text-slate-300">
-                    {scanned ? 'No open findings.' : 'Nothing scanned yet. Run a scan to discover exposed assets.'}
-                  </td>
-                </tr>
-              )}
-              {topFindings.map((finding) => {
-                const status = severityToStatus(finding.severity);
-                const style = STATUS_STYLES[status];
-                const Icon = CATEGORY_ICON[finding.category];
-                const expanded = expandedId === finding.id;
-                return (
-                  <React.Fragment key={finding.id}>
-                  <motion.tr
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    className="hover:bg-slate-50 transition-colors group"
-                  >
-                    <td className="px-6 py-4">
-                      <div className="flex items-center gap-3">
-                        <div className="h-8 w-8 rounded-lg bg-slate-50 border border-slate-100 flex items-center justify-center shrink-0">
-                          <Icon className="h-3.5 w-3.5 text-slate-500" />
-                        </div>
-                        <div>
-                          <p className="text-sm font-bold text-slate-900 font-mono">{finding.asset_value}</p>
-                          <p className="text-[10px] text-slate-400">{finding.title}</p>
-                        </div>
-                      </div>
-                    </td>
-                    <td className="px-6 py-4 text-xs font-medium text-slate-500">{CATEGORY_LABEL[finding.category]}</td>
-                    <td className="px-6 py-4">
-                      <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[9px] font-black uppercase tracking-wider ${style.badge}`}>
-                        <span className={`h-1 w-1 rounded-full ${style.dot}`} />
-                        {style.label}
-                      </span>
-                    </td>
-                    <td className="px-6 py-4">
-                      <span
-                        className="text-sm font-black tabular-nums"
-                        style={{ color: SEVERITY_WEIGHT[finding.severity] >= 18 ? '#EF4444' : SEVERITY_WEIGHT[finding.severity] >= 8 ? '#F59E0B' : '#10B981' }}
-                      >
-                        -{SEVERITY_WEIGHT[finding.severity]}
-                      </span>
-                    </td>
-                    <td className="px-6 py-4 text-xs font-medium text-slate-400">{timeAgo(finding.created_at)}</td>
-                    <td className="px-6 py-4 text-right">
-                      <button
-                        onClick={() => setExpandedId(expanded ? null : finding.id)}
-                        aria-expanded={expanded}
-                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-slate-50 border border-slate-200 text-slate-600 text-[10px] font-bold uppercase tracking-wide hover:border-[#00C2CB]/50 transition-all"
-                      >
-                        {expanded ? 'Hide fix' : 'How to fix'}
-                        <ChevronDown className={`h-3 w-3 transition-transform ${expanded ? 'rotate-180' : ''}`} />
-                      </button>
-                    </td>
-                  </motion.tr>
-                  {expanded && (
-                    <tr className="bg-slate-50/60">
-                      <td colSpan={6} className="px-6 py-4 text-sm text-slate-600 space-y-2">
-                        <p>{finding.description || 'No description recorded.'}</p>
-                        {finding.remediation && (
-                          <p>
-                            <span className="font-bold text-slate-800">How to fix: </span>
-                            {finding.remediation}
-                          </p>
-                        )}
-                      </td>
-                    </tr>
-                  )}
-                  </React.Fragment>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+          {filtered.length > TOP_N && (
+            <div className="flex items-center justify-between gap-3 border-t px-4 py-2.5">
+              <span className="font-mono text-[12px] text-muted-foreground">
+                {visibleFindings.length} of {filtered.length}
+              </span>
+              <Button variant="outline" size="sm" onClick={() => setShowAll((v) => !v)}>
+                {showAll ? `Show top ${TOP_N}` : `Show all ${filtered.length}`}
+              </Button>
+            </div>
+          )}
+        </Panel>
       </div>
     </PageLayout>
   );

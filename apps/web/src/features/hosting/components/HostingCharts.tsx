@@ -1,142 +1,158 @@
 import React from 'react';
-import { 
-  ResponsiveContainer, 
-  AreaChart, 
-  Area, 
-  XAxis, 
-  YAxis, 
-  CartesianGrid, 
-  Tooltip, 
-  BarChart, 
-  Bar, 
-  Cell, 
-  PieChart, 
-  Pie 
+import {
+  ResponsiveContainer,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  BarChart,
+  Bar,
+  Cell,
 } from 'recharts';
-import { ServiceItem, DeploymentItem } from '../types';
+import { Caps, Panel } from '@/components/drawing';
+import { ChartTooltip, ChartTooltipContent, TOOLTIP_GLIDE_MS } from '@/components/vendor/evilcharts/chart-tooltip';
+import { ShareMeter } from '@/components/vendor/bencho/share-meter';
+
+/** Markup tone for a provider state word (matches the tones of `Status`). */
+export type StateTone = 'redline' | 'hold' | 'approved' | 'note' | 'neutral';
 
 interface HostingChartsProps {
   deploymentTimeline: { date: string, count: number }[];
-  serviceStatusData: { name: string, value: number }[];
-  readyCount: number;
-  errorCount: number;
-  totalResources: number;
+  serviceStatusData: { name: string, value: number, tone?: StateTone }[];
+  deploysReady: number;
+  deploysFailed: number;
+  deploysTotal: number;
 }
+
+/** `ink` draws a series that is a plain count, not a state: the markup tones stay for status. */
+type SeriesTone = StateTone | 'ink';
+const TONES: SeriesTone[] = ['redline', 'hold', 'approved', 'note', 'neutral', 'ink'];
+const TONE_VAR: Record<SeriesTone, string> = {
+  redline: '--redline',
+  hold: '--hold-mark',
+  approved: '--approved',
+  note: '--note',
+  neutral: '--muted-foreground',
+  ink: '--foreground',
+};
+const toneColor = (tone: SeriesTone) => `hsl(var(${TONE_VAR[tone]}))`;
+
+/** 45-degree hatch in each markup tone: the fill texture of the drawing set. Returns a native <defs>, the only kind of child recharts passes through. */
+const hatchDefs = (prefix: string) => (
+  <defs>
+    {TONES.map((tone) => (
+      <pattern key={tone} id={`${prefix}-${tone}`} patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)">
+        <line x1="0" y1="0" x2="0" y2="6" style={{ stroke: toneColor(tone), strokeWidth: 1.5 }} />
+      </pattern>
+    ))}
+  </defs>
+);
+
+const tick = { fontSize: 11, fill: 'hsl(var(--muted-foreground))' };
+/** Bars and pie sectors are hatched: their tooltip square takes the colour of the entry's state. */
+const entryTone = (item: { payload?: unknown }) =>
+  toneColor(((item.payload as { tone?: StateTone } | undefined)?.tone) ?? 'neutral');
+
+const NoData = ({ children = 'No data' }: { children?: React.ReactNode }) => (
+  <div className="absolute inset-0 flex items-center justify-center rounded-sm border border-dashed border-line-strong text-sm text-muted-foreground">
+    {children}
+  </div>
+);
 
 export const HostingCharts: React.FC<HostingChartsProps> = ({
   deploymentTimeline,
   serviceStatusData,
-  readyCount,
-  errorCount,
-  totalResources
+  deploysReady,
+  deploysFailed,
+  deploysTotal,
 }) => {
+  const outcomes = [
+    { name: 'Ready', value: deploysReady, tone: 'approved' as StateTone },
+    { name: 'Failed', value: deploysFailed, tone: 'redline' as StateTone },
+    { name: 'Other', value: deploysTotal - deploysReady - deploysFailed, tone: 'neutral' as StateTone },
+  ].filter((d) => d.value > 0);
+  const shown = deploymentTimeline.reduce((acc, curr) => acc + curr.count, 0);
+
   return (
-    <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-      {/* Chart 1: Deployments Over Time */}
-      <div className="p-5 rounded-xl bg-white border border-gray-200 shadow-sm min-w-0 overflow-hidden">
-        <div className="flex justify-between items-center mb-4">
-          <h4 className="text-sm font-semibold text-black">Deployments Over Time</h4>
-          <span className="text-[10px] text-gray-500 uppercase tracking-widest">Total: {deploymentTimeline.reduce((acc, curr) => acc + curr.count, 0)}</span>
-        </div>
-        <div className="h-[140px] w-full">
-          {deploymentTimeline.length > 0 ? (
+    <div className="grid grid-cols-1 gap-5 xl:grid-cols-3">
+      <Panel
+        title="Deployments over time"
+        description={`Latest ${deploysTotal} deploys, by week`}
+        actions={<Caps>Total {shown}</Caps>}
+        className="flex flex-col"
+        bodyClassName="flex flex-1 flex-col"
+      >
+        <div className="relative min-h-44 flex-1 font-mono">
+          {shown > 0 ? (
+            <div className="absolute inset-0">
             <ResponsiveContainer width="100%" height="100%">
-            <AreaChart 
-              key={`area-${deploymentTimeline.length}-${deploymentTimeline[0]?.date}`}
-              data={deploymentTimeline} 
-              margin={{ top: 5, right: 0, left: -20, bottom: 0 }}
-            >
-                <defs>
-                  <linearGradient id="colorBlue" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#3B82F6" stopOpacity={0.3} />
-                    <stop offset="95%" stopColor="#3B82F6" stopOpacity={0} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" vertical={false} />
-                <XAxis dataKey="date" stroke="#6b7280" fontSize={10} tickLine={false} axisLine={false} />
-                <YAxis stroke="#6b7280" fontSize={10} tickLine={false} axisLine={false} />
-                <Tooltip contentStyle={{ backgroundColor: '#fff', border: '1px solid #e5e7eb', borderRadius: '8px' }} itemStyle={{ color: '#000' }} />
-                <Area type="monotone" dataKey="count" stroke="#3B82F6" strokeWidth={2} fillOpacity={1} fill="url(#colorBlue)" />
-              </AreaChart>
+              <BarChart data={deploymentTimeline} margin={{ top: 8, right: 22, left: -20, bottom: 0 }} barCategoryGap="22%" maxBarSize={36}>
+                {hatchDefs('hatch-deploys')}
+                <CartesianGrid stroke="hsl(var(--border))" vertical={false} />
+                <XAxis dataKey="date" tick={tick} tickLine={false} axisLine={{ stroke: 'hsl(var(--line-strong))' }} interval="preserveStartEnd" minTickGap={16} />
+                <YAxis tick={tick} tickLine={false} axisLine={false} allowDecimals={false} />
+                <ChartTooltip animationDuration={TOOLTIP_GLIDE_MS} cursor={{ fill: 'hsl(var(--accent))' }} content={<ChartTooltipContent indicatorColor={() => toneColor('ink')} labelFormatter={(label) => `Week of ${label}`} />} />
+                <Bar dataKey="count" name="Deploys" fill="url(#hatch-deploys-ink)" stroke={toneColor('ink')} strokeWidth={1.25} isAnimationActive={false} />
+              </BarChart>
             </ResponsiveContainer>
+            </div>
           ) : (
-            <div className="flex h-full items-center justify-center text-gray-400 text-xs">No data</div>
+            <NoData>No deploys yet</NoData>
           )}
         </div>
-      </div>
+      </Panel>
 
-      {/* Chart 2: Service Status */}
-      <div className="p-5 rounded-xl bg-white border border-gray-200 shadow-sm min-w-0 overflow-hidden">
-        <div className="flex justify-between items-center mb-4">
-          <h4 className="text-sm font-semibold text-black">Service Status</h4>
-          <span className="text-[10px] text-gray-500 uppercase tracking-widest">Resource Distribution</span>
-        </div>
-        <div className="h-[140px] w-full">
+      <Panel
+        title="Service status"
+        description="Services by state"
+        className="flex flex-col"
+        bodyClassName="flex flex-1 flex-col"
+      >
+        <div className="relative min-h-44 flex-1 font-mono">
           {serviceStatusData.length > 0 ? (
+            <div className="absolute inset-0">
             <ResponsiveContainer width="100%" height="100%">
-            <BarChart 
-              key={`bar-${serviceStatusData.length}`}
-              data={serviceStatusData} 
-              margin={{ top: 5, right: 0, left: -20, bottom: 0 }}
-            >
-                <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" vertical={false} />
-                <XAxis dataKey="name" stroke="#6b7280" fontSize={10} tickLine={false} axisLine={false} />
-                <YAxis stroke="#6b7280" fontSize={10} tickLine={false} axisLine={false} />
-                <Tooltip cursor={{ fill: '#f3f4f6' }} contentStyle={{ backgroundColor: '#fff', border: '1px solid #e5e7eb', borderRadius: '8px' }} itemStyle={{ color: '#000' }} />
-                <Bar dataKey="value" radius={[4, 4, 0, 0]}>
-                  {serviceStatusData.map((entry, index) => (
-                    <Cell key={`cell-${index}`} fill={['READY', 'ACTIVE', 'RUNNING'].includes(entry.name.toUpperCase()) ? '#10B981' : '#F59E0B'} />
-                  ))}
+              <BarChart
+                key={`bar-${serviceStatusData.length}`}
+                layout="vertical"
+                data={serviceStatusData}
+                margin={{ top: 8, right: 16, left: 0, bottom: 0 }}
+              >
+                {hatchDefs('hatch-status')}
+                <CartesianGrid stroke="hsl(var(--border))" horizontal={false} />
+                <XAxis type="number" tick={tick} tickLine={false} axisLine={{ stroke: 'hsl(var(--line-strong))' }} allowDecimals={false} />
+                <YAxis type="category" dataKey="name" width={92} tick={tick} tickLine={false} axisLine={{ stroke: 'hsl(var(--line-strong))' }} interval={0} />
+                <ChartTooltip animationDuration={TOOLTIP_GLIDE_MS} cursor={{ fill: 'hsl(var(--accent) / 0.6)' }} content={<ChartTooltipContent indicatorColor={entryTone} />} />
+                <Bar dataKey="value" name="Services" maxBarSize={28} isAnimationActive={false}>
+                  {serviceStatusData.map((entry, index) => {
+                    const tone = entry.tone ?? 'neutral';
+                    return (
+                      <Cell
+                        key={`cell-${index}`}
+                        fill={`url(#hatch-status-${tone})`}
+                        stroke={toneColor(tone)}
+                        strokeWidth={1.5}
+                      />
+                    );
+                  })}
                 </Bar>
               </BarChart>
             </ResponsiveContainer>
+            </div>
           ) : (
-            <div className="flex h-full items-center justify-center text-gray-400 text-xs">No data</div>
+            <NoData />
           )}
         </div>
-      </div>
+      </Panel>
 
-      {/* Chart 3: Health Overview */}
-      <div className="p-5 rounded-xl bg-white border border-gray-200 shadow-sm min-w-0 overflow-hidden">
-        <div className="flex justify-between items-center mb-4">
-          <h4 className="text-sm font-semibold text-black">Health Overview</h4>
-          <span className="text-[10px] text-gray-500 uppercase tracking-widest">Healthy vs Errors</span>
-        </div>
-        <div className="h-[140px] w-full flex items-center justify-center relative">
-          <ResponsiveContainer width="100%" height="100%">
-            <PieChart>
-              <Pie
-                key={`pie-${readyCount}-${errorCount}`}
-                data={[
-                  { name: 'Healthy', value: readyCount },
-                  { name: 'Errors', value: errorCount },
-                  { name: 'Other', value: totalResources - readyCount - errorCount }
-                ].filter(d => d.value > 0)}
-                cx="50%"
-                cy="50%"
-                innerRadius={40}
-                outerRadius={60}
-                paddingAngle={2}
-                dataKey="value"
-                stroke="none"
-              >
-                {[
-                  { name: 'Healthy', value: readyCount },
-                  { name: 'Errors', value: errorCount },
-                  { name: 'Other', value: totalResources - readyCount - errorCount }
-                ].filter(d => d.value > 0).map((entry, index) => (
-                  <Cell key={`cell-${index}`} fill={entry.name === 'Healthy' ? '#10B981' : entry.name === 'Errors' ? '#EF4444' : '#F59E0B'} />
-                ))}
-              </Pie>
-              <Tooltip contentStyle={{ backgroundColor: '#fff', border: '1px solid #e5e7eb', borderRadius: '8px' }} itemStyle={{ color: '#000' }} />
-            </PieChart>
-          </ResponsiveContainer>
-          <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-            <span className="text-xl font-bold text-black">{readyCount}</span>
-            <span className="text-[9px] text-gray-500">Healthy</span>
+      <Panel title="Deploy outcomes" description="Latest deploys, by state" className="flex flex-col" bodyClassName="flex flex-1 flex-col justify-center">
+        {outcomes.length > 0 ? (
+          <ShareMeter parts={outcomes.map((d) => ({ id: d.name, ...d }))} unit="Latest deploys" />
+        ) : (
+          <div className="relative h-44 w-full">
+            <NoData />
           </div>
-        </div>
-      </div>
+        )}
+      </Panel>
     </div>
   );
 };

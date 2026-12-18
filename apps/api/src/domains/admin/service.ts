@@ -85,7 +85,7 @@ export async function listAdmins(): Promise<AdminRecord[]> {
   // 2. Fetch from Supabase (Primary source for profiles)
   const { data: supabaseProfiles } = await supabaseAdmin
     .from('user_profiles')
-    .select('id, avatar_url')
+    .select('id, avatar_url, display_name')
     .in('id', userIds);
   const supabaseMap = new Map((supabaseProfiles || []).map((p: any) => [p.id, p]));
 
@@ -101,6 +101,7 @@ export async function listAdmins(): Promise<AdminRecord[]> {
       email: a.email,
       role: a.role,
       avatarUrl,
+      name: supabaseProfile?.display_name || mongoUser?.name || undefined,
       addedAt: a.addedAt?.toISOString?.() ?? String(a.addedAt),
     };
   });
@@ -292,4 +293,63 @@ export async function getEffectivePermissions(
     };
   }
   return getAdminPermissions(ownerId, userId);
+}
+
+/**
+ * The team owner who shared resources with this user, and what they may see.
+ * Null for owners and for people who are not on a team: they only work on their own resources.
+ */
+export async function getTeamGrant(userId: string): Promise<{ ownerId: string; permissions: Permissions } | null> {
+  const member = await (Admin as any).findOne({ id: userId }).select('role');
+  if (!member || member.role === 'owner') return null;
+
+  // shortcut: a teammate follows the latest owner who granted them access; merge grants if a team ever has several granting owners
+  const { data } = await supabaseAdmin
+    .from('team_access_control')
+    .select('owner_id')
+    .eq('user_id', userId)
+    .neq('owner_id', userId)
+    .order('updated_at', { ascending: false })
+    .limit(1);
+  let ownerId: string | undefined = data?.[0]?.owner_id;
+  if (!ownerId) {
+    const row = await (AccessControl as any).findOne({ userId, ownerId: { $ne: userId } }).select('ownerId');
+    ownerId = row?.ownerId ? String(row.ownerId) : undefined;
+  }
+  if (!ownerId) return null;
+
+  return { ownerId, permissions: await getAdminPermissions(ownerId, userId) };
+}
+
+/** Whether a permission set lets someone see one connection. Only a missing allow list means no limit. */
+export function canSeeConnection(permissions: Permissions, id: string, kind: 'hosting' | 'database'): boolean {
+  const { global, granularAllow } = permissions;
+  if (global.isFullControl) return true;
+  if (kind === 'hosting') {
+    return global.canAccessHosting && (!granularAllow?.serverIds || granularAllow.serverIds.includes(id));
+  }
+  return global.canAccessDatabases && (!granularAllow?.databaseIds || granularAllow.databaseIds.includes(id));
+}
+
+/**
+ * Whose vault holds this connection for this user: their own, or the owner's who shared it with them.
+ * Falls back to the user, so a connection they cannot see stays "not found".
+ */
+export async function resolveConnectionOwner(
+  userId: string,
+  connectionId: string,
+  kind: 'hosting' | 'database'
+): Promise<string> {
+  if (!connectionId) return userId;
+  const table = kind === 'hosting' ? 'hosting_vault' : 'db_vault';
+  const { data: own } = await supabaseAdmin
+    .from(table)
+    .select('id')
+    .eq('id', connectionId)
+    .eq('user_id', userId)
+    .maybeSingle();
+  if (own) return userId;
+
+  const grant = await getTeamGrant(userId);
+  return grant && canSeeConnection(grant.permissions, connectionId, kind) ? grant.ownerId : userId;
 }

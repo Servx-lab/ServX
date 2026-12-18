@@ -4,6 +4,8 @@ import { BrowserRouter, Route, Routes, Navigate } from "react-router-dom";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { ThemeProvider } from "next-themes";
+import { MotionConfig } from "framer-motion";
 import Landing from "./features/auth/Landing";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { RequireAuth } from "./features/auth/RequireAuth";
@@ -49,20 +51,23 @@ const queryClient = new QueryClient({
   },
 });
 
-// Premium glassmorphic loading fallback shown while a lazy chunk downloads
+// Full-screen fallback shown while a lazy chunk downloads
 const PageLoader = () => (
-  <div className="flex h-screen w-screen items-center justify-center bg-zinc-950/20 backdrop-blur-md">
+  <div className="flex h-[100dvh] w-full items-center justify-center bg-background" role="status" aria-live="polite">
     <div className="flex flex-col items-center gap-3">
-      <div className="h-10 w-10 animate-spin rounded-full border-4 border-slate-800 border-t-indigo-500" />
-      <span className="text-xs font-semibold text-slate-400 tracking-wider">
-        Loading...
-      </span>
+      <svg viewBox="0 0 48 12" className="h-3 w-12 text-foreground" aria-hidden>
+        <line x1="0" y1="6" x2="48" y2="6" stroke="currentColor" strokeWidth="1.5" strokeDasharray="48" className="animate-[draw-line_1.1s_cubic-bezier(0.16,1,0.3,1)_infinite]" style={{ ["--len" as string]: 48 }} />
+      </svg>
+      <span className="label-caps text-muted-foreground">Loading</span>
     </div>
   </div>
 );
 
 const App = () => (
   <QueryClientProvider client={queryClient}>
+  {/* framer-motion animates in JS, out of reach of the CSS reduced-motion rule: honour the setting here */}
+  <MotionConfig reducedMotion="user">
+    <ThemeProvider attribute="class" storageKey="servx-theme" defaultTheme="system" enableSystem disableTransitionOnChange>
     <TooltipProvider>
       <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
           <Toaster />
@@ -138,6 +143,8 @@ const App = () => (
           </AuthProvider>
       </BrowserRouter>
     </TooltipProvider>
+    </ThemeProvider>
+  </MotionConfig>
   </QueryClientProvider>
 );
 

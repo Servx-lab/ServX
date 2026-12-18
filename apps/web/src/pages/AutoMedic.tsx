@@ -3,6 +3,7 @@ import { useSearchParams, useNavigate } from 'react-router-dom';
 import { Stethoscope, Settings, RefreshCw } from 'lucide-react';
 import { Badge } from "@/components/ui/badge";
 import { Button } from '@/components/ui/button';
+import { EmptySheet, Status, toneFor } from '@/components/drawing';
 import { AutoMedicPipeline } from '@/features/operations/AutoMedicPipeline';
 import { useLatestIncident } from '@/features/operations/hooks';
 import apiClient from '@/lib/apiClient';
@@ -14,7 +15,7 @@ const AutoMedic = () => {
   const deploymentId = searchParams.get('deploymentId');
   const { data: latest, isPending: loadingIncident } = useLatestIncident(deploymentId);
   const incident = latest?.incident;
-  
+
   const [hasDeployments, setHasDeployments] = useState<boolean | null>(null);
   const [checking, setChecking] = useState(true);
 
@@ -23,7 +24,7 @@ const AutoMedic = () => {
       try {
         setChecking(true);
         const { data } = await apiClient.get('/connections');
-        const active = data.some((c: any) => 
+        const active = data.some((c: any) =>
           c.provider && (c.provider.toLowerCase() === 'vercel' || c.provider.toLowerCase() === 'render')
         );
         setHasDeployments(active);
@@ -40,9 +41,9 @@ const AutoMedic = () => {
   if (checking) {
     return (
       <PageLayout title="Auto-Medic Pipeline" fullWidth={true}>
-        <div className="flex flex-col items-center justify-center py-32">
-          <RefreshCw className="w-8 h-8 text-indigo-600 animate-spin" />
-          <p className="text-sm font-medium text-gray-500 mt-4">Verifying deployment status...</p>
+        <div className="flex items-center justify-center gap-2 py-24 text-sm text-muted-foreground" role="status">
+          <RefreshCw className="h-4 w-4 animate-spin" />
+          Verifying deployment status...
         </div>
       </PageLayout>
     );
@@ -51,35 +52,24 @@ const AutoMedic = () => {
   if (hasDeployments === false) {
     return (
       <PageLayout title="Auto-Medic Pipeline">
-        <div className="flex flex-col items-center justify-center py-20">
-          <div className="max-w-md text-center space-y-6">
-            <div className="mx-auto w-16 h-16 rounded-full bg-red-50 border border-red-200 flex items-center justify-center shadow-sm">
-              <Stethoscope className="w-8 h-8 text-red-500" />
-            </div>
-            <div className="space-y-2">
-              <h2 className="text-2xl font-bold tracking-tight text-gray-900">No Active Deployments Connected</h2>
-              <p className="text-gray-500 text-sm leading-relaxed">
-                The Auto-Medic Pipeline requires at least one active hosting provider deployment (Vercel or Render) to monitor infrastructure health and diagnose live server issues.
-              </p>
-            </div>
-            <div className="flex flex-col sm:flex-row gap-3 justify-center">
-              <Button 
-                onClick={() => navigate('/settings')} 
-                className="bg-black hover:bg-gray-800 text-white font-medium shadow-sm transition-all rounded-xl h-12 px-6"
-              >
-                <Settings className="w-4 h-4 mr-2" />
+        <EmptySheet
+          icon={Stethoscope}
+          title="No deployments connected yet"
+          className="mx-auto w-full max-w-xl"
+          action={
+            <>
+              <Button onClick={() => navigate('/settings')}>
+                <Settings className="h-4 w-4" />
                 Configure Connections
               </Button>
-              <Button 
-                variant="outline" 
-                onClick={() => navigate('/dashboard')} 
-                className="border-gray-200 text-gray-700 hover:bg-gray-50 font-medium rounded-xl h-12 px-6"
-              >
+              <Button variant="outline" onClick={() => navigate('/dashboard')}>
                 Back to Dashboard
               </Button>
-            </div>
-          </div>
-        </div>
+            </>
+          }
+        >
+          The Auto-Medic Pipeline requires at least one active hosting provider deployment (Vercel or Render) to monitor infrastructure health and diagnose live server issues.
+        </EmptySheet>
       </PageLayout>
     );
   }
@@ -92,29 +82,21 @@ const AutoMedic = () => {
   };
 
   return (
-    <PageLayout 
-      title="Auto-Medic Pipeline" 
+    <PageLayout
+      title="Auto-Medic Pipeline"
       subtitle={
         incident ? (
-          <span title={incident.id}>
-            ID: {getDisplayId(incident.id)} • {incident.severity.toUpperCase()}
+          <span className="inline-flex flex-wrap items-center gap-x-3 gap-y-1" title={incident.id}>
+            <span>ID: <span className="font-mono text-[12px]">{getDisplayId(incident.id)}</span></span>
+            <Status tone={toneFor(incident.severity)}>{incident.severity}</Status>
           </span>
         ) : loadingIncident ? 'Loading incidents...' : 'No incidents recorded'
       }
       fullWidth={true}
-      headerContent={
-        <div className="flex items-center gap-4">
-          {incident && (
-            <Badge variant="outline" className="border-red-200 text-red-600 bg-red-50 text-[10px] uppercase tracking-wider">
-              Latest Incident
-            </Badge>
-          )}
-        </div>
-      }
+      headerContent={incident && <Badge variant="redline">Latest Incident</Badge>}
     >
-      <div className="flex-1 w-full">
-          <AutoMedicPipeline deploymentId={deploymentId} />
-          
+      <div className="w-full animate-sheet-in">
+        <AutoMedicPipeline deploymentId={deploymentId} />
       </div>
     </PageLayout>
   );

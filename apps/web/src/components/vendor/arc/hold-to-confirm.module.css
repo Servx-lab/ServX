@@ -1,0 +1,21 @@
+/* Adapted from Arc UI (https://uiarc.dev), MIT License, Copyright (c) 2026 Elia Kuratli. Tokens: --arc-* in src/index.css. */
+/* The button hugs its label; the fill is a second, inverted copy of the face revealed by clip-path, so the text flips colour exactly at the edge. */
+/* The default tone follows the selected accent; danger stays available for a truly irreversible action. */
+.button { --hold-ink: var(--arc-foreground); --hold-fill: var(--arc-accent); --hold-on-fill: var(--arc-accent-foreground); --hold-border: var(--arc-border-strong); position: relative; display: inline-flex; min-height: var(--arc-control-height-sm); align-items: center; justify-content: center; padding: 0 var(--arc-space-3); border: 1px solid var(--hold-border); border-radius: var(--arc-radius-control); background: var(--arc-surface); color: var(--hold-ink); font: inherit; font-size: 13px; font-stretch: 93%; font-weight: 500; line-height: var(--arc-leading-body); cursor: pointer; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: manipulation; -webkit-tap-highlight-color: transparent; transition: background-color var(--arc-duration-fast) var(--arc-ease-standard), border-color var(--arc-duration-fast) var(--arc-ease-standard), opacity var(--arc-duration-fast) var(--arc-ease-standard); }
+.button[data-tone="danger"] { --hold-ink: var(--arc-danger); --hold-fill: var(--arc-danger); --hold-on-fill: var(--arc-background); --hold-border: color-mix(in oklab, var(--arc-danger) 32%, var(--arc-border)); }
+.button[data-tone="neutral"] { --hold-ink: var(--arc-foreground); --hold-fill: var(--arc-foreground); --hold-on-fill: var(--arc-background); --hold-border: var(--arc-border-strong); }
+@media (hover: hover) and (pointer: fine) { .button:not(:disabled):not([aria-disabled="true"]):hover { background: color-mix(in oklab, var(--hold-fill) 6%, var(--arc-surface)); } }
+.button[aria-disabled="true"] { cursor: default; }
+.button:disabled { cursor: not-allowed; opacity: .5; }
+.face { display: inline-flex; align-items: center; gap: var(--arc-space-2); white-space: nowrap; }
+/* Covers the border too, and keeps its own rounded corners; the clip only ever cuts a straight leading edge. */
+.fill { position: absolute; inset: -1px; display: flex; align-items: center; justify-content: center; border-radius: var(--arc-radius-control); background: var(--hold-fill); color: var(--hold-on-fill); pointer-events: none; }
+.iconSlot { display: grid; width: 16px; height: 16px; flex: none; place-items: center; }
+.iconPhase { display: grid; grid-area: 1 / 1; place-items: center; }
+.iconPhase svg { width: 16px; height: 16px; }
+/* Clips the outgoing label while the frame narrows, with room for the rise and the soft blur. */
+.labelFrame { position: relative; display: inline-flex; min-width: 0; clip-path: inset(-.6em -3px); }
+.label { display: block; white-space: nowrap; }
+.measure { position: absolute; top: 0; left: 0; visibility: hidden; white-space: nowrap; pointer-events: none; }
+.srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) { .button { transition: none; } }
