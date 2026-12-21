@@ -5,10 +5,18 @@
     <link rel="icon" type="image/webp" href="/Servx.webp" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>ServX</title>
+    <meta name="description" content="ServX puts your hosting, databases, GitHub repositories, exposure and incidents on one console, with a real maintenance switch for your app." />
+    <meta name="theme-color" content="#f1f4f8" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#102642" media="(prefers-color-scheme: dark)" />
     <meta name="google-site-verification" content="Z6-9W3sJcSM7srFm5sijll5ZAWMCg1vLPtvWtgQzZdI" />
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&display=swap" rel="stylesheet">
+    <script>
+      // Apply the saved sheet (light/dark) before first paint so the page never flashes.
+      try {
+        var t = localStorage.getItem("servx-theme");
+        var dark = t === "dark" || (t !== "light" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+        if (dark) document.documentElement.classList.add("dark");
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

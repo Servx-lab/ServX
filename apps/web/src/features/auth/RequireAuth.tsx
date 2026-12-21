@@ -1,7 +1,7 @@
 import React, { useEffect } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from './hooks';
-import { LoadingSpinner } from '@/components/ui/loading-spinner';
+import { Loader2 } from 'lucide-react';
 import DevicePendingTakeover from './DevicePendingTakeover';
 import DeviceOnboarding from './DeviceOnboarding';
 
@@ -11,10 +11,13 @@ interface RequireAuthProps {
 }
 
 export const RequireAuth = ({ children, requireGitHub = true }: RequireAuthProps) => {
-    const { user, loading, isGitHubLinked, isDevicePendingApproval, isDeviceSetupRequired } = useAuth();
+    const { user, loading, isGitHubLinked, isDevicePendingApproval, isDeviceSetupRequired, isDeviceDenied } = useAuth();
     const location = useLocation();
 
-    const hasError = (window.location.hash && window.location.hash.includes('error=')) || window.location.search.includes('error=');
+    // Exact name: pages have their own parameters such as gmail_error
+    const authError = [window.location.hash.slice(1), window.location.search]
+        .map((part) => new URLSearchParams(part))
+        .find((params) => params.has('error'));
 
     useEffect(() => {
         // Automatically clear the hash from the URL once authentication finishes loading
@@ -23,37 +26,36 @@ export const RequireAuth = ({ children, requireGitHub = true }: RequireAuthProps
         }
     }, [loading]);
 
-    if (hasError) {
+    if (authError) {
         // Extract the error_description for better debugging
-        let errorDesc = "OAuth failed. Please try again.";
-        try {
-            const params = new URLSearchParams(window.location.hash.substring(1) || window.location.search);
-            if (params.get('error_description')) {
-                errorDesc = params.get('error_description')!.replace(/\+/g, ' ');
-            }
-        } catch(e) {}
+        const errorDesc = authError.get('error_description') || "OAuth failed. Please try again.";
         
         // Clear the URL and redirect back to auth so they aren't stuck forever
         return <Navigate to="/auth" state={{ from: location, error: errorDesc }} replace />;
     }
 
     if (loading) {
-        return <div className="h-screen w-full flex items-center justify-center bg-orizons-void"><LoadingSpinner /></div>;
+        return (
+            <div role="status" aria-label="Loading" className="sheet-grid grid min-h-[100dvh] w-full place-items-center bg-background text-muted-foreground">
+                <span className="grid h-12 w-12 place-items-center border bg-card">
+                    <Loader2 className="h-5 w-5 animate-spin" />
+                </span>
+            </div>
+        );
     }
-
-    // Device Zero-Trust Authorization (Onboarding vs Takeover)
-    // Temporarily disabled so you can work on the UI freely at /mobile
-    // if (isDeviceSetupRequired) {
-    //     return <DeviceOnboarding />;
-    // }
-
-    // if (isDevicePendingApproval) {
-    //     return <DevicePendingTakeover />;
-    // }
 
     if (!user) {
         // Not logged in -> Redirect to Auth page
         return <Navigate to="/auth" state={{ from: location }} replace />;
+    }
+
+    // The API refuses everything until the device is approved; these screens get it there
+    if (isDeviceSetupRequired) {
+        return <DeviceOnboarding />;
+    }
+
+    if (isDevicePendingApproval || isDeviceDenied) {
+        return <DevicePendingTakeover denied={isDeviceDenied} />;
     }
 
     if (requireGitHub && !isGitHubLinked) {

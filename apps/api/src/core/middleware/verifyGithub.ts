@@ -20,11 +20,9 @@ export function verifyGitHubSignature(req: Request, res: Response, next: NextFun
     return res.status(401).json({ error: 'No signature provided' });
   }
 
-  // Get raw body (requires express.json({ verify: ... }) in app.ts or similar)
-  // For simplicity, we assume req.body is already parsed but for HMAC we ideally need rawBody.
-  // In a robust implementation, we'd use a rawBody buffer.
-  const hmac = crypto.createHmac('sha256', secret);
-  const digest = 'sha256=' + hmac.update(JSON.stringify(req.body)).digest('hex');
+  // The signature covers the exact bytes GitHub sent, which re-serialized JSON may not match
+  const rawBody = (req as Request & { rawBody?: string }).rawBody ?? '';
+  const digest = 'sha256=' + crypto.createHmac('sha256', secret).update(rawBody).digest('hex');
 
   // Use timingSafeEqual to prevent timing attacks
   try {

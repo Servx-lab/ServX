@@ -105,6 +105,7 @@ export function useIntegrationRepos(isAuthenticated: boolean, githubTokenValid?:
 
   useEffect(() => {
     if (githubTokenValid === false) {
+      setIsRefreshing(false);
       if (reposRef.current.length === 0) {
         setError('GitHub not connected. Please connect your account.');
       }

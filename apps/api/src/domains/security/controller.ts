@@ -1,7 +1,6 @@
 import type { Request, Response, NextFunction } from 'express';
 import { ValidationError } from '@servx/errors';
 import * as svc from './service';
-import { scanLiveDeployment } from '../../services/dastScanner';
 import { cacheGet, cacheSet } from '../../core/services/redisCache';
 import { fetchRepoSecurityData } from '../../services/githubGraphScanner';
 import {
@@ -22,41 +21,6 @@ function getSingleParam(value: string | string[] | undefined): string {
 
 function securityCacheKey(uid: string, owner: string, repo: string): string {
   return `security:vuln:${uid.toLowerCase()}:${owner.toLowerCase()}/${repo.toLowerCase()}`;
-}
-
-/**
- * Trigger a dynamic target scan for a given URL.
- */
-export async function scanTarget(req: Request, res: Response, next: NextFunction): Promise<void> {
-  try {
-    const { url } = req.body;
-
-    if (!url) {
-      throw new ValidationError('A target URL is required for scanning.');
-    }
-
-    // Basic URL validation
-    try {
-      new URL(url);
-    } catch {
-      throw new ValidationError('Invalid target URL format.');
-    }
-
-    console.log(`[Security] Triggering scan for: ${url} (User: ${req.user?.id})`);
-    
-    // Perform the scan
-    const findings = await scanLiveDeployment(url);
-
-    res.json({
-      success: true,
-      url,
-      timestamp: new Date().toISOString(),
-      score: findings.length === 0 ? 100 : Math.max(0, 100 - findings.length * 20),
-      findings
-    });
-  } catch (err) {
-    next(err);
-  }
 }
 
 export async function saveInstallationToken(

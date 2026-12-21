@@ -1,7 +1,12 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Box, ArrowRight, ExternalLink, Globe, Terminal, ChevronDown, Loader2 } from 'lucide-react';
-import { Badge } from '@/components/ui/badge';
+import { Box, ExternalLink, Globe, Terminal, Loader2 } from 'lucide-react';
+import { EmptySheet, Panel, Status } from '@/components/drawing';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { cn } from '@/lib/utils';
 import { ServiceItem } from '../types';
+import type { StateTone } from './HostingCharts';
 import { HostingEnvDialog } from '../HostingEnvDialog';
 import apiClient from '@/lib/apiClient';
 
@@ -11,7 +16,7 @@ interface ServicesTableProps {
   connectionId: string;
   supportsEnvManager: boolean;
   timeAgo: (ts: number) => string;
-  getStateColor: (state: string) => string;
+  getStateTone: (state: string) => StateTone;
 }
 
 const getProjectConsoleUrl = (provider: string, serviceName: string, serviceId: string) => {
@@ -41,11 +46,14 @@ export const ServicesTable: React.FC<ServicesTableProps> = ({
   connectionId,
   supportsEnvManager,
   timeAgo,
-  getStateColor
+  getStateTone
 }) => {
-  const [activeTab, setActiveTab] = useState<'services' | 'logs'>(() => {
+  const [preferredTab, setActiveTab] = useState<'services' | 'logs'>(() => {
     return (localStorage.getItem('servx_preferred_dashboard_view') as 'services' | 'logs') || 'services';
   });
+  // Render is the only provider whose logs the API can read
+  const supportsLogs = providerKey === 'render';
+  const activeTab = supportsLogs ? preferredTab : 'services';
 
   const handleTabChange = (tab: 'services' | 'logs') => {
     setActiveTab(tab);
@@ -89,7 +97,7 @@ export const ServicesTable: React.FC<ServicesTableProps> = ({
     };
 
     fetchLogs();
-    const interval = setInterval(fetchLogs, 3000);
+    const interval = setInterval(fetchLogs, 10000);
     
     return () => clearInterval(interval);
   }, [activeTab, selectedLogService, providerKey]);
@@ -109,74 +117,55 @@ export const ServicesTable: React.FC<ServicesTableProps> = ({
 
   const currentServiceName = activeLogServices.find(s => s.id === selectedLogService)?.name || 'Unknown Service';
 
+  const iconLink = 'grid h-7 w-7 place-items-center rounded-sm text-muted-foreground transition-colors duration-150 hover:bg-accent hover:text-foreground';
+
   return (
-    <div className="bg-white border border-gray-200 rounded-xl overflow-hidden flex flex-col shadow-sm transition-all duration-300">
-      
-      {/* Header Tabs */}
-      <div className="px-5 border-b border-gray-200 flex items-center justify-between bg-gray-50/50">
-        <div className="flex items-center space-x-1 -mb-[1px]">
-          <button
-            onClick={() => handleTabChange('services')}
-            className={`flex items-center gap-2 px-4 py-3 text-sm font-semibold transition-colors border-b-2 ${
-              activeTab === 'services' 
-                ? 'border-blue-500 text-blue-700 bg-white' 
-                : 'border-transparent text-gray-500 hover:text-gray-900 hover:bg-gray-100/50'
-            }`}
-          >
-            <Box size={14} className={activeTab === 'services' ? 'text-blue-500' : 'text-gray-400'} />
+    <Panel bodyClassName="p-0">
+      <Tabs value={activeTab} onValueChange={(v) => handleTabChange(v as 'services' | 'logs')}>
+        <TabsList className="h-11 w-full overflow-x-auto px-2">
+          <TabsTrigger value="services" className="h-11">
+            <Box className="h-3.5 w-3.5" />
             Services / Projects
-          </button>
-          
-          <button
-            onClick={() => handleTabChange('logs')}
-            className={`flex items-center gap-2 px-4 py-3 text-sm font-semibold transition-colors border-b-2 ${
-              activeTab === 'logs' 
-                ? 'border-green-500 text-green-700 bg-white' 
-                : 'border-transparent text-gray-500 hover:text-gray-900 hover:bg-gray-100/50'
-            }`}
-          >
-            <Terminal size={14} className={activeTab === 'logs' ? 'text-green-500' : 'text-gray-400'} />
-            Live Logs
-          </button>
-        </div>
+          </TabsTrigger>
+          {supportsLogs && (
+            <TabsTrigger value="logs" className="h-11">
+              <Terminal className="h-3.5 w-3.5" />
+              Recent Logs
+            </TabsTrigger>
+          )}
+        </TabsList>
+      </Tabs>
 
-        {activeTab === 'services' && (
-          <button className="text-xs text-gray-500 hover:text-black transition-colors flex items-center gap-1">
-            Show all <ArrowRight size={12} />
-          </button>
-        )}
-      </div>
-
-      {/* Content Area */}
-      <div className="flex-1 w-full relative">
-        {activeTab === 'services' ? (
-          <table className="w-full text-left text-sm">
-            <thead className="text-[10px] uppercase tracking-widest text-gray-400 bg-gray-50">
-              <tr>
-                <th className="px-5 py-3 font-medium">Service Name</th>
-                <th className="px-5 py-3 font-medium">Type</th>
-                <th className="px-5 py-3 font-medium">Last Updated</th>
-                <th className="px-5 py-3 font-medium text-right">Status</th>
-              </tr>
-            </thead>
-          <tbody className="divide-y divide-gray-100">
+      {activeTab === 'services' ? (
+        <Table>
+          <TableHeader>
+            <TableRow className="hover:bg-transparent">
+              <TableHead className="px-4">Service Name</TableHead>
+              <TableHead>Type</TableHead>
+              <TableHead>Last Updated</TableHead>
+              <TableHead>Status</TableHead>
+              <TableHead className="px-4"><span className="sr-only">Actions</span></TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {services.length === 0 ? (
-              <tr>
-                <td colSpan={4} className="px-5 py-8 text-center text-xs text-gray-400">No services found</td>
-              </tr>
+              <TableRow className="hover:bg-transparent">
+                <TableCell colSpan={5} className="py-8 text-center text-sm text-muted-foreground">No services found</TableCell>
+              </TableRow>
             ) : services.map(svc => {
               const consoleLink = getProjectConsoleUrl(providerKey, svc.name, svc.id);
               return (
-                <tr key={svc.id} className="hover:bg-gray-50 transition-colors group">
-                  <td className="px-5 py-3">
-                    <div className="flex items-center gap-2">
-                      <span className="font-medium text-black truncate max-w-[150px]">{svc.name}</span>
-                    </div>
-                  </td>
-                  <td className="px-5 py-3 text-gray-500 text-xs capitalize">{svc.type || 'Unknown'}</td>
-                  <td className="px-5 py-3 text-gray-500 text-xs">{timeAgo(svc.updatedAt)}</td>
-                  <td className="px-5 py-3 text-right">
-                    <div className="flex items-center justify-end gap-2.5">
+                <TableRow key={svc.id}>
+                  <TableCell className="px-4">
+                    <span className="block max-w-[200px] truncate font-medium">{svc.name}</span>
+                  </TableCell>
+                  <TableCell className="whitespace-nowrap font-mono text-[12px] text-muted-foreground">{svc.type || 'Unknown'}</TableCell>
+                  <TableCell className="whitespace-nowrap font-mono text-[12px] text-muted-foreground">{svc.updatedAt ? timeAgo(svc.updatedAt) : '-'}</TableCell>
+                  <TableCell>
+                    <Status tone={getStateTone(svc.status)}>{svc.status}</Status>
+                  </TableCell>
+                  <TableCell className="px-4">
+                    <div className="flex items-center justify-end gap-1">
                       {supportsEnvManager ? (
                         <HostingEnvDialog
                           providerKey={providerKey}
@@ -184,99 +173,88 @@ export const ServicesTable: React.FC<ServicesTableProps> = ({
                           serviceName={svc.name}
                         />
                       ) : null}
-                      <Badge variant="outline" className={`text-[10px] ${getStateColor(svc.status)}`}>{svc.status}</Badge>
-                      
-                      {svc.url && (
-                        <a 
-                          href={svc.url} 
-                          target="_blank" 
-                          rel="noopener noreferrer" 
-                          className="text-gray-400 hover:text-blue-500 transition-colors p-1 hover:bg-blue-50 rounded"
+
+                      {svc.url ? (
+                        <a
+                          href={svc.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className={iconLink}
                           title="View Live App"
+                          aria-label={`View ${svc.name} live app`}
                         >
-                          <Globe size={13} />
+                          <Globe size={14} />
                         </a>
+                      ) : (
+                        <span aria-hidden className="h-7 w-7" />
                       )}
 
-                      {consoleLink && (
-                        <a 
-                          href={consoleLink} 
-                          target="_blank" 
-                          rel="noopener noreferrer" 
-                          className="text-gray-400 hover:text-black transition-colors p-1 hover:bg-gray-100 rounded"
+                      {consoleLink ? (
+                        <a
+                          href={consoleLink}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className={iconLink}
                           title={`Open project in ${providerKey} dashboard`}
+                          aria-label={`Open ${svc.name} in ${providerKey} dashboard`}
                         >
-                          <ExternalLink size={13} />
+                          <ExternalLink size={14} />
                         </a>
+                      ) : (
+                        <span aria-hidden className="h-7 w-7" />
                       )}
                     </div>
-                  </td>
-                </tr>
+                  </TableCell>
+                </TableRow>
               );
             })}
-          </tbody>
-        </table>
-        ) : activeLogServices.length === 0 ? (
-          <div className="flex flex-col items-center justify-center p-12 text-gray-400">
-            <Terminal size={32} className="mb-4 text-gray-300" />
-            <p>No active services available for logging.</p>
-            <p className="text-xs mt-1">Suspended projects do not emit logs.</p>
+          </TableBody>
+        </Table>
+      ) : activeLogServices.length === 0 ? (
+        <div className="p-4">
+          <EmptySheet icon={Terminal} title="No active services available for logging.">
+            Suspended projects do not emit logs.
+          </EmptySheet>
+        </div>
+      ) : (
+        <div className="p-4">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+            {activeLogServices.length > 1 ? (
+              <Select value={selectedLogService} onValueChange={setSelectedLogService}>
+                <SelectTrigger className="h-8 w-auto min-w-44 gap-2 text-[13px]" aria-label="Service">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {activeLogServices.map(s => (
+                    <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            ) : (
+              <span className="font-mono text-[12px] text-muted-foreground">{currentServiceName} · Logs</span>
+            )}
+            {isFetchingLogs && <Loader2 size={14} className="animate-spin text-muted-foreground" aria-label="Loading logs" />}
           </div>
-        ) : (
-          /* Live Terminal Light Mode */
-          <div className="bg-white border-t border-gray-100 text-gray-800 font-mono text-xs flex flex-col min-h-[300px]">
-            {/* Terminal Header with Service Selector */}
-            <div className="flex items-center justify-between bg-gray-50 px-4 py-2 border-b border-gray-200">
-              <div />
-              
-              {activeLogServices.length > 1 ? (
-                <div className="relative group cursor-pointer flex items-center">
-                  {isFetchingLogs && <Loader2 size={12} className="animate-spin text-gray-400 absolute -left-5 top-1.5" />}
-                  <select 
-                    className="appearance-none bg-transparent text-gray-600 hover:text-gray-900 font-semibold text-xs pr-6 pl-2 py-1 outline-none cursor-pointer border border-transparent hover:border-gray-300 rounded transition-colors"
-                    value={selectedLogService}
-                    onChange={(e) => setSelectedLogService(e.target.value)}
-                  >
-                    {activeLogServices.map(s => (
-                      <option key={s.id} value={s.id} className="bg-white text-gray-800">
-                        {s.name}
-                      </option>
-                    ))}
-                  </select>
-                  <ChevronDown size={12} className="absolute right-2 top-1.5 text-gray-400 pointer-events-none group-hover:text-gray-700" />
-                </div>
-              ) : (
-                <div className="text-gray-600 text-[11px] font-semibold flex items-center gap-2">
-                  {isFetchingLogs && <Loader2 size={12} className="animate-spin text-gray-400" />}
-                  {currentServiceName} • Logs
-                </div>
-              )}
-            </div>
 
-            {/* Terminal Body */}
-            <div className="p-4 space-y-1.5 overflow-y-auto max-h-[400px]">
-              <div className="text-blue-600 font-semibold">$ Connecting to live stream for {currentServiceName}...</div>
-              
-              {logs.length === 0 && !isFetchingLogs ? (
-                <div className="text-gray-500 animate-pulse mt-2">Waiting for new logs...</div>
-              ) : (
-                logs.map((log, i) => (
-                  <div key={i} className="break-all whitespace-pre-wrap leading-relaxed">
-                    {log.startsWith('[system]') ? (
-                      <span className="text-blue-500">{log}</span>
-                    ) : log.startsWith('[error]') ? (
-                      <span className="text-red-500">{log}</span>
-                    ) : (
-                      <span className="text-gray-700">{log}</span>
-                    )}
-                  </div>
-                ))
-              )}
-              <div ref={logsEndRef} />
-            </div>
+          {/* Terminal body */}
+          <div className="max-h-[400px] min-h-[200px] space-y-1.5 overflow-y-auto rounded-sm border bg-secondary p-3 font-mono text-[12px]">
+            <div className="font-medium text-note">$ Logs for {currentServiceName}, last 7 days, refreshed every 10 seconds</div>
+
+            {logs.length === 0 && !isFetchingLogs ? (
+              <div className="mt-2 text-muted-foreground">No logs loaded.</div>
+            ) : (
+              logs.map((log, i) => (
+                <div key={i} className="whitespace-pre-wrap break-all leading-relaxed">
+                  <span className={cn(log.startsWith('[system]') ? 'text-note' : log.startsWith('[error]') ? 'text-redline' : 'text-foreground')}>
+                    {log}
+                  </span>
+                </div>
+              ))
+            )}
+            <div ref={logsEndRef} />
           </div>
-        )}
-      </div>
-    </div>
+        </div>
+      )}
+    </Panel>
   );
 };

@@ -32,7 +32,7 @@ Step 1: Check the database. Step 2: Restart the service.
 
     describe('Embedding Retry Mechanism', () => {
         it('should handle OpenAI 429 rate limit errors using exponential backoff', async () => {
-            const mockCreate = jest.fn();
+            const mockCreate = jest.fn<(...args: unknown[]) => Promise<unknown>>();
             
             // Inject our mock into the OpenAI constructor prototype
             (OpenAI as unknown as jest.Mock).mockImplementation(() => ({

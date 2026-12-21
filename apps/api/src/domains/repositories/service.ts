@@ -1,4 +1,5 @@
 import crypto from 'crypto';
+import { NotFoundError } from '@servx/errors';
 import { supabaseAdmin } from '../../utils/supabaseAdmin';
 import { encryptToken } from '../../utils/crypto';
 import { getGithubToken } from '../github/service';
@@ -56,14 +57,18 @@ export async function toggleMaintenance(
   servxPin: string,
   isMaintenance: boolean
 ): Promise<void> {
-  const { error, count } = await supabaseAdmin
+  const { data, error } = await supabaseAdmin
     .from('servx_repositories')
     .update({ is_maintenance: isMaintenance, updated_at: new Date().toISOString() })
     .eq('user_uuid', userId)
-    .eq('servx_pin', servxPin);
+    .eq('servx_pin', servxPin)
+    .select('servx_pin');
 
   if (error) {
     throw error;
+  }
+  if (!data.length) {
+    throw new NotFoundError('Repository not found.');
   }
 }
 
@@ -90,7 +95,7 @@ export async function checkMaintenance(servxPin: string): Promise<boolean> {
 export async function getUserRepositories(userId: string) {
    const { data, error } = await supabaseAdmin
     .from('servx_repositories')
-    .select('github_repo_id, github_repo_full_name, servx_pin, is_maintenance, created_at')
+    .select('github_repo_id, github_repo_full_name, servx_pin, is_maintenance, verification_status, created_at')
     .eq('user_uuid', userId)
     .order('created_at', { ascending: false });
 

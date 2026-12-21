@@ -18,7 +18,7 @@ ServX is organized as a high-efficiency npm workspaces monorepo:
 ```
 ServX/
 ├── apps/
-│   ├── web/           # React 18 + Vite SPA (Vibrant, glassmorphic client interface)
+│   ├── web/           # React 18 + Vite SPA (landing page and console)
 │   ├── api/           # Express 5 (REST & SSE Server with real-time defcon system)
 │   └── worker/        # background job worker (cache seeding, expert analysis)
 ├── packages/
@@ -83,10 +83,10 @@ The ServX monorepo operates as a distributed mesh. For dedicated integration log
 * **Connection Vault** – AES-256 encrypted storage of API keys, tokens, and access credentials.
 * **GitHub Repository Analytics** – Track commits, PR trends, code languages, and access scopes.
 * **GitHub Calendar Heatmap** – Beautiful contribution graphing to audit code updates.
-* **3D Attack Path Visualization** – Renders complex codebase vulnerability vectors using Three.js and React Three Fiber (R3F).
+* **Attack Paths** – Runs gitleaks, semgrep, trivy and syft against a GitHub repository and shows each finding with its evidence and a fix.
 
 ### 📧 Integrations & Pipeline Logging
-* **Gmail OAuth Client** – Read emails, manage labels, and send automated system alerts.
+* **Gmail** – Shows your latest inbox messages with read-only access.
 * **New Signup logging** – Edge functions track signups and stream credentials logging to secure Google Sheets.
 
 ---
@@ -95,7 +95,7 @@ The ServX monorepo operates as a distributed mesh. For dedicated integration log
 
 Through extreme performance engineering, the frontend bundle has been optimized for sub-second paint times:
 * **Route-Based Code Splitting** – 20+ feature paths converted to lazy-loaded routes under `<Suspense>`.
-* **Rollup Vendor Chunk Isolation** – Isolate heavy packages (e.g., Three.js, Recharts, Supabase, Radix) into dedicated client bundles.
+* **Route Chunks** – Rollup derives chunk boundaries from the lazy route imports, so each page loads only what it uses.
 * **Cache Management** – Custom QueryClient defaults with `staleTime: 60_000` to prevent redundant fetching during user navigation.
 
 **Initial JS Bundle Size:**
@@ -115,7 +115,7 @@ All principal navigation routes managed securely within `apps/web/src/App.tsx`:
 | `/auth/v1/callback` | OAuth redirect callback handler | Public |
 | `/privacy` | Privacy & usage policies | Public |
 | `/terms` | Terms of Service agreements | Public |
-| `/sdk-test` | Development playground and SDK verification | Public |
+| `/sdk-test` | Development playground and SDK verification | Local development only |
 | `/onboarding` | Mandatory onboarding step for new users | Protected |
 | `/settings/connections` | Encryption Vault configurations | Protected |
 | `/bridge` | Link GitHub profiles for Google login users | Protected |
@@ -141,12 +141,7 @@ All backend control plane endpoints mapped within `apps/api/src/app.ts`:
 
 ### 🔐 Authentication & Profile
 * `POST /api/auth/sync` – Synchronize user profile attributes after Supabase sign-in.
-* `GET /api/auth/github/url` – Retrieve authorized GitHub OAuth redirect target.
-* `GET /api/auth/github` – Initiate GitHub sign-in sequence.
-* `GET /api/auth/github/callback` – GitHub OAuth callback endpoint.
 * `POST /api/auth/github/disconnect` – Unlink GitHub accounts.
-* `GET /api/auth/users/search` – Search through provisioned control plane accounts.
-* `GET /api/auth/users/list` – List team members.
 * `GET /api/profile` – Get user-specific profile details.
 
 ### 🐙 GitHub Integrations
@@ -154,7 +149,7 @@ All backend control plane endpoints mapped within `apps/api/src/app.ts`:
 * `POST /api/github/link` – Connect a new GitHub installation.
 * `GET /api/github/repos` – Fetch user-accessible repositories.
 * `GET /api/github/repos/:owner/:repo/details` – Retrieve repo structure and vulnerability scans.
-* `POST /api/github/collaborator/role` – Update user privilege scopes in the target repo.
+* `GET /api/github/repos/:owner/:repo/collaborators` – List who can access the target repo and their role.
 
 ### 🗄️ Database Operations
 * `GET /api/db/explore/databases` – Enumerate configured databases.
@@ -235,7 +230,16 @@ FRONTEND_URL=http://localhost:5173
 ENCRYPTION_KEY=32_character_hex_key
 SUPABASE_URL=your_supabase_url
 SUPABASE_SERVICE_ROLE_KEY=your_supabase_service_key
+
+# Optional: Database Backup task (S3 or S3-compatible storage)
+BACKUP_S3_BUCKET=your_bucket
+BACKUP_S3_ACCESS_KEY_ID=your_access_key
+BACKUP_S3_SECRET_ACCESS_KEY=your_secret_key
+BACKUP_S3_REGION=us-east-1
+# BACKUP_S3_ENDPOINT=https://storage.example.com   # non-AWS storage only
 ```
+
+Database backups also need `pg_dump`, `mysqldump` and `mongodump` installed on the API server, for whichever databases you back up.
 
 ### Running Locally
 
@@ -288,4 +292,4 @@ export default function App() {
 
 ## 🔒 License & Contact
 
-Open Source under repository license guidelines. For assistance or enterprise deployment questions, contact `servx.lab@gmail.com`.
+Source available under the [PolyForm Strict License 1.0.0](LICENSE): read it, run it for noncommercial use, and contribute through pull requests (see [CONTRIBUTING.md](CONTRIBUTING.md)). The `@servx/react` and `@servx/cli` SDK packages are MIT licensed, and so is the third-party code in `apps/web/src/components/vendor` (see [THIRD_PARTY_NOTICES.md](apps/web/THIRD_PARTY_NOTICES.md)). For assistance or enterprise deployment questions, contact `servx.lab@gmail.com`.

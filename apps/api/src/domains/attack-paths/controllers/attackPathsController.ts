@@ -17,6 +17,7 @@ import {
 import { assertScanRepositoryAccess } from '../services/scanAuthorization';
 import { cancelAttackPathsExecutorJob, dispatchAttackPathsJob, warmAttackPathsExecutor } from '../services/executorClient';
 import { ATTACK_PATHS_DISABLED_MESSAGE, isAttackPathsScanningEnabled } from '../services/availability';
+import { executorClientConfigured } from '../services/serviceAuth';
 
 const CreateJobSchema = z.object({
   body: z.object({
@@ -44,6 +45,12 @@ export async function createAttackPathsJob(req: Request, res: Response): Promise
 
   if (!isAttackPathsScanningEnabled()) {
     res.status(503).json({ error: 'AttackPathsPaused', message: ATTACK_PATHS_DISABLED_MESSAGE });
+    return;
+  }
+
+  // Without an executor the job would wait forever and still use up one of the day's scans
+  if (!executorClientConfigured()) {
+    res.status(503).json({ error: 'ExecutorNotConfigured', message: 'Repository scanning is not set up on this server.' });
     return;
   }
 

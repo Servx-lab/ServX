@@ -14,6 +14,8 @@ export interface AdminRecord {
   role: AdminRole;
   addedAt: string;
   avatarUrl?: string;
+  /** Display name from the person's profile, when they have set one */
+  name?: string;
 }
 
 export interface RepoPermissions {
@@ -42,6 +44,7 @@ export interface GranularAllow {
   repoKeys?: string[];
   serverIds?: string[];
   databaseIds?: string[];
+  maintenancePins?: string[];
 }
 
 export interface AccessPermissions {

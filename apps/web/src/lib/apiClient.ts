@@ -32,6 +32,14 @@ export function buildApiBaseUrl(inputUrl: string): string {
 
 const baseURL = buildApiBaseUrl(rawUrl);
 
+/** EventSource cannot send headers, so the session token and device id go in the query. */
+export async function buildEventStreamUrl(path: string): Promise<string | null> {
+  const { data: { session } } = await supabase.auth.getSession();
+  if (!session?.access_token) return null;
+  const query = new URLSearchParams({ token: session.access_token, device: await getDeviceUUID() });
+  return `${baseURL}${path}?${query}`;
+}
+
 const apiClient = axios.create({
   baseURL,
   headers: {

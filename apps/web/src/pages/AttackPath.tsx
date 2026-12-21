@@ -1,31 +1,34 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import {
   AlertTriangle,
-  ArrowRight,
-  CheckCircle2,
+  Check,
   ChevronDown,
   ChevronRight,
-  ClipboardCopy,
-  Copy,
   Crosshair,
-  ExternalLink,
   FileWarning,
   Github,
   Loader2,
   Route,
   Scan,
   Search,
-  Server,
   Shield,
   ShieldCheck,
-  Target,
   X,
-  Zap,
 } from "lucide-react";
 import apiClient from "@/lib/apiClient";
 import { supabase } from "@/lib/supabase";
+import { getDeviceUUID } from "@/lib/deviceUtils";
+import { cn } from "@/lib/utils";
 import { useAuth } from "@/features/auth/AuthContext";
+import { PageLayout } from "@/components/layout/PageLayout";
+import { Caps, EmptySheet, Panel, Status, toneFor, toneText } from "@/components/drawing";
+import { Button } from "@/components/ui/button";
+import { CopyButton } from "@/components/vendor/arc/copy-button";
+import { StatusIcon, type StatusIconStatus } from "@/components/vendor/beui/status-icon";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 /* ─── Interfaces ─── */
 
@@ -38,7 +41,7 @@ interface RepoSummary {
 
 interface Vulnerability {
   id: string;
-  severity: "critical" | "medium" | "low";
+  severity: "critical" | "high" | "medium" | "low";
   title: string;
   detail: string;
   file?: string;
@@ -115,11 +118,20 @@ const STAGES = [
   { id: "report", label: "Report", detail: "Normalizing evidence for review" },
 ] as const;
 
+// The scanner behind each stage, so a finished scan does not tick a check that was skipped
+const STAGE_TOOL: Record<string, string> = { secrets: "gitleaks", code: "semgrep", dependencies: "trivy", inventory: "syft" };
+
+// Live-site scanners are always skipped in a repository scan, so only a failure or a missing stage is a gap
+function hasGaps(tools: ToolStatus[] = []): boolean {
+  return tools.some((t) => t.status === "failed" || (t.status !== "ran" && Object.values(STAGE_TOOL).includes(t.tool)));
+}
+
 /* ─── Normalizers ─── */
 
 function normalizeSeverity(value: unknown): Vulnerability["severity"] {
   const upper = String(value || "").toUpperCase();
-  if (upper === "CRITICAL" || upper === "HIGH") return "critical";
+  if (upper === "CRITICAL") return "critical";
+  if (upper === "HIGH") return "high";
   if (upper === "MODERATE" || upper === "MEDIUM") return "medium";
   return "low";
 }
@@ -289,10 +301,35 @@ function remediationFor(finding: Vulnerability): string {
   return "Review the evidence in context, apply a targeted fix, and rerun the scan.";
 }
 
-function severityClass(severity: Vulnerability["severity"]): string {
-  if (severity === "critical") return "border-[#E5B6B4] bg-[#FFF4F3] text-[#B12926]";
-  if (severity === "medium") return "border-[#E8CE9C] bg-[#FFF9EA] text-[#A05B00]";
-  return "border-[#B9D5DC] bg-[#F0FAFC] text-[#286778]";
+type Tone = ReturnType<typeof toneFor>;
+
+const TONE_BG: Record<Tone, string> = {
+  redline: "bg-redline",
+  hold: "bg-hold-mark",
+  approved: "bg-approved",
+  note: "bg-note",
+  neutral: "bg-muted-foreground",
+};
+
+// Stage markers and notices: a markup tone as a frame, never colour alone (each carries a word or icon)
+const TONE_MARK: Record<Tone, string> = {
+  redline: "border-redline bg-redline/10 text-redline",
+  hold: "border-hold-mark bg-hold-mark/10 text-hold",
+  approved: "border-approved bg-approved/10 text-approved",
+  note: "border-note bg-note/10 text-note",
+  neutral: "border-line-strong bg-secondary text-muted-foreground",
+};
+
+const TONE_BOX: Record<Tone, string> = {
+  redline: "border-redline/50 bg-redline/10",
+  hold: "border-hold-mark/60 bg-hold-mark/10",
+  approved: "border-approved/50 bg-approved/10",
+  note: "border-note/50 bg-note/10",
+  neutral: "border-border bg-secondary",
+};
+
+function sevTone(severity: Vulnerability["severity"]): Tone {
+  return toneFor(severity);
 }
 
 function sourceLabel(source?: string): string {
@@ -330,8 +367,8 @@ function groupFindingsByRule(findings: Vulnerability[]): FindingGroup[] {
       map.set(key, { ruleTitle: f.title, severity: f.severity, source: f.source, instances: [f] });
     }
   }
-  // Sort: critical first, then medium, then low; within same severity, more instances first
-  const order: Record<string, number> = { critical: 0, medium: 1, low: 2 };
+  // Sort: critical first, then high, medium, low; within same severity, more instances first
+  const order: Record<string, number> = { critical: 0, high: 1, medium: 2, low: 3 };
   return [...map.values()].sort((a, b) => (order[a.severity] ?? 3) - (order[b.severity] ?? 3) || b.instances.length - a.instances.length);
 }
 
@@ -339,7 +376,7 @@ function groupFindingsByRule(findings: Vulnerability[]): FindingGroup[] {
    SUB-COMPONENTS
    ═══════════════════════════════════════════════════════════════════ */
 
-/* ─── RepoSelect (unchanged) ─── */
+/* ─── RepoSelect ─── */
 
 const RepoSelect = ({
   repos,
@@ -393,32 +430,34 @@ const RepoSelect = ({
         aria-controls="attack-paths-repositories"
         disabled={disabled}
         onClick={() => setOpen((current) => !current)}
-        className="flex min-h-9 w-full items-center justify-between gap-3 rounded-lg border border-[#D4E0E3] bg-[#FCFEFE] px-3 text-left outline-none transition hover:border-[#008E9A] focus-visible:ring-2 focus-visible:ring-[#008E9A] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+        className="flex h-10 w-full items-center justify-between gap-3 rounded-md border border-input bg-card px-3 text-left text-sm transition-colors duration-150 hover:border-foreground disabled:cursor-not-allowed disabled:opacity-50"
       >
         <span className="flex min-w-0 items-center gap-2">
-          <Github className="h-3.5 w-3.5 shrink-0 text-[#53656D]" />
-          <span className="truncate text-sm font-semibold text-[#17262D]">{selectedRepo?.full_name || "Select repository"}</span>
+          <Github className="h-4 w-4 shrink-0 text-muted-foreground" />
+          <span className={cn("truncate font-medium", !selectedRepo && "text-muted-foreground")}>{selectedRepo?.full_name || "Select repository"}</span>
         </span>
-        <ChevronDown className={`h-3.5 w-3.5 shrink-0 text-[#53656D] transition ${open ? "rotate-180" : ""}`} />
+        <ChevronDown className={cn("h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-150", open && "rotate-180")} />
       </button>
       {open && (
-        <div id="attack-paths-repositories" role="listbox" className="absolute z-30 mt-2 flex max-h-80 w-full min-w-[280px] flex-col overflow-hidden rounded-xl border border-[#D4E0E3] bg-[#FCFEFE] shadow-[0_12px_32px_rgb(23_38_45_/_0.12)]">
-          <div className="border-b border-[#D4E0E3] bg-[#FCFEFE] p-2">
+        <div id="attack-paths-repositories" role="listbox" className="absolute z-30 mt-1 flex max-h-80 w-full min-w-[min(280px,calc(100vw-2.5rem))] flex-col overflow-hidden rounded-md border border-line-strong bg-popover text-popover-foreground shadow-float">
+          <div className="border-b p-2">
             <div className="relative flex items-center">
-              <Search className="absolute left-3 h-3.5 w-3.5 text-[#53656D]" />
+              <Search className="absolute left-2.5 h-3.5 w-3.5 text-muted-foreground" />
               <input
                 ref={searchInputRef}
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search repository or language..."
-                className="w-full rounded-md border border-[#D4E0E3] bg-[#F4F8F9] py-1.5 pl-8 pr-7 text-xs text-[#17262D] outline-none placeholder:text-[#839198] focus:border-[#008E9A] focus:bg-[#FCFEFE]"
+                aria-label="Search repositories"
+                className="h-8 w-full rounded-sm border border-input bg-card pl-8 pr-7 text-[13px] outline-none placeholder:text-muted-foreground focus:border-foreground"
               />
               {searchQuery && (
                 <button
                   type="button"
                   onClick={() => setSearchQuery("")}
-                  className="absolute right-2 rounded p-0.5 text-[#53656D] hover:text-[#17262D]"
+                  aria-label="Clear search"
+                  className="absolute right-1.5 grid h-5 w-5 place-items-center rounded-sm text-muted-foreground hover:text-foreground"
                 >
                   <X className="h-3 w-3" />
                 </button>
@@ -427,7 +466,7 @@ const RepoSelect = ({
           </div>
           <div className="max-h-60 overflow-y-auto p-1">
             {filteredRepos.length === 0 ? (
-              <p className="px-3 py-4 text-center text-xs text-[#53656D]">
+              <p className="px-3 py-4 text-center text-[13px] text-muted-foreground">
                 {repos.length === 0 ? "No connected repositories found." : `No repositories matching "${searchQuery}".`}
               </p>
             ) : (
@@ -438,14 +477,17 @@ const RepoSelect = ({
                   role="option"
                   aria-selected={selectedRepo?.id === repo.id}
                   onClick={() => { onSelect(repo); setOpen(false); }}
-                  className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left outline-none transition hover:bg-[#EDF4F5] focus-visible:bg-[#EDF4F5] ${selectedRepo?.id === repo.id ? "bg-[#EDF4F5]" : ""}`}
+                  className={cn(
+                    "flex w-full items-center gap-3 rounded-sm px-2.5 py-2 text-left outline-none transition-colors duration-150 hover:bg-accent focus-visible:bg-accent",
+                    selectedRepo?.id === repo.id && "bg-accent",
+                  )}
                 >
-                  <Crosshair className="h-4 w-4 shrink-0 text-[#008E9A]" />
+                  <Crosshair className="h-4 w-4 shrink-0 text-muted-foreground" />
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-semibold text-[#17262D]">{repo.full_name}</span>
-                    <span className="block truncate font-mono text-[10px] text-[#53656D]">{repo.language || "repository"}</span>
+                    <span className="block truncate text-sm font-medium">{repo.full_name}</span>
+                    <span className="block truncate font-mono text-[11px] text-muted-foreground">{repo.language || "repository"}</span>
                   </span>
-                  {selectedRepo?.id === repo.id && <CheckCircle2 className="h-4 w-4 text-[#16754B]" />}
+                  {selectedRepo?.id === repo.id && <Check className="h-4 w-4 shrink-0 text-approved" />}
                 </button>
               ))
             )}
@@ -456,23 +498,60 @@ const RepoSelect = ({
   );
 };
 
-/* ─── LifecycleBadge (unchanged) ─── */
+/* ─── LifecycleBadge ─── */
 
+// One icon for the whole scan: the arc spins while it works, then closes into a check or a cross (beUI status icon).
 const LifecycleBadge = ({ lifecycle }: { lifecycle: ScanLifecycle }) => {
   const details = {
-    idle: { label: "Ready", className: "border-[#B9D5DC] bg-[#F0FAFC] text-[#286778]", icon: ShieldCheck },
-    warming: { label: "Waking executor", className: "border-[#E8CE9C] bg-[#FFF9EA] text-[#A05B00]", icon: Loader2 },
-    queued: { label: "Queued", className: "border-[#B9D5DC] bg-[#F0FAFC] text-[#2867A5]", icon: Loader2 },
-    running: { label: "Scanning", className: "border-[#B9D5DC] bg-[#F0FAFC] text-[#2867A5]", icon: Loader2 },
-    completed: { label: "Evidence ready", className: "border-[#B9DCC7] bg-[#F2FAF5] text-[#16754B]", icon: CheckCircle2 },
-    cancelled: { label: "Cancelled", className: "border-[#D4E0E3] bg-[#EDF4F5] text-[#53656D]", icon: X },
-    failed: { label: "Needs attention", className: "border-[#E5B6B4] bg-[#FFF4F3] text-[#B12926]", icon: AlertTriangle },
-  }[lifecycle];
-  const Icon = details.icon;
-  return <span className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-mono text-[10px] font-semibold ${details.className}`}><Icon className={`h-3 w-3 ${["warming", "queued", "running"].includes(lifecycle) ? "animate-spin" : ""}`} />{details.label}</span>;
+    idle: { label: "Ready", tone: "neutral", icon: "idle" },
+    warming: { label: "Waking executor", tone: "hold", icon: "syncing" },
+    queued: { label: "Queued", tone: "hold", icon: "syncing" },
+    running: { label: "Scanning", tone: "hold", icon: "syncing" },
+    completed: { label: "Scan complete", tone: "approved", icon: "success" },
+    cancelled: { label: "Cancelled", tone: "neutral", icon: "idle" },
+    failed: { label: "Needs attention", tone: "redline", icon: "error" },
+  }[lifecycle] as { label: string; tone: Tone; icon: StatusIconStatus };
+  return (
+    <Status tone={details.tone} dot={false} className="gap-1.5">
+      <StatusIcon status={details.icon} size={12} decorative />
+      {details.label}
+    </Status>
+  );
 };
 
-/* ─── Scan Command Mode: full stepper + controls (before/during scan) ─── */
+/* ─── Notice: a framed message in a markup tone ─── */
+
+const Notice = ({
+  tone,
+  role,
+  children,
+  action,
+  onDismiss,
+}: {
+  tone: Tone;
+  role?: "alert" | "status";
+  children: React.ReactNode;
+  action?: React.ReactNode;
+  onDismiss?: () => void;
+}) => (
+  <div role={role} className={cn("mt-3 flex items-start gap-2.5 rounded-sm border p-2.5 text-[13px] leading-snug", TONE_BOX[tone])}>
+    <AlertTriangle className={cn("mt-0.5 h-3.5 w-3.5 shrink-0", toneText(tone))} />
+    <span className="min-w-0 flex-1 break-words">{children}</span>
+    {action}
+    {onDismiss && (
+      <button
+        type="button"
+        onClick={onDismiss}
+        aria-label="Dismiss message"
+        className="grid h-5 w-5 shrink-0 place-items-center rounded-sm text-muted-foreground transition-colors hover:text-foreground"
+      >
+        <X className="h-3.5 w-3.5" />
+      </button>
+    )}
+  </div>
+);
+
+/* ─── Scan stepper: full stage list while a scan runs (and when the ribbon is opened) ─── */
 
 const ScanCommandMode = ({
   job,
@@ -485,68 +564,95 @@ const ScanCommandMode = ({
 }) => {
   const current = activeStageIndex(job);
   const canCancel = ["warming", "queued", "running"].includes(lifecycle);
+  const pct = Math.max(0, Math.min(100, job.progressPct));
 
   return (
-    <section className="rounded-2xl border border-[#D4E0E3] bg-[#FCFEFE] p-5 sm:p-6">
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1.3fr)_minmax(240px,0.7fr)] lg:gap-10">
+    <Panel
+      title={canCancel ? "Evidence in progress" : lifecycle === "completed" ? "Scan finished" : "Scan stopped"}
+      description={<span className="font-mono text-[12px]">{job.repoFullName}</span>}
+      actions={<span className="font-mono text-sm font-semibold tabular-nums">{pct}%</span>}
+    >
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1.3fr)_minmax(260px,0.7fr)] lg:gap-8">
         {/* Stepper */}
-        <div>
-          <div className="flex items-end justify-between gap-4 border-b border-[#D4E0E3] pb-3">
-            <div>
-              <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-[#53656D]">
-                Scan progress
-              </p>
-              <h2 className="mt-1 text-lg font-bold tracking-[-0.02em] text-[#17262D]">
-                Evidence in progress
-              </h2>
-            </div>
-            <span className="font-mono text-xs font-semibold text-[#008E9A]">{Math.max(0, Math.min(100, job.progressPct))}%</span>
+        <div className="min-w-0">
+          <div
+            role="progressbar"
+            aria-label="Scan progress"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={pct}
+            className="mb-5 h-2 border border-line-strong"
+          >
+            <div className="h-full bg-foreground" style={{ width: `${pct}%` }} />
           </div>
-          <ol className="mt-1">
+          <ol>
             {STAGES.map((stage, index) => {
-              const completed = lifecycle === "completed" || index < current;
+              const toolName = STAGE_TOOL[stage.id];
+              const tool = lifecycle === "completed" ? job.toolStatuses?.find((t) => t.tool === toolName) : undefined;
+              const missed = Boolean(tool && tool.status !== "ran");
+              const completed = !missed && (lifecycle === "completed" || index < current);
               const active = index === current && !isTerminal(job.status);
-              const stopped = ["cancelled", "failed"].includes(lifecycle) && index === current;
+              const stopped = missed || (["cancelled", "failed"].includes(lifecycle) && index === current);
+              const state = completed ? "done" : active ? (["warming", "queued"].includes(lifecycle) ? lifecycle : "running") : missed ? tool!.status : stopped ? lifecycle : "pending";
+              const tone: Tone = completed ? "approved" : active ? "hold" : stopped ? "redline" : "neutral";
               return (
-                <li key={stage.id} className="grid grid-cols-[24px_minmax(0,1fr)] gap-3 border-b border-[#D4E0E3] py-2.5">
-                  <div className="relative flex justify-center pt-0.5">
-                    {index < STAGES.length - 1 && <span className={`absolute top-5 h-[calc(100%+6px)] w-px ${completed ? "bg-[#008E9A]" : "bg-[#D4E0E3]"}`} />}
-                    <span className={`relative z-10 flex h-5 w-5 items-center justify-center rounded-full border ${completed ? "border-[#16754B] bg-[#16754B] text-white" : active ? "border-[#008E9A] bg-[#F0FAFC] text-[#008E9A]" : stopped ? "border-[#B12926] bg-[#FFF4F3] text-[#B12926]" : "border-[#D4E0E3] bg-[#FCFEFE] text-[#839198]"}`}>
-                      {completed ? <CheckCircle2 className="h-3.5 w-3.5" /> : active ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : stopped ? <X className="h-3.5 w-3.5" /> : <span className="h-1.5 w-1.5 rounded-full bg-current" />}
-                    </span>
-                  </div>
+                <li key={stage.id} className="relative grid grid-cols-[20px_minmax(0,1fr)_auto] gap-x-3 pb-4 last:pb-0">
+                  {index < STAGES.length - 1 && (
+                    <span
+                      aria-hidden
+                      className={cn("absolute bottom-0 left-[9.5px] top-6 border-l", completed ? "border-foreground" : "border-dashed border-line-strong")}
+                    />
+                  )}
+                  <span
+                    className={cn(
+                      "relative z-10 mt-0.5 grid h-5 w-5 place-items-center rounded-sm border",
+                      completed || active || stopped ? TONE_MARK[tone] : "border-dashed border-line-strong bg-background text-muted-foreground",
+                    )}
+                  >
+                    {completed ? <Check className="h-3 w-3" /> : active ? <Loader2 className="h-3 w-3 animate-spin" /> : stopped ? <X className="h-3 w-3" /> : null}
+                  </span>
                   <div className="min-w-0">
-                    <p className={`text-sm font-semibold ${active ? "text-[#17262D]" : "text-[#53656D]"}`}>{stage.label}</p>
-                    <p className="mt-0.5 text-xs text-[#53656D]">{active ? job.phaseMessage || stage.detail : stage.detail}</p>
+                    <p className={cn("flex flex-wrap items-baseline gap-x-2 text-sm font-medium", !(completed || active || stopped) && "text-muted-foreground")}>
+                      {stage.label}
+                      {toolName && <span className="font-mono text-[11px] font-normal text-muted-foreground">{toolName}</span>}
+                    </p>
+                    <p className={cn("mt-0.5 break-words text-[13px]", missed ? "text-redline" : "text-muted-foreground")}>
+                      {missed ? tool?.error || "Did not run." : active ? job.phaseMessage || stage.detail : stage.detail}
+                    </p>
                   </div>
+                  <span className={cn("mt-0.5 font-mono text-[11px] uppercase tracking-[0.06em]", tone === "neutral" ? "text-muted-foreground" : toneText(tone))}>{state}</span>
                 </li>
               );
             })}
           </ol>
         </div>
 
-        {/* Current state sidebar */}
-        <aside className="self-start border-l-2 border-[#008E9A] pl-4 sm:pl-5" aria-live="polite">
-          <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-[#53656D]">Current state</p>
-          <p className="mt-2 text-base font-semibold leading-snug text-[#17262D]">{job.phaseMessage || "Preparing scan evidence."}</p>
+        {/* Current state */}
+        <aside className="min-w-0 border-t pt-5 lg:border-l lg:border-t-0 lg:pl-8 lg:pt-0" aria-live="polite">
+          <Caps>Current state</Caps>
+          <p className="mt-2 text-sm font-medium leading-snug">{job.phaseMessage || "Preparing scan evidence."}</p>
           {canCancel && (
-            <div className="mt-3 flex items-start gap-2.5 rounded-lg border border-[#B9D5DC] bg-[#F0FAFC] p-2.5 text-xs text-[#286778]">
-              <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#008E9A]" />
+            <div className={cn("mt-3 flex items-start gap-2.5 rounded-sm border p-2.5 text-[13px] leading-snug", TONE_BOX.note)}>
+              <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-note" />
               <span>Runs in the background. You can safely leave this page or close your browser — results are saved automatically.</span>
             </div>
           )}
-          <div className="mt-4 space-y-1 border-t border-[#D4E0E3] pt-3 font-mono text-[11px] text-[#53656D]">
-            {job.createdAt && <p><span className="font-semibold text-[#17262D]">Queued:</span> {formatTimestamp(job.createdAt)}</p>}
-            {job.startedAt && <p><span className="font-semibold text-[#17262D]">Started:</span> {formatTimestamp(job.startedAt)}</p>}
-            {job.completedAt && <p><span className="font-semibold text-[#16754B]">Completed:</span> {formatTimestamp(job.completedAt)}</p>}
-          </div>
-          <div className="mt-4 border-t border-[#D4E0E3] pt-3">
-            <p className="text-xs leading-relaxed text-[#53656D]">Coverage includes GitHub alerts, source secrets, Semgrep rules, Trivy dependency and IaC checks, and a software inventory. A clean result is not proof of security.</p>
-            {canCancel && <button type="button" onClick={onCancel} className="mt-4 inline-flex min-h-9 items-center gap-2 rounded-lg border border-[#D4E0E3] px-3 text-xs font-semibold text-[#53656D] outline-none transition hover:border-[#B12926] hover:text-[#B12926] focus-visible:ring-2 focus-visible:ring-[#008E9A] focus-visible:ring-offset-2"><X className="h-3.5 w-3.5" />Cancel scan</button>}
+          <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 border-t pt-3 font-mono text-[11px]">
+            {job.createdAt && <><dt className="text-muted-foreground">Queued</dt><dd>{formatTimestamp(job.createdAt)}</dd></>}
+            {job.startedAt && <><dt className="text-muted-foreground">Started</dt><dd>{formatTimestamp(job.startedAt)}</dd></>}
+            {job.completedAt && <><dt className="text-muted-foreground">Completed</dt><dd>{formatTimestamp(job.completedAt)}</dd></>}
+          </dl>
+          <div className="mt-4 border-t pt-3">
+            <p className="text-[13px] leading-relaxed text-muted-foreground">A full scan tries GitHub alerts, source secrets, Semgrep rules, Trivy dependency and IaC checks, and a software inventory. The scanner evidence lists which of them ran. A clean result is not proof of security.</p>
+            {canCancel && (
+              <Button type="button" variant="outline" size="sm" onClick={onCancel} className="mt-4 hover:border-redline hover:text-redline">
+                <X />Cancel scan
+              </Button>
+            )}
           </div>
         </aside>
       </div>
-    </section>
+    </Panel>
   );
 };
 
@@ -565,51 +671,54 @@ const CompletedScanRibbon = ({
 }) => {
   const scanDuration = formatDuration(job.scanMetrics?.durationMs);
   const queueWait = formatDuration(job.scanMetrics?.queueWaitMs);
+  const gaps = lifecycle === "completed" && hasGaps(job.toolStatuses);
+  const outcome = lifecycle === "completed" ? (gaps ? "Completed with gaps" : "Completed") : lifecycle === "failed" ? "Failed" : "Cancelled";
+  const tone: Tone = lifecycle === "completed" ? (gaps ? "hold" : "approved") : lifecycle === "failed" ? "redline" : "neutral";
+  const Icon = lifecycle === "completed" && !gaps ? Check : lifecycle === "cancelled" ? X : AlertTriangle;
+  const sep = <span className="mx-1.5 text-line-strong">·</span>;
 
   return (
     <button
       type="button"
+      aria-expanded={expanded}
       onClick={onToggle}
-      className="flex w-full items-center gap-3 rounded-xl border border-[#D4E0E3] bg-[#FCFEFE] px-4 py-2.5 text-left transition hover:border-[#008E9A]/40"
+      className="flex w-full items-center gap-3 rounded-md border bg-card px-4 py-2.5 text-left transition-colors duration-150 hover:border-line-strong hover:bg-accent/40"
     >
-      {lifecycle === "completed" ? (
-        <CheckCircle2 className="h-4 w-4 shrink-0 text-[#16754B]" />
-      ) : lifecycle === "failed" ? (
-        <AlertTriangle className="h-4 w-4 shrink-0 text-[#B12926]" />
-      ) : (
-        <X className="h-4 w-4 shrink-0 text-[#53656D]" />
-      )}
-      <span className="min-w-0 flex-1 truncate font-mono text-xs text-[#53656D]">
-        <span className="font-semibold text-[#17262D]">{job.repoFullName}</span>
-        <span className="mx-1.5 text-[#D4E0E3]">·</span>
-        {lifecycle === "completed" ? "Completed" : lifecycle === "failed" ? "Failed" : "Cancelled"}
+      <Icon className={cn("h-4 w-4 shrink-0", toneText(tone))} />
+      <span className="min-w-0 flex-1 break-words font-mono text-xs text-muted-foreground">
+        <span className="font-semibold text-foreground">{job.repoFullName}</span>
+        {sep}
+        <span className={cn("font-semibold", tone === "neutral" ? "" : toneText(tone))}>{outcome}</span>
         {job.completedAt && <> {formatRelativeTime(job.completedAt)}</>}
-        {queueWait && <><span className="mx-1.5 text-[#D4E0E3]">·</span>Queue {queueWait}</>}
-        {scanDuration && <><span className="mx-1.5 text-[#D4E0E3]">·</span>Scan {scanDuration}</>}
-        {job.scanMetrics?.attemptCount && <><span className="mx-1.5 text-[#D4E0E3]">·</span>{String(job.scanMetrics.attemptCount)} attempt{Number(job.scanMetrics.attemptCount) !== 1 ? "s" : ""}</>}
+        {queueWait && <>{sep}Queue {queueWait}</>}
+        {scanDuration && <>{sep}Scan {scanDuration}</>}
+        {job.scanMetrics?.attemptCount && <>{sep}{String(job.scanMetrics.attemptCount)} attempt{Number(job.scanMetrics.attemptCount) !== 1 ? "s" : ""}</>}
       </span>
-      <ChevronDown className={`h-3.5 w-3.5 shrink-0 text-[#53656D] transition ${expanded ? "rotate-180" : ""}`} />
+      <ChevronDown className={cn("h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-150", expanded && "rotate-180")} />
     </button>
   );
 };
 
-/* ─── Detail Drawer: shown when a finding is selected ─── */
+/* ─── Detail pane: shown when a finding is selected ─── */
 
-const FindingDetailDrawer = ({
+const DetailBlock = ({ label, children }: { label: React.ReactNode; children: React.ReactNode }) => (
+  <section className="py-4 first:pt-3">
+    <h4><Caps>{label}</Caps></h4>
+    <div className="mt-2">{children}</div>
+  </section>
+);
+
+const FindingDetail = ({
   finding,
   candidates,
-  copiedFinding,
-  onCopy,
+  copyText,
   onClose,
 }: {
   finding: Vulnerability;
   candidates: AttackPathCandidate[];
-  copiedFinding: string | null;
-  onCopy: (finding: Vulnerability) => void;
+  copyText: string;
   onClose: () => void;
 }) => {
-  const [activeTab, setActiveTab] = useState<"evidence" | "routes" | "fix">("evidence");
-
   // Mapped routes for this specific finding
   const mappedRoutes = useMemo(() => {
     return candidates.filter((c) => {
@@ -624,143 +733,83 @@ const FindingDetailDrawer = ({
     return [...new Map(mappedRoutes.map((r) => [`${r.routeFile}:${r.route}`, r])).values()].sort((a, b) => a.route.localeCompare(b.route));
   }, [mappedRoutes]);
 
-  const tabs = [
-    { id: "evidence" as const, label: "Evidence" },
-    { id: "routes" as const, label: `Routes (${uniqueRoutes.length})` },
-    { id: "fix" as const, label: "Fix" },
-  ];
-
   return (
-    <div className="flex h-full flex-col overflow-hidden">
-      {/* Drawer header */}
-      <div className="shrink-0 border-b border-[#D4E0E3] bg-[#FCFEFE] px-4 py-3">
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <span className={`inline-flex rounded-full border px-2 py-0.5 font-mono text-[10px] font-semibold uppercase ${severityClass(finding.severity)}`}>
-              {finding.severity}
-            </span>
-            <h3 className="mt-1.5 text-sm font-bold text-[#17262D]">{finding.title}</h3>
-            <p className="mt-1 font-mono text-[10px] text-[#53656D]">{sourceLabel(finding.source)}</p>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded p-1 text-[#53656D] outline-none transition hover:text-[#17262D] focus-visible:ring-2 focus-visible:ring-[#008E9A]"
-          >
-            <X className="h-4 w-4" />
-          </button>
+    <div className="flex min-w-0 flex-col">
+      <header className="flex items-start justify-between gap-3 border-b px-4 py-3">
+        <div className="min-w-0">
+          <Status tone={sevTone(finding.severity)}>{finding.severity}</Status>
+          <h3 className="mt-2 break-words text-[15px] font-semibold leading-snug">{finding.title}</h3>
+          <p className="mt-1 font-mono text-[11px] text-muted-foreground">{sourceLabel(finding.source)}</p>
         </div>
-        {/* Drawer tabs */}
-        <div className="mt-3 flex gap-1">
-          {tabs.map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setActiveTab(tab.id)}
-              className={`rounded-md px-2.5 py-1.5 text-xs font-semibold transition ${
-                activeTab === tab.id
-                  ? "bg-[#008E9A]/10 text-[#008E9A]"
-                  : "text-[#53656D] hover:bg-[#EDF4F5] hover:text-[#17262D]"
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
-      </div>
+        <Button type="button" variant="ghost" size="icon" className="h-8 w-8 shrink-0" onClick={onClose} aria-label="Close finding details">
+          <X />
+        </Button>
+      </header>
 
-      {/* Drawer body (scrolls internally) */}
-      <div className="flex-1 overflow-y-auto p-4">
-        {activeTab === "evidence" && (
-          <div className="space-y-4">
-            {finding.file && (
-              <div>
-                <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#53656D]">Location</p>
-                <p className="mt-1 break-all font-mono text-xs text-[#17262D]">{finding.file}</p>
-              </div>
-            )}
-            <div>
-              <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#53656D]">Evidence detail</p>
-              <p className="mt-1 text-sm leading-relaxed text-[#53656D]">{finding.detail}</p>
-            </div>
-            {mappedRoutes.length > 0 && mappedRoutes[0].authBoundary && (
-              <div>
-                <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#53656D]">Auth boundary</p>
-                <span className={`mt-1 inline-flex rounded-full border px-2.5 py-1 font-mono text-[10px] font-semibold ${
-                  mappedRoutes[0].authBoundary === "present"
-                    ? "border-[#B9DCC7] bg-[#F2FAF5] text-[#16754B]"
-                    : "border-[#E8CE9C] bg-[#FFF9EA] text-[#A05B00]"
-                }`}>
-                  {mappedRoutes[0].authBoundary === "present" ? "Auth referenced" : "Auth not detected"}
-                </span>
-              </div>
-            )}
-          </div>
+      <div className="divide-y px-4">
+        {finding.file && (
+          <DetailBlock label="Location">
+            <p className="break-all font-mono text-[12px]">{finding.file}</p>
+          </DetailBlock>
         )}
-
-        {activeTab === "routes" && (
-          <div>
-            {uniqueRoutes.length === 0 ? (
-              <div className="rounded-lg border border-dashed border-[#D4E0E3] px-4 py-8 text-center">
-                <Route className="mx-auto h-6 w-6 text-[#839198]" />
-                <p className="mt-2 text-sm font-semibold text-[#17262D]">No mapped routes</p>
-                <p className="mt-1 text-xs text-[#53656D]">No source-local route-to-sink candidates detected for this finding.</p>
-              </div>
-            ) : (
-              <div className="space-y-2">
-                <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#53656D]">
-                  {uniqueRoutes.length} entry route{uniqueRoutes.length !== 1 ? "s" : ""} mapped to this finding
-                </p>
-                <ul className="space-y-1.5">
-                  {uniqueRoutes.map((route) => (
-                    <li key={`${route.routeFile}:${route.route}`} className="rounded-lg border border-[#D4E0E3] bg-[#F4F8F9] px-3 py-2.5">
-                      <p className="break-all font-mono text-xs font-semibold text-[#17262D]">{route.route}</p>
-                      <p className="mt-0.5 break-all font-mono text-[10px] text-[#53656D]">{route.routeFile}</p>
-                    </li>
-                  ))}
-                </ul>
-                <p className="mt-3 text-xs leading-relaxed text-[#53656D]">Each route connects a detected endpoint to this source-security finding. This is triage evidence, not a claim that an attacker can reach or exploit the sink.</p>
-              </div>
-            )}
-          </div>
+        <DetailBlock label="Evidence">
+          <pre className="whitespace-pre-wrap break-words rounded-sm border bg-secondary p-3 font-mono text-[12px] leading-relaxed">{finding.detail}</pre>
+        </DetailBlock>
+        {mappedRoutes.length > 0 && mappedRoutes[0].authBoundary && (
+          <DetailBlock label="Auth boundary">
+            <Status tone={mappedRoutes[0].authBoundary === "present" ? "approved" : "hold"}>
+              {mappedRoutes[0].authBoundary === "present" ? "Auth referenced" : "Auth not detected"}
+            </Status>
+          </DetailBlock>
         )}
-
-        {activeTab === "fix" && (
-          <div className="space-y-4">
-            <div>
-              <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#53656D]">Suggested remediation</p>
-              <div className="mt-2 border-l-2 border-[#008E9A] pl-3">
-                <p className="text-sm leading-relaxed text-[#17262D]">{remediationFor(finding)}</p>
+        <DetailBlock label={`Mapped routes (${uniqueRoutes.length})`}>
+          {uniqueRoutes.length === 0 ? (
+            <div className="flex items-start gap-3 rounded-sm border border-dashed border-line-strong p-3">
+              <Route className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
+              <div>
+                <p className="text-sm font-medium">No mapped routes</p>
+                <p className="mt-0.5 text-[13px] text-muted-foreground">No source-local route-to-sink candidates detected for this finding.</p>
               </div>
             </div>
-            {finding.file && (
-              <div>
-                <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#53656D]">Affected file</p>
-                <p className="mt-1 break-all font-mono text-xs text-[#17262D]">{finding.file}</p>
-              </div>
-            )}
-          </div>
-        )}
+          ) : (
+            <>
+              <p className="mb-2 text-[13px] text-muted-foreground">
+                {uniqueRoutes.length} entry route{uniqueRoutes.length !== 1 ? "s" : ""} mapped to this finding
+              </p>
+              <ul className="rounded-sm border">
+                {uniqueRoutes.map((route) => (
+                  <li key={`${route.routeFile}:${route.route}`} className="border-b px-3 py-2 last:border-b-0">
+                    <p className="break-all font-mono text-[12px] font-medium">{route.route}</p>
+                    <p className="mt-0.5 break-all font-mono text-[11px] text-muted-foreground">{route.routeFile}</p>
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-3 text-[13px] leading-relaxed text-muted-foreground">Each route connects a detected endpoint to this source-security finding. This is triage evidence, not a claim that an attacker can reach or exploit the sink.</p>
+            </>
+          )}
+        </DetailBlock>
+        <DetailBlock label="Remediation">
+          <p className="border-l-2 border-foreground pl-3 text-sm leading-relaxed">{remediationFor(finding)}</p>
+        </DetailBlock>
       </div>
 
-      {/* Drawer footer actions */}
-      <div className="shrink-0 border-t border-[#D4E0E3] bg-[#FCFEFE] px-4 py-3">
-        <button
-          type="button"
-          onClick={() => onCopy(finding)}
-          className="inline-flex min-h-9 w-full items-center justify-center gap-2 rounded-lg border border-[#D4E0E3] bg-[#FCFEFE] px-3 text-xs font-semibold text-[#53656D] outline-none transition hover:border-[#008E9A] hover:text-[#17262D] focus-visible:ring-2 focus-visible:ring-[#008E9A]"
-        >
-          {copiedFinding === finding.id ? <ClipboardCopy className="h-3.5 w-3.5 text-[#16754B]" /> : <Copy className="h-3.5 w-3.5" />}
-          {copiedFinding === finding.id ? "Copied finding" : "Copy finding"}
-        </button>
-      </div>
+      <footer className="border-t p-3">
+        <CopyButton value={copyText} label="Copy finding" className="!w-full" />
+      </footer>
     </div>
   );
 };
 
-/* ─── Footer status bar for scanner coverage ─── */
+/* ─── Scanner coverage: which of the four tools ran ─── */
 
-const CoverageFooter = ({ tools, scanMetrics, lifecycle }: { tools: ToolStatus[]; scanMetrics?: Record<string, unknown>; lifecycle: ScanLifecycle }) => {
+const ToolMark = ({ status }: { status: ToolStatus["status"] }) => (
+  <span
+    aria-hidden
+    className={cn("h-2 w-2 shrink-0", status === "ran" ? "bg-approved" : status === "failed" ? "bg-redline" : "border border-hold")}
+  />
+);
+
+const CoverageFooter = ({ tools, scanMetrics }: { tools: ToolStatus[]; scanMetrics?: Record<string, unknown> }) => {
   const [expanded, setExpanded] = useState(false);
   if (tools.length === 0 && !scanMetrics) return null;
 
@@ -769,48 +818,127 @@ const CoverageFooter = ({ tools, scanMetrics, lifecycle }: { tools: ToolStatus[]
   const attempts = scanMetrics?.attemptCount ? String(scanMetrics.attemptCount) : null;
 
   return (
-    <div className="shrink-0">
+    <div>
       <button
         type="button"
+        aria-expanded={expanded}
         onClick={() => setExpanded(!expanded)}
-        className="flex w-full items-center gap-2 border-t border-[#D4E0E3] bg-[#FCFEFE] px-4 py-2 text-left transition hover:bg-[#F4F8F9]"
+        className="flex w-full items-center gap-2 px-4 py-2.5 text-left transition-colors duration-150 hover:bg-accent/40"
       >
-        <span className="flex flex-1 flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[10px] text-[#53656D]">
+        <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[11px] text-muted-foreground">
           {tools.map((tool) => (
-            <span key={tool.tool} className="inline-flex items-center gap-1">
-              {tool.status === "ran" ? (
-                <CheckCircle2 className="h-2.5 w-2.5 text-[#16754B]" />
-              ) : tool.status === "failed" ? (
-                <X className="h-2.5 w-2.5 text-[#B12926]" />
-              ) : (
-                <span className="h-2.5 w-2.5 rounded-full border border-[#E8CE9C] bg-[#FFF9EA]" />
-              )}
-              <span className="font-semibold">{tool.tool}</span>
+            <span key={tool.tool} className="inline-flex items-center gap-1.5">
+              <ToolMark status={tool.status} />
+              <span className="font-semibold text-foreground">{tool.tool}</span>
               <span>{tool.findingsCount}</span>
             </span>
           ))}
-          {scanDuration && <><span className="text-[#D4E0E3]">│</span><span>{scanDuration}</span></>}
-          {attempts && <><span className="text-[#D4E0E3]">│</span><span>{attempts} attempt{attempts !== "1" ? "s" : ""}</span></>}
-          {hasPartial && <span className="font-semibold text-[#A05B00]">Partial coverage</span>}
+          {scanDuration && <><span className="text-line-strong">│</span><span>{scanDuration}</span></>}
+          {attempts && <><span className="text-line-strong">│</span><span>{attempts} attempt{attempts !== "1" ? "s" : ""}</span></>}
+          {hasPartial && <span className="font-semibold text-hold">Partial coverage</span>}
         </span>
-        <ChevronDown className={`h-3 w-3 shrink-0 text-[#53656D] transition ${expanded ? "rotate-180" : ""}`} />
+        <ChevronDown className={cn("h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-150", expanded && "rotate-180")} />
       </button>
       {expanded && (
-        <div className="border-t border-[#D4E0E3] bg-[#FCFEFE] px-4 py-3">
-          <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-[#53656D]">Scanner evidence</p>
-          <ul className="mt-2 divide-y divide-[#D4E0E3]">
-            {tools.map((tool) => {
-              const status = tool.status === "ran" ? "text-[#16754B]" : tool.status === "failed" ? "text-[#B12926]" : "text-[#A05B00]";
-              return (
-                <li key={tool.tool} className="grid gap-1 py-2 sm:grid-cols-[140px_80px_1fr_auto] sm:items-center sm:gap-3">
-                  <span className="font-mono text-xs font-semibold text-[#17262D]">{tool.tool}</span>
-                  <span className={`font-mono text-[10px] font-semibold uppercase ${status}`}>{tool.status}</span>
-                  <span className="text-xs text-[#53656D]">{tool.error || "Completed with recorded evidence."}</span>
-                  <span className="font-mono text-xs text-[#53656D]">{tool.findingsCount} findings</span>
-                </li>
-              );
-            })}
+        <div className="border-t px-4 py-3">
+          <h3><Caps>Scanner evidence</Caps></h3>
+          <ul className="mt-2 divide-y">
+            {tools.map((tool) => (
+              <li key={tool.tool} className="grid gap-1 py-2 sm:grid-cols-[120px_90px_minmax(0,1fr)_auto] sm:items-center sm:gap-3">
+                <span className="font-mono text-xs font-semibold">{tool.tool}</span>
+                <span>
+                  <Status tone={tool.status === "ran" ? "approved" : tool.status === "failed" ? "redline" : "hold"}>{tool.status}</Status>
+                </span>
+                <span className="break-words text-[13px] text-muted-foreground">{tool.error || (tool.status === "ran" ? "Finished." : "Did not run.")}</span>
+                <span className="font-mono text-xs text-muted-foreground">{tool.findingsCount} findings</span>
+              </li>
+            ))}
           </ul>
+        </div>
+      )}
+    </div>
+  );
+};
+
+/* ─── Findings list rows ─── */
+
+const rowFrame = (selected: boolean) =>
+  cn(
+    "grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-4 py-2.5 text-left outline-none transition-colors duration-150 hover:bg-accent/60 focus-visible:-outline-offset-2",
+    selected && "bg-accent ring-1 ring-inset ring-foreground",
+  );
+
+const SeveritySquare = ({ severity }: { severity: Vulnerability["severity"] }) => (
+  <span aria-hidden className={cn("h-2.5 w-2.5 shrink-0", TONE_BG[sevTone(severity)])} />
+);
+
+const SeverityWord = ({ severity }: { severity: Vulnerability["severity"] }) => (
+  <span className={cn("font-mono text-[11px] uppercase tracking-[0.06em]", toneText(sevTone(severity)))}>{severity}</span>
+);
+
+const FindingRow = ({ finding, selected, onSelect }: { finding: Vulnerability; selected: boolean; onSelect: () => void }) => (
+  <button type="button" aria-pressed={selected} onClick={onSelect} className={rowFrame(selected)}>
+    <SeveritySquare severity={finding.severity} />
+    <span className="min-w-0">
+      <span className="block truncate text-sm font-medium">{finding.title}</span>
+      <span className="block truncate font-mono text-[11px] text-muted-foreground">
+        {sourceLabel(finding.source)}{finding.file ? ` · ${finding.file}` : ""}
+      </span>
+    </span>
+    <span className="flex items-center gap-2">
+      <SeverityWord severity={finding.severity} />
+      <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+    </span>
+  </button>
+);
+
+const GroupedFindingRow = ({
+  group,
+  selectedFindingId,
+  onSelectInstance,
+}: {
+  group: FindingGroup;
+  selectedFindingId: string | null;
+  onSelectInstance: (id: string) => void;
+}) => {
+  const [expanded, setExpanded] = useState(false);
+  const hasSelected = group.instances.some((i) => i.id === selectedFindingId);
+
+  return (
+    <div>
+      <button
+        type="button"
+        aria-expanded={expanded}
+        onClick={() => setExpanded(!expanded)}
+        className={cn(rowFrame(false), "grid-cols-[auto_minmax(0,1fr)_auto_auto]", hasSelected && "bg-accent/60")}
+      >
+        <SeveritySquare severity={group.severity} />
+        <span className="min-w-0">
+          <span className="block truncate text-sm font-medium">{group.ruleTitle}</span>
+          <span className="block truncate font-mono text-[11px] text-muted-foreground">
+            {sourceLabel(group.source)} · {group.instances.length} instance{group.instances.length !== 1 ? "s" : ""}
+          </span>
+        </span>
+        <span className="flex items-center gap-2">
+          <SeverityWord severity={group.severity} />
+          <span className="rounded-sm border px-1.5 font-mono text-[11px] font-semibold leading-5">{group.instances.length}</span>
+        </span>
+        <ChevronDown className={cn("h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-150", expanded && "rotate-180")} />
+      </button>
+      {expanded && (
+        <div className="border-t bg-secondary/40">
+          {group.instances.map((instance) => (
+            <button
+              key={instance.id}
+              type="button"
+              aria-pressed={selectedFindingId === instance.id}
+              onClick={() => onSelectInstance(instance.id)}
+              className={cn(rowFrame(selectedFindingId === instance.id), "grid-cols-[minmax(0,1fr)_auto] border-b py-2 pl-9 last:border-b-0")}
+            >
+              <span className="truncate font-mono text-[12px]">{instance.file || "Repository-wide"}</span>
+              <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+            </button>
+          ))}
         </div>
       )}
     </div>
@@ -822,7 +950,6 @@ const CoverageFooter = ({ tools, scanMetrics, lifecycle }: { tools: ToolStatus[]
    ═══════════════════════════════════════════════════════════════════ */
 
 const AttackPath = () => {
-  const navigate = useNavigate();
   const { user } = useAuth();
 
   /* ─── Core state ─── */
@@ -838,8 +965,6 @@ const AttackPath = () => {
   const [selectedFindingId, setSelectedFindingId] = useState<string | null>(null);
   const [severityFilter, setSeverityFilter] = useState<"all" | Vulnerability["severity"]>("all");
   const [domainTab, setDomainTab] = useState("all");
-  const [copiedFinding, setCopiedFinding] = useState<string | null>(null);
-  const [copiedReport, setCopiedReport] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
   const [actionError, setActionError] = useState("");
   const [quota, setQuota] = useState<ScanAllowance | null>(null);
@@ -847,6 +972,7 @@ const AttackPath = () => {
   const [ribbonExpanded, setRibbonExpanded] = useState(false);
   const [groupByRule, setGroupByRule] = useState(true);
   const streamRef = useRef<AbortController | null>(null);
+  const detailRef = useRef<HTMLDivElement>(null);
   const reconnectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const deviceId = useMemo(() => {
@@ -893,11 +1019,17 @@ const AttackPath = () => {
 
   const severityTotals = useMemo(() => ({
     critical: findings.filter((f) => f.severity === "critical").length,
+    high: findings.filter((f) => f.severity === "high").length,
     medium: findings.filter((f) => f.severity === "medium").length,
     low: findings.filter((f) => f.severity === "low").length,
   }), [findings]);
 
   const selectedFinding = findings.find((f) => f.id === selectedFindingId) || null;
+
+  // On a phone the detail pane sits below the list, so bring it into view when a finding is chosen
+  useEffect(() => {
+    if (selectedFindingId && window.matchMedia("(max-width: 1023px)").matches) detailRef.current?.scrollIntoView({ block: "start" });
+  }, [selectedFindingId]);
 
   /* ─── API callbacks ─── */
 
@@ -959,7 +1091,7 @@ const AttackPath = () => {
     try {
       const { data: { session } } = await supabase.auth.getSession();
       if (!session?.access_token) throw new Error("Your session expired. Sign in again to follow this scan.");
-      const response = await fetch(streamUrl(jobId), { headers: { Accept: "text/event-stream", Authorization: `Bearer ${session.access_token}` }, signal: controller.signal });
+      const response = await fetch(streamUrl(jobId), { headers: { Accept: "text/event-stream", Authorization: `Bearer ${session.access_token}`, "x-device-uuid": await getDeviceUUID() }, signal: controller.signal });
       if (!response.ok || !response.body) throw new Error(`Unable to follow scan progress (${response.status}).`);
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
@@ -1146,28 +1278,26 @@ const AttackPath = () => {
     }
   }, [job, loadJob]);
 
-  const copyFinding = async (finding: Vulnerability) => {
+  const findingMarkdown = (finding: Vulnerability) => {
     const text = [
       `### [${finding.severity.toUpperCase()}] ${finding.title}`,
       `- **Repository**: ${job?.repoFullName || selectedRepo?.full_name || "Repository"}`,
       `- **Source**: ${sourceLabel(finding.source)}`,
       finding.file ? `- **Location**: \`${finding.file}\`` : null,
       `- **Evidence**: ${finding.detail}`,
-      `- **Suggested Fix**: ${remediationFor(finding)}`,
+      `- **General Advice**: ${remediationFor(finding)}`,
     ].filter(Boolean).join("\n");
-    await navigator.clipboard.writeText(text);
-    setCopiedFinding(finding.id);
-    setTimeout(() => setCopiedFinding(null), 1_500);
+    return text;
   };
 
-  const copyReport = async () => {
+  const reportMarkdown = () => {
     const repoName = selectedRepo?.full_name || job?.repoFullName || "Repository";
     const timestamp = formatTimestamp(job?.completedAt || job?.updatedAt) || "Latest scan";
     const reportLines = [
       `# ServX Security Audit Report`,
       `**Repository**: ${repoName}`,
       `**Scan Date**: ${timestamp}`,
-      `**Total Findings**: ${findings.length} (Critical: ${severityTotals.critical}, Medium: ${severityTotals.medium}, Low: ${severityTotals.low})`,
+      `**Total Findings**: ${findings.length} (Critical: ${severityTotals.critical}, High: ${severityTotals.high}, Medium: ${severityTotals.medium}, Low: ${severityTotals.low})`,
       ``,
       `---`,
       ``,
@@ -1177,49 +1307,44 @@ const AttackPath = () => {
           `- **Source**: ${sourceLabel(finding.source)}`,
           `- **Location**: \`${finding.file || "Repository-wide"}\``,
           `- **Evidence**: ${finding.detail}`,
-          `- **Suggested Remediation**: ${remediationFor(finding)}`,
+          `- **General Advice**: ${remediationFor(finding)}`,
           ``,
         ].join("\n");
       }),
     ];
-    await navigator.clipboard.writeText(reportLines.join("\n"));
-    setCopiedReport(true);
-    setTimeout(() => setCopiedReport(false), 1_500);
+    return reportLines.join("\n");
   };
 
   /* ═══════════════════════════════════════════════════════════════════
      RENDER
      ═══════════════════════════════════════════════════════════════════ */
 
+  const repoMismatch = Boolean(selectedRepo && job?.repoFullName && selectedRepo.full_name !== job.repoFullName);
+
   return (
-    <main className="flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-[#F4F8F9] text-[#17262D]">
+    <PageLayout
+      title="Attack Paths"
+      subtitle="Scan a connected GitHub repository for leaked secrets, risky code and vulnerable dependencies."
+      fullWidth
+      headerContent={<LifecycleBadge lifecycle={lifecycle} />}
+    >
+      <div className="animate-sheet-in space-y-5">
 
-      {/* ─── Top Bar: Header + repo + quota + scan button ─── */}
-      <div className="shrink-0 border-b border-[#D4E0E3] bg-[#F4F8F9] px-4 py-4 sm:px-6">
-        <div className="mx-auto w-full max-w-7xl">
-
-          {/* Title row */}
-          <div className="flex items-center justify-between gap-4">
-            <div className="flex items-center gap-3">
-              <h1 className="text-xl font-bold tracking-[-0.03em] text-[#17262D] sm:text-2xl">Attack Paths</h1>
-              <LifecycleBadge lifecycle={lifecycle} />
+        {/* ─── Repository, quota and scan button ─── */}
+        <Panel
+          title="Scan a repository"
+          description="Pick one of your GitHub repositories and queue a scan."
+          actions={
+            <div className="text-right font-mono text-[12px] text-muted-foreground">
+              <span className="font-semibold text-foreground">
+                {quotaLoading ? "…" : quota ? `${quota.remaining} of ${quota.limit} scans left` : "—"}
+              </span>
+              {quota?.resetAt && <span className="ml-2">Resets {formatTimeUntil(quota.resetAt)}</span>}
             </div>
-            <div className="flex items-center gap-3">
-              {/* Quota compact */}
-              <div className="hidden items-center gap-2 sm:flex">
-                <span className="font-mono text-xs text-[#53656D]">
-                  {quotaLoading ? "…" : quota ? `${quota.remaining}/${quota.limit} scans` : "—"}
-                </span>
-                {quota?.resetAt && (
-                  <span className="font-mono text-[10px] text-[#008E9A]">Resets {formatTimeUntil(quota.resetAt)}</span>
-                )}
-              </div>
-            </div>
-          </div>
-
-          {/* Command row: repo select + scan button */}
-          <div className="mt-3 flex items-center gap-3">
-            <div className="w-full max-w-sm">
+          }
+        >
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+            <div className="min-w-0 sm:w-full sm:max-w-sm">
               <RepoSelect
                 repos={repos}
                 selectedRepo={selectedRepo}
@@ -1230,358 +1355,264 @@ const AttackPath = () => {
                 }}
               />
             </div>
-            <button
-              type="button"
-              onClick={() => void queueScan()}
-              disabled={!selectedRepo || activeScan || allowanceExhausted}
-              className="inline-flex min-h-9 shrink-0 items-center gap-2 rounded-lg bg-[#008E9A] px-4 text-sm font-semibold text-white outline-none transition hover:bg-[#007A84] focus-visible:ring-2 focus-visible:ring-[#008E9A] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:bg-[#839198]"
-            >
-              <Scan className="h-3.5 w-3.5" />
+            <Button type="button" onClick={() => void queueScan()} disabled={!selectedRepo || activeScan || allowanceExhausted}>
+              <Scan />
               {activeScan ? "Scanning" : allowanceExhausted ? "Limit reached" : "Queue scan"}
-            </button>
+            </Button>
           </div>
 
-          {/* Error & mismatch banners */}
-          {repoLoading && <p className="mt-2 text-xs text-[#53656D]">Loading connected repositories.</p>}
-          {repoError && <p className="mt-2 text-xs text-[#B12926]">{repoError}</p>}
+          {/* A disabled button says why */}
+          {!selectedRepo && !repoLoading && !repoError && repos.length > 0 && (
+            <p className="mt-3 text-[13px] text-muted-foreground">Pick a repository to scan.</p>
+          )}
+          {repoLoading && <p className="mt-3 text-[13px] text-muted-foreground">Loading connected repositories.</p>}
+          {repoError && (
+            <Notice
+              tone="hold"
+              action={
+                <Link to="/github" className="shrink-0 text-[13px] font-medium underline decoration-line-strong underline-offset-4 hover:decoration-foreground">
+                  Open GitHub
+                </Link>
+              }
+            >
+              {repoError}
+            </Notice>
+          )}
           {actionError && (
-            <div role="alert" className="mt-3 flex items-start gap-3 rounded-lg border border-[#E5B6B4] bg-[#FFF4F3] px-3 py-2 text-xs text-[#B12926]">
-              <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-              <span className="flex-1">{actionError}</span>
-              <button type="button" onClick={() => setActionError("")} className="rounded p-0.5 outline-none focus-visible:ring-2 focus-visible:ring-[#008E9A]"><X className="h-3.5 w-3.5" /></button>
-            </div>
+            <Notice tone="redline" role="alert" onDismiss={() => setActionError("")}>
+              {actionError}
+            </Notice>
           )}
-          {selectedRepo && job?.repoFullName && selectedRepo.full_name !== job.repoFullName && (
-            <div role="status" className="mt-3 flex items-center justify-between gap-3 rounded-lg border border-[#E8CE9C] bg-[#FFF9EA] px-3 py-2 text-xs text-[#A05B00]">
-              <span className="flex items-center gap-2">
-                <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
-                Showing evidence for <strong className="font-mono">{job.repoFullName}</strong>.
+          {repoMismatch && selectedRepo && (
+            <Notice
+              tone="hold"
+              role="status"
+              action={
+                <button
+                  type="button"
+                  onClick={() => void queueScan()}
+                  disabled={activeScan || allowanceExhausted}
+                  className="shrink-0 text-[13px] font-medium underline decoration-line-strong underline-offset-4 hover:decoration-foreground disabled:opacity-50"
+                >
+                  Scan {selectedRepo.name}
+                </button>
+              }
+            >
+              Showing evidence for <strong className="font-mono text-[12px]">{job?.repoFullName}</strong>.
+            </Notice>
+          )}
+        </Panel>
+
+        {/* ─── Active scan: full stepper ─── */}
+        {activeScan && job && <ScanCommandMode job={job} lifecycle={lifecycle} onCancel={() => setCancelOpen(true)} />}
+
+        {/* ─── Completed / failed / cancelled scan ribbon ─── */}
+        {!activeScan && job && lifecycle !== "idle" && (
+          <div className="space-y-3">
+            <CompletedScanRibbon
+              job={job}
+              lifecycle={lifecycle}
+              expanded={ribbonExpanded}
+              onToggle={() => setRibbonExpanded(!ribbonExpanded)}
+            />
+            {ribbonExpanded && <ScanCommandMode job={job} lifecycle={lifecycle} onCancel={() => {}} />}
+          </div>
+        )}
+
+        {/* ─── Evidence workspace: master-detail ─── */}
+        {isEvidenceMode ? (
+          <Panel
+            title="Findings"
+            description={<span className="font-mono text-[12px]">{job?.repoFullName}</span>}
+            actions={
+              <CopyButton value={reportMarkdown()} label="Copy report" />
+            }
+            bodyClassName="p-0"
+          >
+            {/* Severity totals */}
+            <dl className="grid grid-cols-2 border-b sm:grid-cols-4">
+              {(["critical", "high", "medium", "low"] as const).map((sev) => (
+                <div key={sev} className="min-w-0 border-r px-4 py-3 last:border-r-0 max-sm:even:border-r-0 max-sm:[&:nth-child(-n+2)]:border-b">
+                  <dt className="flex items-center gap-1.5">
+                    <span aria-hidden className={cn("h-2 w-2 shrink-0", TONE_BG[sevTone(sev)])} />
+                    <Caps className="truncate">{sev}</Caps>
+                  </dt>
+                  <dd className={cn("mt-1 font-mono text-xl font-semibold tabular-nums", severityTotals[sev] > 0 ? toneText(sevTone(sev)) : "text-muted-foreground")}>
+                    {severityTotals[sev]}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+
+            {/* Domain tabs */}
+            <Tabs
+              value={domainTab}
+              onValueChange={(value) => { setDomainTab(value); setSelectedFindingId(null); }}
+            >
+              <div className="overflow-x-auto">
+                <TabsList className="w-full justify-start px-3">
+                  {domainTabs.map((tab) => (
+                    <TabsTrigger key={tab.id} value={tab.id} aria-controls={undefined /* a filter: no panel to point at */}>
+                      {tab.label}
+                      <span className="font-mono text-[11px] text-muted-foreground">{tab.count}</span>
+                    </TabsTrigger>
+                  ))}
+                </TabsList>
+              </div>
+            </Tabs>
+
+            {/* Filter row */}
+            <div className="flex flex-wrap items-center gap-2 border-b px-4 py-2.5">
+              <Select
+                value={severityFilter}
+                onValueChange={(value) => { setSeverityFilter(value as typeof severityFilter); setSelectedFindingId(null); }}
+              >
+                <SelectTrigger aria-label="Filter by severity" className="h-8 w-[160px] text-[13px]">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All severities</SelectItem>
+                  <SelectItem value="critical">Critical</SelectItem>
+                  <SelectItem value="high">High</SelectItem>
+                  <SelectItem value="medium">Medium</SelectItem>
+                  <SelectItem value="low">Low</SelectItem>
+                </SelectContent>
+              </Select>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                aria-pressed={groupByRule}
+                onClick={() => setGroupByRule(!groupByRule)}
+                className={cn(groupByRule && "border-foreground bg-accent")}
+              >
+                Group by rule
+              </Button>
+              <span className="ml-auto font-mono text-[12px] text-muted-foreground">
+                {filteredFindings.length} finding{filteredFindings.length !== 1 ? "s" : ""}
               </span>
-              <button type="button" onClick={() => void queueScan()} disabled={activeScan || allowanceExhausted} className="font-semibold underline outline-none hover:text-[#17262D]">
-                Scan {selectedRepo.name}
-              </button>
             </div>
-          )}
-        </div>
-      </div>
 
-      {/* ─── Body: either Scan Command Mode or Evidence Workspace ─── */}
-      <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-        <div className="mx-auto flex w-full max-w-7xl flex-1 flex-col overflow-hidden px-4 sm:px-6">
+            {/* Master list and detail pane */}
+            <div className={cn("grid", selectedFinding && "lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]")}>
+              <div className={cn("max-h-[60vh] min-w-0 overflow-y-auto lg:max-h-[70vh]", selectedFinding && "lg:border-r")}>
+                {filteredFindings.length === 0 ? (
+                  <div className="p-4">
+                    <EmptySheet
+                      icon={FileWarning}
+                      title="No findings match filters"
+                      action={
+                        <Button type="button" variant="outline" size="sm" onClick={() => { setSeverityFilter("all"); setDomainTab("all"); }}>
+                          Reset filters
+                        </Button>
+                      }
+                    />
+                  </div>
+                ) : groupByRule ? (
+                  findingGroups.map((group) => (
+                    <div key={`${group.ruleTitle}::${group.severity}::${group.source}`} className="border-b last:border-b-0">
+                      {group.instances.length === 1 ? (
+                        <FindingRow
+                          finding={group.instances[0]}
+                          selected={selectedFindingId === group.instances[0].id}
+                          onSelect={() => setSelectedFindingId((c) => (c === group.instances[0].id ? null : group.instances[0].id))}
+                        />
+                      ) : (
+                        <GroupedFindingRow
+                          group={group}
+                          selectedFindingId={selectedFindingId}
+                          onSelectInstance={(id) => setSelectedFindingId((c) => (c === id ? null : id))}
+                        />
+                      )}
+                    </div>
+                  ))
+                ) : (
+                  filteredFindings.map((finding) => (
+                    <div key={finding.id} className="border-b last:border-b-0">
+                      <FindingRow
+                        finding={finding}
+                        selected={selectedFindingId === finding.id}
+                        onSelect={() => setSelectedFindingId((c) => (c === finding.id ? null : finding.id))}
+                      />
+                    </div>
+                  ))
+                )}
+              </div>
 
-          {/* Active scan: show full stepper */}
-          {activeScan && job && (
-            <div className="shrink-0 py-4">
-              <ScanCommandMode job={job} lifecycle={lifecycle} onCancel={() => setCancelOpen(true)} />
-            </div>
-          )}
-
-          {/* Completed/failed/cancelled scan ribbon */}
-          {!activeScan && job && lifecycle !== "idle" && (
-            <div className="shrink-0 pt-4 pb-2">
-              <CompletedScanRibbon
-                job={job}
-                lifecycle={lifecycle}
-                expanded={ribbonExpanded}
-                onToggle={() => setRibbonExpanded(!ribbonExpanded)}
-              />
-              {ribbonExpanded && (
-                <div className="mt-2 rounded-xl border border-[#D4E0E3] bg-[#FCFEFE] p-4">
-                  <ScanCommandMode job={job} lifecycle={lifecycle} onCancel={() => {}} />
+              {selectedFinding && (
+                <div ref={detailRef} className="min-w-0 scroll-mt-2 border-t bg-card lg:max-h-[70vh] lg:overflow-y-auto lg:border-t-0">
+                  <FindingDetail
+                    finding={selectedFinding}
+                    candidates={attackPathCandidates}
+                    copyText={findingMarkdown(selectedFinding)}
+                    onClose={() => setSelectedFindingId(null)}
+                  />
                 </div>
               )}
             </div>
-          )}
 
-          {/* Evidence workspace: master-detail layout */}
-          {isEvidenceMode ? (
-            <div className="flex min-h-0 flex-1 flex-col overflow-hidden pb-0">
-
-              {/* Summary bar */}
-              <div className="shrink-0 pb-3 pt-2">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  {/* Severity counters */}
-                  <div className="flex items-center gap-4">
-                    <div className="flex items-center gap-1.5">
-                      <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[#53656D]">Critical</span>
-                      <span className="text-lg font-bold text-[#B12926]">{severityTotals.critical}</span>
-                    </div>
-                    <span className="h-4 w-px bg-[#D4E0E3]" />
-                    <div className="flex items-center gap-1.5">
-                      <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[#53656D]">Medium</span>
-                      <span className="text-lg font-bold text-[#A05B00]">{severityTotals.medium}</span>
-                    </div>
-                    <span className="h-4 w-px bg-[#D4E0E3]" />
-                    <div className="flex items-center gap-1.5">
-                      <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[#53656D]">Low</span>
-                      <span className="text-lg font-bold text-[#286778]">{severityTotals.low}</span>
-                    </div>
-                  </div>
-                  {/* Actions */}
-                  <div className="flex flex-wrap gap-2">
-                    <button type="button" onClick={() => void copyReport()} className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-[#D4E0E3] bg-[#FCFEFE] px-2.5 text-xs font-semibold text-[#53656D] outline-none transition hover:border-[#008E9A] focus-visible:ring-2 focus-visible:ring-[#008E9A] focus-visible:ring-offset-2">
-                      {copiedReport ? <ClipboardCopy className="h-3 w-3 text-[#16754B]" /> : <Copy className="h-3 w-3" />}
-                      {copiedReport ? "Copied" : "Copy report"}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => navigate(`/automedic?${new URLSearchParams({ source: "attack-path", repo: selectedRepo?.full_name || job?.repoFullName || "", vulns: JSON.stringify(findings.map((f) => ({ severity: f.severity, title: f.title, file: f.file }))) }).toString()}`)}
-                      className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-[#D4E0E3] bg-[#FCFEFE] px-2.5 text-xs font-semibold text-[#53656D] outline-none transition hover:border-[#008E9A] focus-visible:ring-2 focus-visible:ring-[#008E9A] focus-visible:ring-offset-2"
-                    >
-                      <Zap className="h-3 w-3" />Auto-Medic<ArrowRight className="h-3 w-3" />
-                    </button>
-                  </div>
-                </div>
-              </div>
-
-              {/* Domain tabs */}
-              <div className="shrink-0 border-b border-[#D4E0E3]">
-                <div className="flex items-center gap-1 overflow-x-auto">
-                  {domainTabs.map((tab) => (
-                    <button
-                      key={tab.id}
-                      type="button"
-                      onClick={() => { setDomainTab(tab.id); setSelectedFindingId(null); }}
-                      className={`shrink-0 border-b-2 px-3 py-2 text-xs font-semibold transition ${
-                        domainTab === tab.id
-                          ? "border-[#008E9A] text-[#008E9A]"
-                          : "border-transparent text-[#53656D] hover:text-[#17262D]"
-                      }`}
-                    >
-                      {tab.label} <span className="ml-1 font-mono text-[10px]">({tab.count})</span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Filter row */}
-              <div className="shrink-0 flex items-center gap-3 border-b border-[#D4E0E3] py-2">
-                <select
-                  value={severityFilter}
-                  onChange={(e) => { setSeverityFilter(e.target.value as typeof severityFilter); setSelectedFindingId(null); }}
-                  className="rounded-md border border-[#D4E0E3] bg-[#FCFEFE] px-2 py-1.5 text-xs text-[#17262D] outline-none focus-visible:ring-2 focus-visible:ring-[#008E9A]"
-                >
-                  <option value="all">All severities</option>
-                  <option value="critical">Critical</option>
-                  <option value="medium">Medium</option>
-                  <option value="low">Low</option>
-                </select>
-                <button
-                  type="button"
-                  onClick={() => setGroupByRule(!groupByRule)}
-                  className={`rounded-md border px-2.5 py-1.5 text-xs font-semibold transition ${
-                    groupByRule
-                      ? "border-[#008E9A]/30 bg-[#008E9A]/10 text-[#008E9A]"
-                      : "border-[#D4E0E3] text-[#53656D] hover:border-[#008E9A]/30"
-                  }`}
-                >
-                  Group by rule
-                </button>
-                <span className="ml-auto font-mono text-[10px] text-[#53656D]">
-                  {filteredFindings.length} finding{filteredFindings.length !== 1 ? "s" : ""}
-                </span>
-              </div>
-
-              {/* Master-detail split */}
-              <div className="flex min-h-0 flex-1 overflow-hidden">
-
-                {/* Master list */}
-                <div className={`min-h-0 overflow-y-auto border-r border-[#D4E0E3] ${selectedFinding ? "w-[45%] shrink-0" : "w-full"}`}>
-                  {filteredFindings.length === 0 ? (
-                    <div className="flex flex-col items-center justify-center py-16">
-                      <FileWarning className="h-7 w-7 text-[#839198]" />
-                      <p className="mt-2 text-sm font-semibold text-[#17262D]">No findings match filters</p>
-                      <button
-                        type="button"
-                        onClick={() => { setSeverityFilter("all"); setDomainTab("all"); }}
-                        className="mt-3 inline-flex min-h-8 items-center rounded-lg border border-[#D4E0E3] bg-[#FCFEFE] px-3 text-xs font-semibold text-[#008E9A] outline-none hover:border-[#008E9A]"
-                      >
-                        Reset filters
-                      </button>
-                    </div>
-                  ) : groupByRule ? (
-                    /* Grouped view */
-                    findingGroups.map((group) => (
-                      <div key={`${group.ruleTitle}::${group.severity}::${group.source}`} className="border-b border-[#D4E0E3]">
-                        {group.instances.length === 1 ? (
-                          /* Single instance — render directly */
-                          <button
-                            type="button"
-                            onClick={() => setSelectedFindingId((c) => c === group.instances[0].id ? null : group.instances[0].id)}
-                            className={`flex w-full items-center gap-3 px-4 py-3 text-left outline-none transition hover:bg-[#EDF4F5] ${
-                              selectedFindingId === group.instances[0].id ? "bg-[#EDF4F5] border-l-2 border-l-[#008E9A]" : ""
-                            }`}
-                          >
-                            <span className={`shrink-0 rounded-full border px-2 py-0.5 font-mono text-[10px] font-semibold uppercase ${severityClass(group.severity)}`}>
-                              {group.severity}
-                            </span>
-                            <span className="min-w-0 flex-1">
-                              <span className="block truncate text-sm font-semibold text-[#17262D]">{group.ruleTitle}</span>
-                              <span className="mt-0.5 block truncate font-mono text-[10px] text-[#53656D]">
-                                {sourceLabel(group.source)}{group.instances[0].file ? ` · ${group.instances[0].file}` : ""}
-                              </span>
-                            </span>
-                            <ChevronRight className="h-3.5 w-3.5 shrink-0 text-[#53656D]" />
-                          </button>
-                        ) : (
-                          /* Multiple instances — collapsible group */
-                          <GroupedFindingRow
-                            group={group}
-                            selectedFindingId={selectedFindingId}
-                            onSelectInstance={(id) => setSelectedFindingId((c) => c === id ? null : id)}
-                          />
-                        )}
-                      </div>
-                    ))
-                  ) : (
-                    /* Flat list */
-                    filteredFindings.map((finding) => (
-                      <button
-                        key={finding.id}
-                        type="button"
-                        onClick={() => setSelectedFindingId((c) => c === finding.id ? null : finding.id)}
-                        className={`flex w-full items-center gap-3 border-b border-[#D4E0E3] px-4 py-3 text-left outline-none transition hover:bg-[#EDF4F5] ${
-                          selectedFindingId === finding.id ? "bg-[#EDF4F5] border-l-2 border-l-[#008E9A]" : ""
-                        }`}
-                      >
-                        <span className={`shrink-0 rounded-full border px-2 py-0.5 font-mono text-[10px] font-semibold uppercase ${severityClass(finding.severity)}`}>
-                          {finding.severity}
-                        </span>
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate text-sm font-semibold text-[#17262D]">{finding.title}</span>
-                          <span className="mt-0.5 block truncate font-mono text-[10px] text-[#53656D]">
-                            {sourceLabel(finding.source)}{finding.file ? ` · ${finding.file}` : ""}
-                          </span>
-                        </span>
-                        <ChevronRight className="h-3.5 w-3.5 shrink-0 text-[#53656D]" />
-                      </button>
-                    ))
-                  )}
-                </div>
-
-                {/* Detail drawer */}
-                {selectedFinding && (
-                  <div className="min-h-0 flex-1 overflow-hidden border-l border-[#D4E0E3] bg-[#FCFEFE]">
-                    <FindingDetailDrawer
-                      finding={selectedFinding}
-                      candidates={attackPathCandidates}
-                      copiedFinding={copiedFinding}
-                      onCopy={copyFinding}
-                      onClose={() => setSelectedFindingId(null)}
-                    />
-                  </div>
-                )}
-              </div>
-
-              {/* Footer status bar */}
-              <CoverageFooter tools={tools} scanMetrics={job?.scanMetrics} lifecycle={lifecycle} />
+            {/* Scanner coverage */}
+            <div className="border-t">
+              <CoverageFooter tools={tools} scanMetrics={job?.scanMetrics} />
             </div>
-          ) : (
-            /* No evidence yet: empty state */
-            !activeScan && (
-              <div className="flex flex-1 flex-col items-center justify-center py-16">
-                <Shield className="h-10 w-10 text-[#839198]" />
-                <p className="mt-4 text-base font-semibold text-[#17262D]">
-                  {lifecycle === "completed" ? "No findings returned" : lifecycle === "failed" ? "Scan failed" : lifecycle === "cancelled" ? "Scan cancelled" : "No scan evidence yet"}
-                </p>
-                <p className="mx-auto mt-2 max-w-md text-center text-sm leading-relaxed text-[#53656D]">
-                  {lifecycle === "completed"
-                    ? "The completed scan returned no findings. This does not prove the repository is secure."
-                    : lifecycle === "failed"
-                    ? `The scan encountered an error. ${job?.lastError || "Check the scan record for details."}`
-                    : lifecycle === "cancelled"
-                    ? "The scan was cancelled before completion."
-                    : "Select an owned repository and queue one deep scan to begin collecting evidence."}
-                </p>
-                {lifecycle !== "idle" && tools.length > 0 && (
-                  <div className="mt-6 w-full max-w-lg">
-                    <CoverageFooter tools={tools} scanMetrics={job?.scanMetrics} lifecycle={lifecycle} />
-                  </div>
-                )}
-              </div>
-            )
-          )}
-        </div>
+          </Panel>
+        ) : (
+          /* No evidence yet: honest empty state */
+          !activeScan && (
+            <>
+              <EmptySheet
+                icon={Shield}
+                title={lifecycle === "completed" ? "No findings returned" : lifecycle === "failed" ? "Scan failed" : lifecycle === "cancelled" ? "Scan cancelled" : "No scan evidence yet"}
+              >
+                {lifecycle === "completed"
+                  ? `${hasGaps(tools) || job?.lastError ? `Some checks did not finish, so this scan is incomplete. ${job?.lastError || ""}` : "The completed scan returned no findings."} This does not prove the repository is secure.`
+                  : lifecycle === "failed"
+                  ? `The scan encountered an error. ${job?.lastError || "Check the scan record for details."}`
+                  : lifecycle === "cancelled"
+                  ? "The scan was cancelled before completion."
+                  : "Select an owned repository and queue one deep scan to begin collecting evidence."}
+              </EmptySheet>
+
+              {lifecycle !== "idle" && tools.length > 0 && (
+                <div className="rounded-md border bg-card">
+                  <CoverageFooter tools={tools} scanMetrics={job?.scanMetrics} />
+                </div>
+              )}
+
+              {lifecycle === "idle" && (
+                <ul className="grid divide-y rounded-md border border-dashed border-line-strong bg-card/60 sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-4 lg:divide-x">
+                  {STAGES.filter((stage) => STAGE_TOOL[stage.id]).map((stage) => (
+                    <li key={stage.id} className="px-4 py-3">
+                      <p className="flex items-baseline justify-between gap-2">
+                        <span className="text-sm font-medium">{stage.label}</span>
+                        <span className="font-mono text-[11px] text-muted-foreground">{STAGE_TOOL[stage.id]}</span>
+                      </p>
+                      <p className="mt-0.5 text-[13px] text-muted-foreground">{stage.detail}</p>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </>
+          )
+        )}
       </div>
 
       {/* ─── Cancel dialog ─── */}
-      {cancelOpen && (
-        <div role="dialog" aria-modal="true" aria-labelledby="cancel-scan-title" className="fixed inset-0 z-50 grid place-items-center bg-[#17262D]/35 p-4">
-          <div className="w-full max-w-md rounded-xl border border-[#D4E0E3] bg-[#FCFEFE] p-5 shadow-[0_12px_32px_rgb(23_38_45_/_0.18)]">
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-[#53656D]">Cancel scan</p>
-                <h2 id="cancel-scan-title" className="mt-1 text-lg font-bold text-[#17262D]">Stop this repository scan?</h2>
-              </div>
-              <button type="button" onClick={() => setCancelOpen(false)} aria-label="Close cancellation dialog" className="rounded p-1 text-[#53656D] outline-none focus-visible:ring-2 focus-visible:ring-[#008E9A]"><X className="h-5 w-5" /></button>
-            </div>
-            <p className="mt-4 text-sm leading-relaxed text-[#53656D]">ServX will stop the queued or active scan and remove the worker's temporary files. Existing completed findings are not changed.</p>
-            <div className="mt-6 flex justify-end gap-3">
-              <button type="button" onClick={() => setCancelOpen(false)} className="min-h-9 rounded-lg border border-[#D4E0E3] px-4 text-sm font-semibold text-[#53656D] outline-none focus-visible:ring-2 focus-visible:ring-[#008E9A]">Keep scanning</button>
-              <button type="button" onClick={() => void confirmCancel()} className="min-h-9 rounded-lg bg-[#B12926] px-4 text-sm font-semibold text-white outline-none hover:bg-[#92211F] focus-visible:ring-2 focus-visible:ring-[#B12926] focus-visible:ring-offset-2">Cancel scan</button>
-            </div>
-          </div>
-        </div>
-      )}
-    </main>
-  );
-};
-
-/* ─── Grouped finding row component ─── */
-
-const GroupedFindingRow = ({
-  group,
-  selectedFindingId,
-  onSelectInstance,
-}: {
-  group: FindingGroup;
-  selectedFindingId: string | null;
-  onSelectInstance: (id: string) => void;
-}) => {
-  const [expanded, setExpanded] = useState(false);
-  const hasSelected = group.instances.some((i) => i.id === selectedFindingId);
-
-  return (
-    <div>
-      <button
-        type="button"
-        onClick={() => setExpanded(!expanded)}
-        className={`flex w-full items-center gap-3 px-4 py-3 text-left outline-none transition hover:bg-[#EDF4F5] ${hasSelected ? "bg-[#EDF4F5]" : ""}`}
-      >
-        <span className={`shrink-0 rounded-full border px-2 py-0.5 font-mono text-[10px] font-semibold uppercase ${severityClass(group.severity)}`}>
-          {group.severity}
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="block text-sm font-semibold text-[#17262D]">{group.ruleTitle}</span>
-          <span className="mt-0.5 block font-mono text-[10px] text-[#53656D]">
-            {sourceLabel(group.source)} · {group.instances.length} instance{group.instances.length !== 1 ? "s" : ""}
-          </span>
-        </span>
-        <span className="shrink-0 rounded-full bg-[#EDF4F5] px-2 py-0.5 font-mono text-[10px] font-semibold text-[#53656D]">
-          {group.instances.length}
-        </span>
-        <ChevronDown className={`h-3.5 w-3.5 shrink-0 text-[#53656D] transition ${expanded ? "rotate-180" : ""}`} />
-      </button>
-      {expanded && (
-        <div className="border-t border-[#D4E0E3] bg-[#F4F8F9]">
-          {group.instances.map((instance) => (
-            <button
-              key={instance.id}
-              type="button"
-              onClick={() => onSelectInstance(instance.id)}
-              className={`flex w-full items-center gap-3 border-b border-[#D4E0E3] px-4 py-2.5 pl-10 text-left outline-none transition hover:bg-[#EDF4F5] last:border-b-0 ${
-                selectedFindingId === instance.id ? "bg-[#EDF4F5] border-l-2 border-l-[#008E9A]" : ""
-              }`}
-            >
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-xs font-semibold text-[#17262D]">{instance.file || "Repository-wide"}</span>
-              </span>
-              <ChevronRight className="h-3 w-3 shrink-0 text-[#53656D]" />
-            </button>
-          ))}
-        </div>
-      )}
-    </div>
+      <Dialog open={cancelOpen} onOpenChange={setCancelOpen}>
+        <DialogContent>
+          <DialogHeader className="pr-6">
+            <DialogTitle>Stop this repository scan?</DialogTitle>
+            <DialogDescription>
+              ServX will stop the queued or active scan and remove the worker's temporary files. Existing completed findings are not changed.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2 sm:gap-0 sm:space-x-2">
+            <Button type="button" variant="outline" onClick={() => setCancelOpen(false)}>Keep scanning</Button>
+            <Button type="button" variant="destructive" onClick={() => void confirmCancel()}>Cancel scan</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </PageLayout>
   );
 };
 

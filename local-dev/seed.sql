@@ -62,7 +62,7 @@ INSERT INTO auth.users (
     NULL,
     now(),
     '{"provider": "email", "providers": ["email", "github"]}'::jsonb,
-    '{"full_name": "Alex Rivera", "name": "Alex Rivera", "displayName": "Alex Rivera", "avatar_url": "https://api.dicebear.com/9.x/initials/svg?seed=Alex%20Rivera&backgroundColor=0d9488"}'::jsonb,
+    '{"full_name": "Alex Rivera", "name": "Alex Rivera", "displayName": "Alex Rivera"}'::jsonb,
     false,
     now() - interval '30 days',
     now(),
@@ -98,7 +98,7 @@ INSERT INTO auth.users (
     NULL,
     now() - interval '2 days',
     '{"provider": "email", "providers": ["email"]}'::jsonb,
-    '{"full_name": "Priya Nair", "name": "Priya Nair", "displayName": "Priya Nair", "avatar_url": "https://api.dicebear.com/9.x/initials/svg?seed=Priya%20Nair&backgroundColor=7c3aed"}'::jsonb,
+    '{"full_name": "Priya Nair", "name": "Priya Nair", "displayName": "Priya Nair"}'::jsonb,
     false,
     now() - interval '20 days',
     now(),
@@ -134,7 +134,7 @@ INSERT INTO auth.users (
     NULL,
     now() - interval '1 day',
     '{"provider": "email", "providers": ["email"]}'::jsonb,
-    '{"full_name": "Sam Okafor", "name": "Sam Okafor", "displayName": "Sam Okafor", "avatar_url": "https://api.dicebear.com/9.x/initials/svg?seed=Sam%20Okafor&backgroundColor=ea580c"}'::jsonb,
+    '{"full_name": "Sam Okafor", "name": "Sam Okafor", "displayName": "Sam Okafor"}'::jsonb,
     false,
     now() - interval '10 days',
     now(),
@@ -194,7 +194,7 @@ INSERT INTO auth.identities (
     '1d111111-1111-4111-8111-111111111112',
     '12345678',
     '8f14e45f-ceea-467a-9c1e-2d3bfb4d1a11',
-    '{"sub": "12345678", "email": "alex@servx.dev", "user_name": "alexrivera", "name": "Alex Rivera", "avatar_url": "https://api.dicebear.com/9.x/initials/svg?seed=Alex%20Rivera&backgroundColor=0d9488"}'::jsonb,
+    '{"sub": "12345678", "email": "alex@servx.dev", "user_name": "alexrivera", "name": "Alex Rivera"}'::jsonb,
     'github',
     now(),
     now() - interval '30 days',
@@ -228,21 +228,21 @@ VALUES
     '8f14e45f-ceea-467a-9c1e-2d3bfb4d1a11',
     'alex@servx.dev',
     'Alex Rivera',
-    'https://api.dicebear.com/9.x/initials/svg?seed=Alex%20Rivera&backgroundColor=0d9488',
+    NULL,
     now()
 ),
 (
     'a2b3c4d5-2222-4444-8888-111122223333',
     'priya@servx.dev',
     'Priya Nair',
-    'https://api.dicebear.com/9.x/initials/svg?seed=Priya%20Nair&backgroundColor=7c3aed',
+    NULL,
     now()
 ),
 (
     'b3c4d5e6-3333-5555-9999-222233334444',
     'sam@servx.dev',
     'Sam Okafor',
-    'https://api.dicebear.com/9.x/initials/svg?seed=Sam%20Okafor&backgroundColor=ea580c',
+    NULL,
     now()
 )
 ON CONFLICT (id) DO UPDATE SET
@@ -1035,8 +1035,14 @@ INSERT INTO public.team_access_control (
     '8f14e45f-ceea-467a-9c1e-2d3bfb4d1a11',
     'a2b3c4d5-2222-4444-8888-111122223333',
     '{
-        "repos": ["100000001", "100000002"],
-        "dbs": ["2b3c4d5e-6f7a-8b9c-0d1e-2f3a4b5c6d7e", "7c9e6679-7425-40de-944b-e07fc1f90ae7"],
+        "repos": [
+            {"name": "servx-lab/servx-web", "canViewLogs": true, "canViewCommits": true, "canTriggerPipeline": true},
+            {"name": "servx-lab/checkout-api", "canViewLogs": true, "canViewCommits": true, "canTriggerPipeline": true}
+        ],
+        "dbs": [
+            {"name": "shop-mongo", "canView": true, "canModify": true},
+            {"name": "billing-postgres", "canView": true, "canModify": true}
+        ],
         "global": {
             "isFullControl": false,
             "canBanIPs": true,
@@ -1056,8 +1062,8 @@ INSERT INTO public.team_access_control (
     '8f14e45f-ceea-467a-9c1e-2d3bfb4d1a11',
     'b3c4d5e6-3333-5555-9999-222233334444',
     '{
-        "repos": ["100000003"],
-        "dbs": ["7c9e6679-7425-40de-944b-e07fc1f90ae7"],
+        "repos": [{"name": "servx-lab/status-page", "canViewLogs": true, "canViewCommits": true, "canTriggerPipeline": false}],
+        "dbs": [{"name": "billing-postgres", "canView": true, "canModify": false}],
         "global": {
             "isFullControl": false,
             "canBanIPs": false,
@@ -1113,3 +1119,17 @@ SET resolved = title NOT IN (
     'SPF Record Configured with SoftFail (~all) Instead of Strict (-all)'
 )
 WHERE user_id = '8f14e45f-ceea-467a-9c1e-2d3bfb4d1a11';
+
+-- Spread the demo findings over the last months so the open-findings chart has a history to draw.
+-- The updated_at trigger would overwrite the resolved dates, so it is off for this one statement.
+ALTER TABLE public.exposure_findings DISABLE TRIGGER trigger_exposure_findings_updated_at;
+UPDATE public.exposure_findings f
+SET created_at = now() - make_interval(days => 12 * n.rank::int),
+    updated_at = CASE WHEN f.resolved THEN now() - make_interval(days => 5 * n.rank::int) ELSE now() END
+FROM (
+    SELECT id, row_number() OVER (ORDER BY id) AS rank
+    FROM public.exposure_findings
+    WHERE user_id = '8f14e45f-ceea-467a-9c1e-2d3bfb4d1a11'
+) n
+WHERE f.id = n.id;
+ALTER TABLE public.exposure_findings ENABLE TRIGGER trigger_exposure_findings_updated_at;

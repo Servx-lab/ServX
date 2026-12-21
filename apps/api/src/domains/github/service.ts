@@ -1,7 +1,7 @@
 import axios from 'axios';
 import { Octokit } from '@octokit/rest';
 
-import { AuthError, ForbiddenError, NotFoundError, ValidationError } from '@servx/errors';
+import { AuthError, NotFoundError, ValidationError } from '@servx/errors';
 
 import type { RepoDetails, RepoSummary } from '@servx/types';
 import { supabaseAdmin } from '../../utils/supabaseAdmin';
@@ -34,6 +34,19 @@ export async function getGithubToken(uid: string): Promise<{ accessToken: string
         if (vaultData.encrypted_refresh_token) {
           refreshToken = decrypt({ iv: vaultData.iv, content: vaultData.encrypted_refresh_token });
         }
+      } else if (accessToken !== 'managed-by-app') {
+        // Rows written before tokens were encrypted: encrypt them the first time they are read
+        const { iv, content } = encrypt(accessToken);
+        const { error: healError } = await supabaseAdmin
+          .from('github_vault')
+          .update({
+            encrypted_access_token: content,
+            encrypted_refresh_token: refreshToken ? encryptWithIv(refreshToken, iv).content : null,
+            iv,
+          })
+          .eq('user_id', uid)
+          .eq('encrypted_access_token', accessToken);
+        if (healError) console.error('[GitHub] Could not encrypt stored token:', healError.message);
       }
 
       return {
@@ -252,38 +265,8 @@ export async function fetchRepoDetails(token: string, owner: string, repo: strin
   };
 }
 
-export async function updateCollaboratorRole(
-  token: string,
-  repoName: string,
-  username: string,
-  status: string
-): Promise<void> {
-  if (!repoName || !username || !status) {
-    throw new ValidationError('Missing required fields');
-  }
-
-  const [owner, repo] = repoName.split('/');
-  if (!owner || !repo) {
-    throw new ValidationError('Invalid repoName format. Expected owner/repo');
-  }
-
-  if (username.toLowerCase() === owner.toLowerCase()) {
-    throw new ValidationError("Cannot change the repository owner's access. The owner always has full permissions.");
-  }
-
+export async function fetchCollaborators(token: string, owner: string, repo: string) {
   const octokit = new Octokit({ auth: token });
-  const { data: currentUser } = await octokit.rest.users.getAuthenticated();
-
-  if (currentUser.login.toLowerCase() !== owner.toLowerCase()) {
-    throw new ForbiddenError('Only repository owners can manage collaborator access. Collaborators cannot change who can push.');
-  }
-
-  const permission = status === 'locked' ? 'pull' : 'push';
-
-  await octokit.rest.repos.addCollaborator({
-    owner,
-    repo,
-    username,
-    permission,
-  });
+  const people = await octokit.paginate(octokit.rest.repos.listCollaborators, { owner, repo, per_page: 100 });
+  return people.map((p) => ({ login: p.login, avatar_url: p.avatar_url, html_url: p.html_url, role: p.role_name }));
 }

@@ -1,5 +1,4 @@
 import axios from 'axios';
-import crypto from 'crypto';
 
 
 import { HOSTING_PROVIDERS, HOSTING_DB_NAME_TO_KEY } from '@servx/config';
@@ -19,6 +18,7 @@ import { supabaseAdmin } from '../../utils/supabaseAdmin';
 import { cacheGet, cacheSet, cacheDel } from '../../core/services/redisCache';
 import { encrypt, decrypt } from '@servx/crypto';
 import cloudinary from '../../config/cloudinary';
+import { registerProviderWebhook, removeProviderWebhook } from '../webhooks/providerWebhooks';
 
 export { supabaseAdmin };
 
@@ -135,11 +135,12 @@ export async function updateConnectionAlias(id: string, ownerUid: string, alias:
   }
 
   // Assuming alias is currently only on hosting_vault
-  const { error } = await supabaseAdmin
+  const { data: renamed, error } = await supabaseAdmin
     .from('hosting_vault')
     .update({ alias: alias.trim() })
     .eq('id', id)
-    .eq('user_id', ownerUid);
+    .eq('user_id', ownerUid)
+    .select('id');
     
   if (error) {
     if (error.code === '23505') { // Unique constraint violation
@@ -147,18 +148,21 @@ export async function updateConnectionAlias(id: string, ownerUid: string, alias:
     }
     throw new Error('Failed to update alias');
   }
+  if (!renamed?.length) throw new NotFoundError('Connection not found.');
 }
 
 export async function deleteConnection(id: string, ownerUid: string): Promise<void> {
   // Try both vaults
-  const [{ error: dbError }, { error: hostingError }] = await Promise.all([
-    supabaseAdmin.from('db_vault').delete().eq('id', id).eq('user_id', ownerUid),
-    supabaseAdmin.from('hosting_vault').delete().eq('id', id).eq('user_id', ownerUid),
+  const [{ data: dbRows, error: dbError }, { data: hostingRows, error: hostingError }] = await Promise.all([
+    supabaseAdmin.from('db_vault').delete().eq('id', id).eq('user_id', ownerUid).select('id'),
+    supabaseAdmin.from('hosting_vault').delete().eq('id', id).eq('user_id', ownerUid).select('provider, encrypted_config, iv'),
   ]);
 
-  if (dbError && hostingError) {
-    throw new NotFoundError('Connection not found or already deleted');
+  if (!dbRows?.length && !hostingRows?.length) {
+    throw dbError || hostingError || new NotFoundError('Connection not found or already deleted');
   }
+
+  await Promise.all((hostingRows || []).map(removeProviderWebhook));
 
   // Attempt to delete any associated avatar from Cloudinary
   try {
@@ -376,6 +380,10 @@ async function performHostingStatusFetch(
         } else if (providerKey === 'coolify') {
           const instanceUrl = (connection.config as any)?.instanceUrl || parsedConfig?.instanceUrl;
           ({ user, services, deployments } = await fetchCoolify(instanceUrl, token));
+        } else if (providerKey === 'fly') {
+          ({ user, services } = await fetchFly(token));
+        } else {
+          throw new Error(`ServX cannot read ${providerInfo.label} yet.`);
         }
       } catch (apiErr: any) {
         console.error(`${providerInfo.label} API fetch error:`, apiErr.message);
@@ -428,7 +436,8 @@ async function performHostingStatusFetch(
   };
 
   // 5. Update Cache (Updates RAM and Redis)
-  await cacheSet(cacheKey, result, HOSTING_CACHE_TTL).catch(err => {
+  // A failed call is kept only briefly, so one timeout does not look like an outage for 5 minutes
+  await cacheSet(cacheKey, result, accounts.some((a) => 'error' in a) ? 30 : HOSTING_CACHE_TTL).catch(err => {
     console.warn(`[Hosting] Cache update failed:`, err.message);
   });
 
@@ -555,8 +564,10 @@ export async function saveHostingToken(
   if (providerKey === 'vercel' && extras.edgeConfigId) {
     config.edgeConfigId = extras.edgeConfigId;
   }
-  if (providerKey === 'coolify' && (extras as any).instanceUrl) {
-    config.instanceUrl = (extras as any).instanceUrl;
+
+  // AWS has no reader yet. Coolify needs a check that the instance URL is not an internal address first.
+  if (providerKey === 'aws' || providerKey === 'coolify') {
+    throw new ValidationError(`${providerInfo.label} is not supported yet.`);
   }
 
   // 1. Validate the token before saving
@@ -569,10 +580,11 @@ export async function saveHostingToken(
       await fetchRailway(token);
     } else if (providerKey === 'digitalocean') {
       await fetchDigitalOcean(token);
-    } else if (providerKey === 'coolify') {
-      await fetchCoolify(config.instanceUrl as string, token);
+    } else if (providerKey === 'fly') {
+      await fetchFly(token);
     }
   } catch (err: any) {
+    if (err instanceof ValidationError) throw err;
     const status = err.response?.status;
     if (status === 401 || status === 403) {
         throw new ValidationError('Invalid API Key provided for ' + providerInfo.label);
@@ -580,31 +592,13 @@ export async function saveHostingToken(
     // If it's a 500 or timeout, we might still want to fail or just allow it. For now, if it's explicitly auth error, we reject it.
   }
 
-  // Re-enabling encryption for stored credentials
-  let webhookSecret = crypto.randomBytes(16).toString('hex');
-  
-  // 1.5 Auto-register webhook (fire-and-forget fallback)
+  // 1.5 Register for instant failure alerts; without it the incident poller still finds them
   try {
-    const baseUrl = process.env.API_BASE_URL || 'https://api.servx.dev';
-    if (providerKey === 'vercel') {
-      await axios.post('https://api.vercel.com/v1/webhooks', {
-        url: `${baseUrl}/api/webhooks/vercel/deploy`,
-        events: ['deployment.error', 'deployment.failed']
-      }, { headers: { Authorization: `Bearer ${token}` } });
-    } else if (providerKey === 'render') {
-      // Assuming a hypothetical global webhook API for Render, or similar
-      // Note: If this fails (e.g. free tier), the catch block will ignore it and fallback to poller
-      await axios.post('https://api.render.com/v1/webhooks', {
-        url: `${baseUrl}/api/webhooks/render/deploy`,
-        secret: webhookSecret,
-        events: ['deploy_ended', 'deploy_failed']
-      }, { headers: { Authorization: `Bearer ${token}` } });
-    }
+    Object.assign(config, await registerProviderWebhook(providerKey, token));
   } catch (err: any) {
     console.warn(`[Hosting] Webhook auto-registration failed for ${providerInfo.label}:`, err.message);
   }
 
-  config.webhookSecret = webhookSecret;
   const { iv, content } = encrypt(JSON.stringify(config));
 
   const { data: connData, error: dbError } = await supabaseAdmin
@@ -664,15 +658,18 @@ export async function deleteHostingToken(
     }
   }
 
-  const { error } = await supabaseAdmin
+  const { data: removed, error } = await supabaseAdmin
     .from('hosting_vault')
     .delete()
     .eq('user_id', ownerUid)
-    .eq('provider', providerInfo.dbName);
+    .eq('provider', providerInfo.dbName)
+    .select('provider, encrypted_config, iv');
 
   if (error) {
     throw error;
   }
+
+  await Promise.all((removed || []).map(removeProviderWebhook));
 }
 
 async function fetchCoolify(instanceUrl: string | undefined, token: string): Promise<{
@@ -737,14 +734,8 @@ async function fetchVercel(token: string): Promise<{
   const headers = { Authorization: `Bearer ${token}` };
   const [userRes, projRes, deplRes] = await Promise.all([
     axios.get('https://api.vercel.com/v2/user', { headers, timeout: AXIOS_TIMEOUT }),
-    axios.get('https://api.vercel.com/v9/projects?limit=20', { headers, timeout: AXIOS_TIMEOUT }).catch((err) => {
-        if (err.response?.status === 401 || err.response?.status === 403) throw err;
-        return null;
-    }),
-    axios.get('https://api.vercel.com/v6/deployments?limit=15', { headers, timeout: AXIOS_TIMEOUT }).catch((err) => {
-        if (err.response?.status === 401 || err.response?.status === 403) throw err;
-        return null;
-    }),
+    axios.get('https://api.vercel.com/v9/projects?limit=20', { headers, timeout: AXIOS_TIMEOUT }),
+    axios.get('https://api.vercel.com/v6/deployments?limit=15', { headers, timeout: AXIOS_TIMEOUT }),
   ]);
 
   let user: HostingUser | null = null;
@@ -799,19 +790,15 @@ async function fetchRender(token: string): Promise<{
           svcList.data.slice(0, 5).map((s: any) =>
             axios
               .get(`https://api.render.com/v1/services/${s.service.id}/deploys?limit=3`, { headers, timeout: AXIOS_TIMEOUT })
-              .catch(() => ({ data: [] }))
+              .catch((err) => {
+                if (err.response?.status === 404) return { data: [] };
+                throw err;
+              })
           )
         );
         return allDeploys.flatMap((r: any, i: number) =>
           (r.data || []).map((d: any) => ({ ...d, serviceName: svcList.data[i].service.name }))
         );
-      })
-      .catch((err) => {
-          // Bubble up authentication OR rate limit OR server errors so they don't get swallowed
-          if (err.response?.status === 401 || err.response?.status === 403 || err.response?.status === 429 || err.response?.status >= 500) {
-              throw err;
-          }
-          return [];
       }),
   ]);
 
@@ -844,13 +831,13 @@ async function fetchRender(token: string): Promise<{
     ? deplData.map((d: any) => {
         let state = 'UNKNOWN';
         const rawStatus = d.deploy?.status || '';
-        if (['build_failed', 'update_failed', 'pre_deploy_failed', 'canceled'].includes(rawStatus)) {
+        if (['build_failed', 'update_failed', 'pre_deploy_failed'].includes(rawStatus)) {
             state = 'ERROR';
         } else if (['build_in_progress', 'update_in_progress', 'pre_deploy_in_progress'].includes(rawStatus)) {
             state = 'BUILDING';
         } else if (rawStatus === 'live') {
             state = 'READY';
-        } else if (rawStatus === 'deactivated') {
+        } else if (rawStatus === 'deactivated' || rawStatus === 'canceled') {
             state = 'CANCELED';
         } else if (rawStatus === 'created') {
             state = 'QUEUED';
@@ -883,8 +870,11 @@ async function fetchRailway(token: string): Promise<{
       'https://backboard.railway.app/graphql/v2',
       { query: gql },
       { headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, timeout: AXIOS_TIMEOUT }
-    )
-    .catch(() => null);
+    );
+  // GraphQL reports a bad token as a 200 with an errors list
+  if (!res.data?.data?.projects) {
+    throw new ValidationError(`Railway refused the request: ${res.data?.errors?.[0]?.message ?? 'no projects returned'}`);
+  }
 
   let user: HostingUser | null = null;
   if (res?.data?.data?.me) {
@@ -896,7 +886,7 @@ async function fetchRailway(token: string): Promise<{
         id: e.node.id,
         name: e.node.name,
         type: 'project',
-        status: 'active',
+        status: 'unknown', // the projects query does not return a running state
         url: null,
         updatedAt: new Date(e.node.updatedAt).getTime(),
       }))
@@ -912,7 +902,7 @@ async function fetchDigitalOcean(token: string): Promise<{
   const headers = { Authorization: `Bearer ${token}` };
   const [acctRes, appRes] = await Promise.all([
     axios.get('https://api.digitalocean.com/v2/account', { headers, timeout: AXIOS_TIMEOUT }).catch(() => null),
-    axios.get('https://api.digitalocean.com/v2/apps?per_page=20', { headers, timeout: AXIOS_TIMEOUT }).catch(() => null),
+    axios.get('https://api.digitalocean.com/v2/apps?per_page=20', { headers, timeout: AXIOS_TIMEOUT }),
   ]);
 
   let user: HostingUser | null = null;
@@ -938,18 +928,15 @@ async function fetchFly(token: string): Promise<{
   user: HostingUser | null;
   services: HostingService[];
 }> {
-  const gql = `{ viewer { name email } apps(first: 20) { nodes { id name status hostname } } }`;
+  const gql = `{ apps(first: 20) { nodes { id name status hostname } } }`;
   const res = await axios
     .post(
       'https://api.fly.io/graphql',
       { query: gql },
       { headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, timeout: AXIOS_TIMEOUT }
-    )
-    .catch(() => null);
-
-  let user: HostingUser | null = null;
-  if (res?.data?.data?.viewer) {
-    user = { username: res.data.data.viewer.name, name: res.data.data.viewer.name, email: res.data.data.viewer.email || '' };
+    );
+  if (!res.data?.data?.apps) {
+    throw new ValidationError(`Fly.io refused the request: ${res.data?.errors?.[0]?.message ?? 'no apps returned'}`);
   }
 
   const services: HostingService[] = res?.data?.data?.apps?.nodes
@@ -959,11 +946,10 @@ async function fetchFly(token: string): Promise<{
         type: 'app',
         status: a.status || 'unknown',
         url: a.hostname ? `https://${a.hostname}` : null,
-        updatedAt: Date.now(),
       }))
     : [];
 
-  return { user, services };
+  return { user: null, services };
 }
 
 // ─── Hosting environment variables (Vercel / Render) ───────────────────────────
@@ -1186,7 +1172,7 @@ export async function getHostingLogs(
       
       const type = serviceRes.data?.type;
       if (type === 'static_site') {
-        return ['[system] Connection established. However, Static Sites do not emit runtime logs.'];
+        return ['[system] Static sites do not write runtime logs.'];
       }
       
       const ownerId = serviceRes.data?.ownerId || serviceRes.data?.owner?.id;
@@ -1203,17 +1189,15 @@ export async function getHostingLogs(
         timeout: AXIOS_TIMEOUT
       });
       
-      const logsArray = Array.isArray(res.data) ? res.data : (res.data?.data || []);
+      const logsArray = res.data?.logs || [];
       
       if (logsArray.length === 0) {
-        return ['[system] Connection established. No recent logs emitted by this service.'];
+        return ['[system] No logs from this service in the last 7 days.'];
       }
 
       // Render returns newest logs first usually, we map and reverse for terminal
       const logsList = logsArray.map((entry: any) => {
-        const timestamp = entry.log?.timestamp ? new Date(entry.log.timestamp).toLocaleTimeString([], { hour12: false }) : '';
-        const text = entry.log?.text || '';
-        return `[${timestamp}] ${text}`;
+        return `[${entry.timestamp}] ${entry.message}`;
       });
       
       return logsList.reverse();
