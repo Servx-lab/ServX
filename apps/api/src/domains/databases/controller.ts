@@ -4,14 +4,16 @@ import mongoose from 'mongoose';
 import { ValidationError } from '@servx/errors';
 import * as db from './service';
 import { resolveAdapter } from './adapters';
+import { resolveConnectionOwner } from '../admin/service';
 
 
 
 // Helper to get initialized adapter
-async function getAdapter(connectionId: string, ownerUid: string) {
+async function getAdapter(connectionId: string, uid: string) {
   if (!connectionId) {
     throw new ValidationError('connectionId is required');
   }
+  const ownerUid = await resolveConnectionOwner(uid, connectionId, 'database');
   const { provider, config } = await db.getDecryptedConfig(connectionId, ownerUid);
   return resolveAdapter(provider, config);
 }

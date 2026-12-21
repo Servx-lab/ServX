@@ -1,0 +1,710 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-18T00:00:00Z",
+  "title": "Design System: ServX",
+  "extensions": {
+    "colorMeta": {
+      "ink": {
+        "role": "primary",
+        "displayName": "Drafting Ink",
+        "canonical": "hsl(214 70% 15%)",
+        "tonalRamp": [
+          "hsl(214 70% 15%)",
+          "hsl(214 70% 25%)",
+          "hsl(214 70% 36%)",
+          "hsl(214 70% 47%)",
+          "hsl(214 70% 58%)",
+          "hsl(214 70% 70%)",
+          "hsl(214 70% 82%)",
+          "hsl(214 70% 95%)"
+        ]
+      },
+      "drafting-film": {
+        "role": "neutral",
+        "displayName": "Drafting Film",
+        "canonical": "hsl(214 33% 96%)",
+        "tonalRamp": [
+          "hsl(214 33% 15%)",
+          "hsl(214 33% 25%)",
+          "hsl(214 33% 36%)",
+          "hsl(214 33% 47%)",
+          "hsl(214 33% 58%)",
+          "hsl(214 33% 70%)",
+          "hsl(214 33% 82%)",
+          "hsl(214 33% 95%)"
+        ]
+      },
+      "sheet-white": {
+        "role": "neutral",
+        "displayName": "Sheet White",
+        "canonical": "hsl(216 45% 99%)",
+        "tonalRamp": [
+          "hsl(216 45% 15%)",
+          "hsl(216 45% 25%)",
+          "hsl(216 45% 36%)",
+          "hsl(216 45% 47%)",
+          "hsl(216 45% 58%)",
+          "hsl(216 45% 70%)",
+          "hsl(216 45% 82%)",
+          "hsl(216 45% 95%)"
+        ]
+      },
+      "film-tint": {
+        "role": "neutral",
+        "displayName": "Film Tint",
+        "canonical": "hsl(214 30% 91%)",
+        "tonalRamp": [
+          "hsl(214 30% 15%)",
+          "hsl(214 30% 25%)",
+          "hsl(214 30% 36%)",
+          "hsl(214 30% 47%)",
+          "hsl(214 30% 58%)",
+          "hsl(214 30% 70%)",
+          "hsl(214 30% 82%)",
+          "hsl(214 30% 95%)"
+        ]
+      },
+      "film-hover": {
+        "role": "neutral",
+        "displayName": "Film Hover",
+        "canonical": "hsl(214 34% 90%)",
+        "tonalRamp": [
+          "hsl(214 34% 15%)",
+          "hsl(214 34% 25%)",
+          "hsl(214 34% 36%)",
+          "hsl(214 34% 47%)",
+          "hsl(214 34% 58%)",
+          "hsl(214 34% 70%)",
+          "hsl(214 34% 82%)",
+          "hsl(214 34% 95%)"
+        ]
+      },
+      "graphite": {
+        "role": "neutral",
+        "displayName": "Graphite",
+        "canonical": "hsl(214 26% 36%)",
+        "tonalRamp": [
+          "hsl(214 26% 15%)",
+          "hsl(214 26% 25%)",
+          "hsl(214 26% 36%)",
+          "hsl(214 26% 47%)",
+          "hsl(214 26% 58%)",
+          "hsl(214 26% 70%)",
+          "hsl(214 26% 82%)",
+          "hsl(214 26% 95%)"
+        ]
+      },
+      "hairline": {
+        "role": "neutral",
+        "displayName": "Hairline",
+        "canonical": "hsl(214 26% 81%)",
+        "tonalRamp": [
+          "hsl(214 26% 15%)",
+          "hsl(214 26% 25%)",
+          "hsl(214 26% 36%)",
+          "hsl(214 26% 47%)",
+          "hsl(214 26% 58%)",
+          "hsl(214 26% 70%)",
+          "hsl(214 26% 82%)",
+          "hsl(214 26% 95%)"
+        ]
+      },
+      "field-rule": {
+        "role": "neutral",
+        "displayName": "Field Rule",
+        "canonical": "hsl(214 24% 74%)",
+        "tonalRamp": [
+          "hsl(214 24% 15%)",
+          "hsl(214 24% 25%)",
+          "hsl(214 24% 36%)",
+          "hsl(214 24% 47%)",
+          "hsl(214 24% 58%)",
+          "hsl(214 24% 70%)",
+          "hsl(214 24% 82%)",
+          "hsl(214 24% 95%)"
+        ]
+      },
+      "line-strong": {
+        "role": "neutral",
+        "displayName": "Line Strong",
+        "canonical": "hsl(214 24% 58%)",
+        "tonalRamp": [
+          "hsl(214 24% 15%)",
+          "hsl(214 24% 25%)",
+          "hsl(214 24% 36%)",
+          "hsl(214 24% 47%)",
+          "hsl(214 24% 58%)",
+          "hsl(214 24% 70%)",
+          "hsl(214 24% 82%)",
+          "hsl(214 24% 95%)"
+        ]
+      },
+      "redline": {
+        "role": "secondary",
+        "displayName": "Redline",
+        "canonical": "hsl(4 70% 47%)",
+        "tonalRamp": [
+          "hsl(4 70% 15%)",
+          "hsl(4 70% 25%)",
+          "hsl(4 70% 36%)",
+          "hsl(4 70% 47%)",
+          "hsl(4 70% 58%)",
+          "hsl(4 70% 70%)",
+          "hsl(4 70% 82%)",
+          "hsl(4 70% 95%)"
+        ]
+      },
+      "hold": {
+        "role": "secondary",
+        "displayName": "Hold Amber",
+        "canonical": "hsl(36 96% 33%)",
+        "tonalRamp": [
+          "hsl(36 96% 15%)",
+          "hsl(36 96% 25%)",
+          "hsl(36 96% 36%)",
+          "hsl(36 96% 47%)",
+          "hsl(36 96% 58%)",
+          "hsl(36 96% 70%)",
+          "hsl(36 96% 82%)",
+          "hsl(36 96% 95%)"
+        ]
+      },
+      "approved": {
+        "role": "secondary",
+        "displayName": "Approved Green",
+        "canonical": "hsl(152 66% 28%)",
+        "tonalRamp": [
+          "hsl(152 66% 15%)",
+          "hsl(152 66% 25%)",
+          "hsl(152 66% 36%)",
+          "hsl(152 66% 47%)",
+          "hsl(152 66% 58%)",
+          "hsl(152 66% 70%)",
+          "hsl(152 66% 82%)",
+          "hsl(152 66% 95%)"
+        ]
+      },
+      "note": {
+        "role": "secondary",
+        "displayName": "Note Blue",
+        "canonical": "hsl(221 68% 45%)",
+        "tonalRamp": [
+          "hsl(221 68% 15%)",
+          "hsl(221 68% 25%)",
+          "hsl(221 68% 36%)",
+          "hsl(221 68% 47%)",
+          "hsl(221 68% 58%)",
+          "hsl(221 68% 70%)",
+          "hsl(221 68% 82%)",
+          "hsl(221 68% 95%)"
+        ]
+      },
+      "highlighter": {
+        "role": "secondary",
+        "displayName": "Highlighter",
+        "canonical": "hsl(52 96% 52%)",
+        "tonalRamp": [
+          "hsl(52 96% 15%)",
+          "hsl(52 96% 25%)",
+          "hsl(52 96% 36%)",
+          "hsl(52 96% 47%)",
+          "hsl(52 96% 58%)",
+          "hsl(52 96% 70%)",
+          "hsl(52 96% 82%)",
+          "hsl(52 96% 95%)"
+        ]
+      },
+      "index-rail": {
+        "role": "neutral",
+        "displayName": "Index Rail",
+        "canonical": "hsl(214 33% 94%)",
+        "tonalRamp": [
+          "hsl(214 33% 15%)",
+          "hsl(214 33% 25%)",
+          "hsl(214 33% 36%)",
+          "hsl(214 33% 47%)",
+          "hsl(214 33% 58%)",
+          "hsl(214 33% 70%)",
+          "hsl(214 33% 82%)",
+          "hsl(214 33% 95%)"
+        ]
+      },
+      "night-ground": {
+        "role": "neutral",
+        "displayName": "Night Ground",
+        "canonical": "hsl(213 62% 16%)",
+        "tonalRamp": [
+          "hsl(213 62% 15%)",
+          "hsl(213 62% 25%)",
+          "hsl(213 62% 36%)",
+          "hsl(213 62% 47%)",
+          "hsl(213 62% 58%)",
+          "hsl(213 62% 70%)",
+          "hsl(213 62% 82%)",
+          "hsl(213 62% 95%)"
+        ]
+      },
+      "night-sheet": {
+        "role": "neutral",
+        "displayName": "Night Sheet",
+        "canonical": "hsl(213 58% 20%)",
+        "tonalRamp": [
+          "hsl(213 58% 15%)",
+          "hsl(213 58% 25%)",
+          "hsl(213 58% 36%)",
+          "hsl(213 58% 47%)",
+          "hsl(213 58% 58%)",
+          "hsl(213 58% 70%)",
+          "hsl(213 58% 82%)",
+          "hsl(213 58% 95%)"
+        ]
+      },
+      "night-ink": {
+        "role": "neutral",
+        "displayName": "Night Ink",
+        "canonical": "hsl(213 59% 94%)",
+        "tonalRamp": [
+          "hsl(213 59% 15%)",
+          "hsl(213 59% 25%)",
+          "hsl(213 59% 36%)",
+          "hsl(213 59% 47%)",
+          "hsl(213 59% 58%)",
+          "hsl(213 59% 70%)",
+          "hsl(213 59% 82%)",
+          "hsl(213 59% 95%)"
+        ]
+      },
+      "night-graphite": {
+        "role": "neutral",
+        "displayName": "Night Graphite",
+        "canonical": "hsl(213 32% 76%)",
+        "tonalRamp": [
+          "hsl(213 32% 15%)",
+          "hsl(213 32% 25%)",
+          "hsl(213 32% 36%)",
+          "hsl(213 32% 47%)",
+          "hsl(213 32% 58%)",
+          "hsl(213 32% 70%)",
+          "hsl(213 32% 82%)",
+          "hsl(213 32% 95%)"
+        ]
+      },
+      "night-hairline": {
+        "role": "neutral",
+        "displayName": "Night Hairline",
+        "canonical": "hsl(214 44% 31%)",
+        "tonalRamp": [
+          "hsl(214 44% 15%)",
+          "hsl(214 44% 25%)",
+          "hsl(214 44% 36%)",
+          "hsl(214 44% 47%)",
+          "hsl(214 44% 58%)",
+          "hsl(214 44% 70%)",
+          "hsl(214 44% 82%)",
+          "hsl(214 44% 95%)"
+        ]
+      },
+      "night-redline": {
+        "role": "secondary",
+        "displayName": "Night Redline",
+        "canonical": "hsl(5 92% 71%)",
+        "tonalRamp": [
+          "hsl(5 92% 15%)",
+          "hsl(5 92% 25%)",
+          "hsl(5 92% 36%)",
+          "hsl(5 92% 47%)",
+          "hsl(5 92% 58%)",
+          "hsl(5 92% 70%)",
+          "hsl(5 92% 82%)",
+          "hsl(5 92% 95%)"
+        ]
+      },
+      "night-hold": {
+        "role": "secondary",
+        "displayName": "Night Hold",
+        "canonical": "hsl(39 88% 60%)",
+        "tonalRamp": [
+          "hsl(39 88% 15%)",
+          "hsl(39 88% 25%)",
+          "hsl(39 88% 36%)",
+          "hsl(39 88% 47%)",
+          "hsl(39 88% 58%)",
+          "hsl(39 88% 70%)",
+          "hsl(39 88% 82%)",
+          "hsl(39 88% 95%)"
+        ]
+      },
+      "night-approved": {
+        "role": "secondary",
+        "displayName": "Night Approved",
+        "canonical": "hsl(151 50% 53%)",
+        "tonalRamp": [
+          "hsl(151 50% 15%)",
+          "hsl(151 50% 25%)",
+          "hsl(151 50% 36%)",
+          "hsl(151 50% 47%)",
+          "hsl(151 50% 58%)",
+          "hsl(151 50% 70%)",
+          "hsl(151 50% 82%)",
+          "hsl(151 50% 95%)"
+        ]
+      },
+      "night-note": {
+        "role": "secondary",
+        "displayName": "Night Note",
+        "canonical": "hsl(214 96% 75%)",
+        "tonalRamp": [
+          "hsl(214 96% 15%)",
+          "hsl(214 96% 25%)",
+          "hsl(214 96% 36%)",
+          "hsl(214 96% 47%)",
+          "hsl(214 96% 58%)",
+          "hsl(214 96% 70%)",
+          "hsl(214 96% 82%)",
+          "hsl(214 96% 95%)"
+        ]
+      },
+      "cyanotype-ground": {
+        "role": "neutral",
+        "displayName": "Cyanotype Ground",
+        "canonical": "hsl(213 72% 25%)",
+        "tonalRamp": [
+          "hsl(213 72% 15%)",
+          "hsl(213 72% 25%)",
+          "hsl(213 72% 36%)",
+          "hsl(213 72% 47%)",
+          "hsl(213 72% 58%)",
+          "hsl(213 72% 70%)",
+          "hsl(213 72% 82%)",
+          "hsl(213 72% 95%)"
+        ]
+      },
+      "cyanotype-sheet": {
+        "role": "neutral",
+        "displayName": "Cyanotype Sheet",
+        "canonical": "hsl(213 66% 29%)",
+        "tonalRamp": [
+          "hsl(213 66% 15%)",
+          "hsl(213 66% 25%)",
+          "hsl(213 66% 36%)",
+          "hsl(213 66% 47%)",
+          "hsl(213 66% 58%)",
+          "hsl(213 66% 70%)",
+          "hsl(213 66% 82%)",
+          "hsl(213 66% 95%)"
+        ]
+      },
+      "cyanotype-linework": {
+        "role": "neutral",
+        "displayName": "Cyanotype Linework",
+        "canonical": "hsl(210 70% 97%)",
+        "tonalRamp": [
+          "hsl(210 70% 15%)",
+          "hsl(210 70% 25%)",
+          "hsl(210 70% 36%)",
+          "hsl(210 70% 47%)",
+          "hsl(210 70% 58%)",
+          "hsl(210 70% 70%)",
+          "hsl(210 70% 82%)",
+          "hsl(210 70% 95%)"
+        ]
+      },
+      "cyanotype-graphite": {
+        "role": "neutral",
+        "displayName": "Cyanotype Graphite",
+        "canonical": "hsl(211 55% 84%)",
+        "tonalRamp": [
+          "hsl(211 55% 15%)",
+          "hsl(211 55% 25%)",
+          "hsl(211 55% 36%)",
+          "hsl(211 55% 47%)",
+          "hsl(211 55% 58%)",
+          "hsl(211 55% 70%)",
+          "hsl(211 55% 82%)",
+          "hsl(211 55% 95%)"
+        ]
+      },
+      "cyanotype-rule": {
+        "role": "neutral",
+        "displayName": "Cyanotype Rule",
+        "canonical": "hsl(212 52% 46%)",
+        "tonalRamp": [
+          "hsl(212 52% 15%)",
+          "hsl(212 52% 25%)",
+          "hsl(212 52% 36%)",
+          "hsl(212 52% 47%)",
+          "hsl(212 52% 58%)",
+          "hsl(212 52% 70%)",
+          "hsl(212 52% 82%)",
+          "hsl(212 52% 95%)"
+        ]
+      },
+      "cyanotype-redline": {
+        "role": "secondary",
+        "displayName": "Cyanotype Redline",
+        "canonical": "hsl(5 100% 78%)",
+        "tonalRamp": [
+          "hsl(5 100% 15%)",
+          "hsl(5 100% 25%)",
+          "hsl(5 100% 36%)",
+          "hsl(5 100% 47%)",
+          "hsl(5 100% 58%)",
+          "hsl(5 100% 70%)",
+          "hsl(5 100% 82%)",
+          "hsl(5 100% 95%)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Landing hero headline only."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Landing section heads."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Console page and auth sheet titles (22px mobile, 26px desktop)."
+      },
+      "title-panel": {
+        "displayName": "Panel Title",
+        "purpose": "Panel, card and empty-state headers."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Console text."
+      },
+      "body-lead": {
+        "displayName": "Lead",
+        "purpose": "Landing intro paragraphs, 60-62ch."
+      },
+      "label": {
+        "displayName": "Drafting Caps",
+        "purpose": ".label-caps: title-block keys, captions, nav groups."
+      },
+      "tag": {
+        "displayName": "Tag",
+        "purpose": "Status tags, badges, table headers."
+      },
+      "data": {
+        "displayName": "Data",
+        "purpose": "Ids, emails, paths, code; tabular figures."
+      }
+    },
+    "shadows": [
+      {
+        "name": "float",
+        "value": "0 12px 32px -16px hsl(214 70% 15% / 0.35), 0 2px 6px -2px hsl(214 70% 15% / 0.12)",
+        "purpose": "Dialogs, popovers, toasts only (whiteprint)."
+      },
+      {
+        "name": "float-night",
+        "value": "0 16px 40px -18px hsl(212 90% 3% / 0.8), 0 2px 8px -2px hsl(212 90% 3% / 0.45)",
+        "purpose": "Same role on the night blueprint."
+      },
+      {
+        "name": "scrim",
+        "value": "hsl(var(--foreground) / 0.42); night hsl(212 90% 3% / 0.7)",
+        "purpose": "Overlay under dialogs, sheets and drawers."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-out",
+        "value": "cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "All entrances and state changes."
+      },
+      {
+        "name": "sheet-in",
+        "value": "500ms clip-path inset(0 0 100% 0) to inset(0) + opacity",
+        "purpose": "Auth sheets, new revision rows, maintenance overlay."
+      },
+      {
+        "name": "draw-line",
+        "value": "900ms stroke-dashoffset to 0",
+        "purpose": "Loader line."
+      },
+      {
+        "name": "figure-spring",
+        "value": "spring stiffness 90, damping 16, mass 0.8",
+        "purpose": "Numbers settle like a meter needle (framer-motion)."
+      },
+      {
+        "name": "switch-throw",
+        "value": "420ms transform cubic-bezier(0.16,1,0.3,1)",
+        "purpose": "Knife switch S1 blade."
+      },
+      {
+        "name": "flow-dash",
+        "value": "1s linear infinite",
+        "purpose": "Live schematic lines; disabled under reduced motion."
+      },
+      {
+        "name": "control",
+        "value": "150ms ease-out",
+        "purpose": "Button, tab, nav colour transitions."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "sm",
+        "value": "640px"
+      },
+      {
+        "name": "md",
+        "value": "768px"
+      },
+      {
+        "name": "lg",
+        "value": "1024px"
+      },
+      {
+        "name": "container-2xl",
+        "value": "1400px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Ink-filled action; one per region.",
+      "html": "<button class=\"ds-btn-primary\">Create account</button>",
+      "css": ".ds-btn-primary{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 16px;border:0;border-radius:2px;background:hsl(var(--primary));color:hsl(var(--primary-foreground));font-family:'Archivo Variable',sans-serif;font-size:14px;font-weight:500;font-stretch:93%;cursor:pointer;transition:background-color 150ms cubic-bezier(0.16,1,0.3,1),transform 150ms}.ds-btn-primary:hover{background:hsl(var(--primary)/0.85)}.ds-btn-primary:active{transform:translateY(1px)}.ds-btn-primary:focus-visible{outline:none;box-shadow:0 0 0 2px hsl(var(--background)),0 0 0 4px hsl(var(--ring))}"
+    },
+    {
+      "name": "Outline Button",
+      "kind": "button",
+      "refersTo": "button-outline",
+      "description": "Secondary action beside a primary.",
+      "html": "<button class=\"ds-btn-outline\">How to contribute</button>",
+      "css": ".ds-btn-outline{display:inline-flex;align-items:center;height:40px;padding:0 16px;border:1px solid hsl(var(--line-strong));border-radius:2px;background:hsl(var(--card));color:hsl(var(--foreground));font-family:'Archivo Variable',sans-serif;font-size:14px;font-weight:500;font-stretch:93%;cursor:pointer;transition:background-color 150ms,border-color 150ms}.ds-btn-outline:hover{border-color:hsl(var(--foreground));background:hsl(var(--accent))}.ds-btn-outline:active{transform:translateY(1px)}.ds-btn-outline:focus-visible{outline:none;box-shadow:0 0 0 2px hsl(var(--background)),0 0 0 4px hsl(var(--ring))}"
+    },
+    {
+      "name": "Destructive Button",
+      "kind": "button",
+      "refersTo": "button-destructive",
+      "description": "Irreversible actions only.",
+      "html": "<button class=\"ds-btn-danger\">Disconnect</button>",
+      "css": ".ds-btn-danger{display:inline-flex;align-items:center;height:40px;padding:0 16px;border:0;border-radius:2px;background:hsl(var(--destructive));color:hsl(var(--destructive-foreground));font-family:'Archivo Variable',sans-serif;font-size:14px;font-weight:500;cursor:pointer}.ds-btn-danger:hover{background:hsl(var(--destructive)/0.88)}.ds-btn-danger:focus-visible{outline:none;box-shadow:0 0 0 2px hsl(var(--background)),0 0 0 4px hsl(var(--ring))}"
+    },
+    {
+      "name": "Status Tags",
+      "kind": "chip",
+      "refersTo": "status-redline",
+      "description": "Markup-coloured tag: square mark plus word.",
+      "html": "<span class=\"ds-tag ds-red\"><i></i>Critical</span> <span class=\"ds-tag ds-hold\"><i></i>Pending</span> <span class=\"ds-tag ds-ok\"><i></i>Connected</span> <span class=\"ds-tag ds-note\"><i></i>Info</span>",
+      "css": ".ds-tag{display:inline-flex;align-items:center;gap:6px;padding:2px 6px;border:1px solid;border-radius:2px;font-family:'Martian Mono Variable',monospace;font-size:10.5px;font-weight:500;line-height:16px;letter-spacing:0.06em;text-transform:uppercase;font-stretch:87.5%}.ds-tag i{width:6px;height:6px;background:currentColor}.ds-red{color:hsl(var(--redline));border-color:hsl(var(--redline)/0.5);background:hsl(var(--redline)/0.1)}.ds-hold{color:hsl(var(--hold));border-color:hsl(var(--hold)/0.5);background:hsl(var(--hold)/0.1)}.ds-ok{color:hsl(var(--approved));border-color:hsl(var(--approved)/0.5);background:hsl(var(--approved)/0.1)}.ds-note{color:hsl(var(--note));border-color:hsl(var(--note)/0.5);background:hsl(var(--note)/0.1)}"
+    },
+    {
+      "name": "Input",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Text field with redline caret and ink focus.",
+      "html": "<input class=\"ds-input\" placeholder=\"you@company.com\">",
+      "css": ".ds-input{height:40px;width:280px;padding:8px 12px;border:1px solid hsl(var(--input));border-radius:2px;background:hsl(var(--card));color:hsl(var(--foreground));caret-color:hsl(var(--redline));font-family:'Archivo Variable',sans-serif;font-size:14px}.ds-input::placeholder{color:hsl(var(--muted-foreground))}.ds-input:focus-visible{outline:none;border-color:hsl(var(--foreground));box-shadow:0 0 0 1px hsl(var(--ring))}"
+    },
+    {
+      "name": "Panel",
+      "kind": "card",
+      "refersTo": "panel",
+      "description": "Framed detail: hairline frame, header row, 16px body.",
+      "html": "<section class=\"ds-panel\"><header><h2>Recent incidents</h2><p>Failed deployments from your hosting accounts</p></header><div class=\"ds-panel-body\">No incidents.</div></section>",
+      "css": ".ds-panel{width:360px;border:1px solid hsl(var(--border));border-radius:2px;background:hsl(var(--card));color:hsl(var(--card-foreground));font-family:'Archivo Variable',sans-serif}.ds-panel header{padding:12px 16px;border-bottom:1px solid hsl(var(--border))}.ds-panel h2{margin:0;font-size:15px;font-weight:600;letter-spacing:-0.01em}.ds-panel p{margin:4px 0 0;font-size:13px;color:hsl(var(--muted-foreground))}.ds-panel-body{padding:16px;font-size:14px}"
+    },
+    {
+      "name": "Empty Sheet",
+      "kind": "custom",
+      "refersTo": "panel",
+      "description": "Honest empty state: dashed frame, hatched corner, next step.",
+      "html": "<div class=\"ds-empty\"><span class=\"ds-hatch\"></span><h3>GitHub is not connected</h3><p>Connect your account to see repositories.</p></div>",
+      "css": ".ds-empty{position:relative;overflow:hidden;width:360px;padding:40px 24px;text-align:center;border:1px dashed hsl(var(--line-strong));border-radius:2px;background:hsl(var(--card)/0.6);font-family:'Archivo Variable',sans-serif;color:hsl(var(--foreground))}.ds-hatch{position:absolute;top:0;right:0;width:40px;height:40px;color:hsl(var(--line-strong)/0.5);background-image:repeating-linear-gradient(-45deg,currentColor 0 1px,transparent 1px 7px);clip-path:polygon(0 0,100% 0,100% 100%)}.ds-empty h3{margin:0;font-size:15px;font-weight:600}.ds-empty p{margin:8px 0 0;font-size:14px;color:hsl(var(--muted-foreground))}"
+    },
+    {
+      "name": "Nav Item",
+      "kind": "nav",
+      "refersTo": "nav-item-active",
+      "description": "Drawing-index row; active marked by ink weight and square mark.",
+      "html": "<nav class=\"ds-nav\"><div class=\"ds-cap\">Security</div><a class=\"ds-nav-item is-active\" href=\"#\">Attack Paths<i></i></a><a class=\"ds-nav-item\" href=\"#\">Exposure Analysis</a></nav>",
+      "css": ".ds-nav{width:216px;padding:12px;background:hsl(var(--sidebar-background));font-family:'Archivo Variable',sans-serif}.ds-cap{padding:0 10px 6px;font-family:'Martian Mono Variable',monospace;font-size:10px;font-weight:500;letter-spacing:0.08em;text-transform:uppercase;font-stretch:87.5%;color:hsl(var(--muted-foreground)/0.8)}.ds-nav-item{display:flex;align-items:center;height:36px;padding:0 10px;margin-bottom:2px;border:1px solid transparent;border-radius:2px;font-size:13.5px;color:hsl(var(--muted-foreground));text-decoration:none;transition:background-color 150ms,color 150ms}.ds-nav-item:hover{background:hsl(var(--sidebar-accent));color:hsl(var(--foreground))}.ds-nav-item.is-active{border-color:hsl(var(--line-strong));background:hsl(var(--card));color:hsl(var(--foreground));font-weight:600}.ds-nav-item i{margin-left:auto;width:6px;height:6px;background:hsl(var(--foreground))}.ds-nav-item:focus-visible{outline:2px solid hsl(var(--ring));outline-offset:2px}"
+    },
+    {
+      "name": "Title Block",
+      "kind": "custom",
+      "refersTo": "panel",
+      "description": "Drawing title block closing each landing sheet.",
+      "html": "<div class=\"ds-tb\"><div><span>Title</span>Systems schedule</div><div><span>Sheet</span>S-01</div></div>",
+      "css": ".ds-tb{display:grid;grid-template-columns:1fr 84px;width:380px;border:1px solid hsl(var(--border));background:hsl(var(--card));font-family:'Archivo Variable',sans-serif;font-size:14px;font-weight:500;color:hsl(var(--foreground))}.ds-tb>div{padding:10px 16px}.ds-tb>div+div{border-left:1px solid hsl(var(--border))}.ds-tb span{display:block;font-family:'Martian Mono Variable',monospace;font-size:10px;letter-spacing:0.08em;text-transform:uppercase;font-stretch:87.5%;color:hsl(var(--muted-foreground))}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Engineering Drawing Set",
+    "overview": "ServX draws a production stack the way an engineer draws a plant: every system on one sheet, ruled, numbered and marked up. The console and the landing page are sheets from the same set. Light mode is the **Whiteprint**: cool drafting film with blue-black ink. Dark mode is the **Blueprint**, a night cyanotype with white linework. The landing page also uses a saturated **cyanotype sheet** (`data-sheet=\"blue\"`) that alternates with whiteprint sections. Theme switching relabels the sheet (\"Light sheet\" / \"Dark sheet\"). It does not change the world.\n\nDensity is that of a working drawing: hairline frames, tight 2px corners, mono caps keys and tabular figures. Depth comes from line weight, double rules, hatching and dashes, not from floating cards. Colour does no decorating. It is markup: redline for act or at risk, amber for hold, green for approved, blue for note. Ink weight marks the selected item and the focused control. The landing page is persuasive. The console works in the same world with the theatre removed.\n\nThe world refuses the category default: no near-black page, no neon gradient glow, no glass, no floating dashboard screenshot.",
+    "keyCharacteristics": [
+      "Three sheets share one token set: whiteprint (`:root`, `[data-sheet=\"white\"]`), night blueprint (`.dark`) and cyanotype (`[data-sheet=\"blue\"]`, landing only).",
+      "Status tones are the only chromatic colour; ink is the only emphasis colour.",
+      "Archivo Variable is set across its width axis: expanded black for headlines, condensed mono caps for keys.",
+      "Drawn-not-decorated furniture: drafting grid, double sheet rules, title blocks, circled callouts, 45-degree hatch and revision clouds.",
+      "Solid lines mean live or checked. Dashed lines mean not drawn yet: unchecked, empty or de-energised.",
+      "Each surface gets one orchestrated motion, and reduced motion is always respected."
+    ],
+    "rules": [
+      {
+        "name": "The Markup Rule",
+        "body": "Chromatic colour means status. Redline, hold, approved and note appear only when they mean something about the data. Pair a tone with a word or a square mark; never use colour alone. Chart series follow the same four tones plus line-strong, never a rainbow.",
+        "section": "colors"
+      },
+      {
+        "name": "The Strongest Ink Rule",
+        "body": "Mark selection and focus with full ink weight, not a hue. Examples: the active nav item (sheet-white fill, strong border, square ink mark), the active tab (2px ink underline), checked controls (solid ink) and the 2px ink focus outline.",
+        "section": "colors"
+      },
+      {
+        "name": "The Redline Reserve Rule",
+        "body": "Use redline for one meaning only: something to act on or at risk. Never use it as a brand accent, a link colour or decoration.",
+        "section": "colors"
+      },
+      {
+        "name": "The Two Widths Rule",
+        "body": "Words that persuade or name a sheet are set wide Archivo. Words that key, tag or count are set condensed mono caps. Never set a heading in mono or a key in wide sans.",
+        "section": "typography"
+      },
+      {
+        "name": "The Honest Figure Rule",
+        "body": "Numbers settle into place with a damped spring (stiffness 90, damping 16, mass 0.8) and render as tabular numerals. Show a missing value as \"\u2013\", never as a placeholder number.",
+        "section": "typography"
+      },
+      {
+        "name": "The Line-Weight Rule",
+        "body": "Show importance with a heavier or doubled line, not a lift. If something seems to need a shadow and does not float over the page, it needs a stronger border.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Dashed-Means-Undrawn Rule",
+        "body": "Draw checked, live or chosen state solid. Dash what is empty, not yet checked or de-energised. This covers empty-state frames, unscanned exposure categories, dead schematic lines and alternatives.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** use `Status` / `toneFor()` for every state word, so the Markup Rule holds and colour always comes with a word or a mark.",
+      "**Do** use `EmptySheet` whenever data is missing, and dash anything that has not been checked or drawn.",
+      "**Do** close sheet title strips with the double rule (line-strong, 4px gap, hairline), as `PageLayout` and `AuthSheet` do.",
+      "**Do** set page and section titles in wide Archivo (`wdth` 108-122) and keys in `label-caps`.",
+      "**Do** keep corners at 2px and depth in line weight. Reserve `shadow-float` for dialogs, popovers and toasts.",
+      "**Do** label landing demonstration data as an example in mono caps (\"Example stack \u00b7 not your data\", \"Example rows\").",
+      "**Do** pull every colour from the CSS custom properties, so whiteprint, night and cyanotype sheets all follow."
+    ],
+    "donts": [
+      "**Don't** use near-black grounds, neon or gradient glow, glassmorphism or blurred backdrops.",
+      "**Don't** use redline, hold, approved or note as decoration, brand accent or link colour.",
+      "**Don't** round corners beyond 4px. Round only callout numerals, the logo mark and avatars.",
+      "**Don't** add a fill texture other than the 45-degree hatch.",
+      "**Don't** put drop shadows on panels, cards or nav to show emphasis; use a heavier or doubled line.",
+      "**Don't** use raw Tailwind palette colours (`gray-*`, `red-*`, `white`) or hex in components. Provider brand marks are the only exception.",
+      "**Don't** animate more than one orchestrated motion per surface, or animate without a reduced-motion path."
+    ]
+  }
+}

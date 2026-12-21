@@ -4,6 +4,8 @@ export interface CachedData {
   connections: any[];
   githubRepos: any[];
   hostingStatuses: Record<string, any>;
+  vercelStatus?: any;
+  renderStatus?: any;
   lastUpdated: string;
 }
 

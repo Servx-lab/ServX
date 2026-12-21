@@ -33,6 +33,13 @@ export interface Contributor {
   html_url: string;
 }
 
+export interface Collaborator {
+  login: string;
+  avatar_url: string;
+  html_url: string;
+  role: string;
+}
+
 export interface Language {
   name: string;
   bytes: number;

@@ -1,20 +1,8 @@
 import type { Request, Response, NextFunction } from 'express';
-import crypto from 'crypto';
 import { supabaseAdmin } from '../../utils/supabaseAdmin';
 import { auditEmitter } from '../operations/auditEmitter';
 import { syncDeploymentIncidents } from '../connections/service';
-
-/**
- * Verifies the Vercel webhook signature.
- */
-function verifyVercelSignature(req: Request, secret: string): boolean {
-  const signature = req.headers['x-vercel-signature'] as string;
-  if (!signature) return false;
-  const hmac = crypto.createHmac('sha1', secret);
-  hmac.update(JSON.stringify(req.body));
-  const expected = hmac.digest('hex');
-  return signature === expected;
-}
+import { findSigningConnection, isSignedByVercel } from './providerWebhooks';
 
 /**
  * POST /api/webhooks/vercel/deploy
@@ -32,7 +20,7 @@ export async function handleVercelDeployWebhook(
     console.log(`[Webhook:Vercel] Received event: ${eventType}`);
 
     // Only process deployment failure events
-    if (!eventType || !['deployment.error', 'deployment.failed'].includes(eventType)) {
+    if (eventType !== 'deployment.error') {
       res.status(200).json({ received: true, skipped: true });
       return;
     }
@@ -40,50 +28,19 @@ export async function handleVercelDeployWebhook(
     const deploymentData = payload?.payload?.deployment;
     const projectData = payload?.payload?.project;
 
-    if (!deploymentData) {
+    if (!deploymentData?.id) {
       res.status(200).json({ received: true, skipped: true, reason: 'no_deployment_data' });
       return;
     }
 
     const deployId = deploymentData.id;
     const projectName = projectData?.name || deploymentData.name || 'Unknown Project';
-    const deployUrl = deploymentData.url || null;
 
-    // Look up which connection owns this deployment
-    const { data: connections } = await supabaseAdmin
-      .from('hosting_vault')
-      .select('id, user_id, encrypted_config, iv')
-      .eq('provider', 'Vercel');
-
-    if (!connections || connections.length === 0) {
-      console.warn('[Webhook:Vercel] No Vercel connections found in vault');
-      res.status(200).json({ received: true, error: 'no_connections' });
-      return;
-    }
-
-    // Verify signature against each connection's webhook secret
-    let matchedConnection: { id: string; user_id: string } | null = null;
-    for (const conn of connections) {
-      try {
-        const { decrypt } = require('@servx/crypto');
-        let rawConfig = conn.encrypted_config;
-        if (conn.iv) {
-          rawConfig = decrypt({ iv: conn.iv, content: conn.encrypted_config });
-        }
-        const parsedConfig = JSON.parse(rawConfig);
-        const webhookSecret = parsedConfig.webhookSecret;
-        if (webhookSecret && verifyVercelSignature(req, webhookSecret)) {
-          matchedConnection = conn;
-          break;
-        }
-      } catch (err) {
-        console.warn(`[Webhook:Vercel] Error decrypting config for conn ${conn.id}`);
-      }
-    }
-
+    const matchedConnection = await findSigningConnection(req, 'Vercel', isSignedByVercel);
     if (!matchedConnection) {
-      console.warn('[Webhook:Vercel] Could not verify webhook signature, processing anyway');
-      matchedConnection = connections[0];
+      console.warn('[Webhook:Vercel] Rejected: no connection matches the signature');
+      res.status(401).json({ error: 'invalid_signature' });
+      return;
     }
 
     // Build the deployment failure record

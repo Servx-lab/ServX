@@ -1,5 +1,3 @@
-import axios from 'axios';
-
 import { ConflictError, NotFoundError } from '@servx/errors';
 
 import { Admin, AccessControl, User } from './model';
@@ -13,7 +11,8 @@ import type {
   ServerResource,
 } from './types';
 
-import { decrypt } from '@servx/crypto';
+import { getGithubToken, fetchRepos } from '../github/service';
+import { listAuthUsers } from '../users/service';
 import { supabaseAdmin } from '../../utils/supabaseAdmin';
 
 const HOSTING_PROVIDERS = new Set(['Vercel', 'Render', 'Railway', 'DigitalOcean', 'Fly.io', 'AWS']);
@@ -46,10 +45,8 @@ function defaultPermissions(): Permissions {
 }
 
 export async function inviteUserAsAdmin(email: string, role: string): Promise<AdminRecord> {
-  const { data: { users }, error } = await supabaseAdmin.auth.admin.listUsers();
-  if (error) throw error;
-
-  const userRecord = (users as any[]).find(u => u.email === email);
+  const wanted = email.trim().toLowerCase();
+  const userRecord = (await listAuthUsers()).find((u) => u.email?.toLowerCase() === wanted);
 
   if (!userRecord) {
     throw new NotFoundError('User must sign up first');
@@ -88,7 +85,7 @@ export async function listAdmins(): Promise<AdminRecord[]> {
   // 2. Fetch from Supabase (Primary source for profiles)
   const { data: supabaseProfiles } = await supabaseAdmin
     .from('user_profiles')
-    .select('id, avatar_url')
+    .select('id, avatar_url, display_name')
     .in('id', userIds);
   const supabaseMap = new Map((supabaseProfiles || []).map((p: any) => [p.id, p]));
 
@@ -104,16 +101,26 @@ export async function listAdmins(): Promise<AdminRecord[]> {
       email: a.email,
       role: a.role,
       avatarUrl,
+      name: supabaseProfile?.display_name || mongoUser?.name || undefined,
       addedAt: a.addedAt?.toISOString?.() ?? String(a.addedAt),
     };
   });
 }
 
 export async function revokeAdmin(id: string): Promise<void> {
-  const deleted = await (Admin as any).findOneAndDelete({ id });
-  if (!deleted) {
+  const target = await (Admin as any).findOne({ id });
+  if (!target) {
     throw new NotFoundError('Admin not found');
   }
+  if (target.role === 'owner' && (await (Admin as any).countDocuments({ role: 'owner' })) <= 1) {
+    throw new ConflictError('The team needs at least one owner.');
+  }
+
+  // Permissions first, so a failure cannot leave them behind for someone who is no longer on the team
+  const { error } = await supabaseAdmin.from('team_access_control').delete().eq('user_id', id);
+  if (error) throw error;
+  await (AccessControl as any).deleteMany({ userId: id });
+  await (Admin as any).deleteOne({ id });
 }
 
 export async function getAdminPermissions(ownerId: string, userId: string): Promise<Permissions> {
@@ -147,7 +154,14 @@ export async function updateAdminPermissions(
   userId: string,
   permissions: Permissions
 ): Promise<Permissions> {
-  // 1. Update Supabase (Primary Source of Truth)
+  // 1. MongoDB copy first: its schema refuses malformed permissions before the primary record changes
+  await (AccessControl as any).findOneAndUpdate(
+    { ownerId, userId },
+    { permissions },
+    { upsert: true, new: true }
+  );
+
+  // 2. Supabase is the primary record, so a failed write is a failed save
   const { error } = await supabaseAdmin
     .from('team_access_control')
     .upsert({
@@ -157,17 +171,7 @@ export async function updateAdminPermissions(
       updated_at: new Date().toISOString(),
     }, { onConflict: 'owner_id,user_id' });
 
-  if (error) {
-    console.error('[Admin] Failed to update permissions in Supabase:', error.message);
-    // Continue to MongoDB for backward compatibility during transition
-  }
-
-  // 2. Also update MongoDB (Secondary/Backup for now)
-  await (AccessControl as any).findOneAndUpdate(
-    { ownerId, userId },
-    { permissions },
-    { upsert: true, new: true }
-  );
+  if (error) throw error;
 
   return permissions;
 }
@@ -177,8 +181,8 @@ export async function getAdminResources(
 ): Promise<AdminResource> {
   // 1. Fetch DB and Hosting Connections from Vault
   const [dbRes, hostingRes] = await Promise.all([
-    supabaseAdmin.from('db_vault').select('id, name, provider'),
-    supabaseAdmin.from('hosting_vault').select('id, name, provider'),
+    supabaseAdmin.from('db_vault').select('id, name, provider').eq('user_id', adminRecord.id),
+    supabaseAdmin.from('hosting_vault').select('id, name, provider').eq('user_id', adminRecord.id),
   ]);
 
   const databases: DbResource[] = (dbRes.data || []).map(d => ({
@@ -203,7 +207,7 @@ export async function getAdminResources(
       );
 
       if (providerKey) {
-        const status = await getHostingProviderStatus(adminRecord.id, providerKey);
+        const status = await getHostingProviderStatus(adminRecord.id, providerKey, false, conn.id);
         if (status.connected) {
           const services = status.services || [];
           services.forEach((s: any) => {
@@ -225,20 +229,12 @@ export async function getAdminResources(
 
   // 3. Fetch GitHub Repos
   let repos: RepoResource[] = [];
-  const { data: githubData } = await supabaseAdmin
-    .from('github_vault')
-    .select('*')
-    .eq('user_id', adminRecord.id)
-    .single();
+  const github = await getGithubToken(adminRecord.id).catch(() => null);
 
-  if (githubData) {
+  if (github) {
     try {
-      const accessToken = githubData.encrypted_access_token;
-      const repoResponse = await axios.get('https://api.github.com/user/repos', {
-        headers: { Authorization: `Bearer ${accessToken}` },
-        params: { sort: 'updated', per_page: 50 },
-      });
-      repos = (repoResponse.data as any[]).map((repo: any) => ({
+      const { accessToken } = github;
+      repos = (await fetchRepos(accessToken)).map((repo) => ({
         name: repo.name,
         full_name: repo.full_name,
         deployments: [] // Will be populated below
@@ -297,4 +293,63 @@ export async function getEffectivePermissions(
     };
   }
   return getAdminPermissions(ownerId, userId);
+}
+
+/**
+ * The team owner who shared resources with this user, and what they may see.
+ * Null for owners and for people who are not on a team: they only work on their own resources.
+ */
+export async function getTeamGrant(userId: string): Promise<{ ownerId: string; permissions: Permissions } | null> {
+  const member = await (Admin as any).findOne({ id: userId }).select('role');
+  if (!member || member.role === 'owner') return null;
+
+  // shortcut: a teammate follows the latest owner who granted them access; merge grants if a team ever has several granting owners
+  const { data } = await supabaseAdmin
+    .from('team_access_control')
+    .select('owner_id')
+    .eq('user_id', userId)
+    .neq('owner_id', userId)
+    .order('updated_at', { ascending: false })
+    .limit(1);
+  let ownerId: string | undefined = data?.[0]?.owner_id;
+  if (!ownerId) {
+    const row = await (AccessControl as any).findOne({ userId, ownerId: { $ne: userId } }).select('ownerId');
+    ownerId = row?.ownerId ? String(row.ownerId) : undefined;
+  }
+  if (!ownerId) return null;
+
+  return { ownerId, permissions: await getAdminPermissions(ownerId, userId) };
+}
+
+/** Whether a permission set lets someone see one connection. Only a missing allow list means no limit. */
+export function canSeeConnection(permissions: Permissions, id: string, kind: 'hosting' | 'database'): boolean {
+  const { global, granularAllow } = permissions;
+  if (global.isFullControl) return true;
+  if (kind === 'hosting') {
+    return global.canAccessHosting && (!granularAllow?.serverIds || granularAllow.serverIds.includes(id));
+  }
+  return global.canAccessDatabases && (!granularAllow?.databaseIds || granularAllow.databaseIds.includes(id));
+}
+
+/**
+ * Whose vault holds this connection for this user: their own, or the owner's who shared it with them.
+ * Falls back to the user, so a connection they cannot see stays "not found".
+ */
+export async function resolveConnectionOwner(
+  userId: string,
+  connectionId: string,
+  kind: 'hosting' | 'database'
+): Promise<string> {
+  if (!connectionId) return userId;
+  const table = kind === 'hosting' ? 'hosting_vault' : 'db_vault';
+  const { data: own } = await supabaseAdmin
+    .from(table)
+    .select('id')
+    .eq('id', connectionId)
+    .eq('user_id', userId)
+    .maybeSingle();
+  if (own) return userId;
+
+  const grant = await getTeamGrant(userId);
+  return grant && canSeeConnection(grant.permissions, connectionId, kind) ? grant.ownerId : userId;
 }

@@ -1,12 +1,18 @@
 import apiClient from '@/lib/apiClient';
 import { 
   AdminRecord, 
+  AdminRole, 
   InviteAdminBody, 
   AccessPermissions, 
   UpdatePermissionsBody, 
   AdminResource,
   UserSearchHit,
 } from './types';
+
+export const getMyAdminRole = async (): Promise<{ role: AdminRole }> => {
+  const res = await apiClient.get('/admin/me');
+  return res.data;
+};
 
 export const getAdminList = async (): Promise<AdminRecord[]> => {
   const res = await apiClient.get('/admin/list');

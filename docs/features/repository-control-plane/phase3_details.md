@@ -14,7 +14,7 @@ This newly constructed module is driven by dual-API integration:
 
 ### Row 2: Secondary Operational Constraints (50/50 Split)
 As per the strict directives, the following modules were preserved and migrated into a unified column split below the Control Plane:
-- `<UserCRM />`: The active Ghost Mode administrative simulator.
+- `<UserCRM />`: The Access Preview panel: filters the page to one teammate's maintenance list.
 - `<TaskExecutor />`: The active background operational script execution pane.
 
 ### Safety Checks Executed

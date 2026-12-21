@@ -58,10 +58,12 @@ All demo accounts use password **`ServXDemo#2026`**:
 | **Priya Nair** | `priya@servx.dev` | `editor` | Team editor, granular access to Vercel/Render hosting and DBs |
 | **Sam Okafor** | `sam@servx.dev` | `viewer` | Team viewer, read-only permissions |
 
-*Tip for Alex's zero-trust device recognition:* You can optionally set the matching fingerprint in browser localStorage before logging in:
+**Alex needs a known device.** The API refuses unapproved devices, so set Alex's main device id in the browser console before logging in:
 ```javascript
 localStorage.setItem('orizon_device_uuid', 'servx-demo-device-01');
 ```
+
+Priya and Sam have no devices yet: choose **Set as Master Authenticator** at their first login.
 
 ---
 

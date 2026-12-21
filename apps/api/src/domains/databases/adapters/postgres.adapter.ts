@@ -7,21 +7,36 @@
 import { Client } from 'pg';
 import type { IDbAdapter, AdapterDatabase, AdapterTable, DbStats } from './base.adapter';
 
+/** The "AWS RDS" form saves separate fields; every other Postgres connection saves a URI. */
+export function resolvePostgresUri(config: Record<string, unknown>): string {
+  if (typeof config.connectionUri === 'string' && config.connectionUri) return config.connectionUri;
+
+  const { endpoint, port, dbName, username, password } = config as Record<string, string | undefined>;
+  if (!endpoint || !username || !password) {
+    throw new Error('PostgreSQL adapter requires a connectionUri, or an endpoint, username and password');
+  }
+  return `postgresql://${encodeURIComponent(username)}:${encodeURIComponent(password)}@${endpoint}:${port || 5432}/${encodeURIComponent(dbName || 'postgres')}`;
+}
+
 export class PostgresAdapter implements IDbAdapter {
   private readonly connectionUri: string;
 
   constructor(config: Record<string, unknown>) {
-    if (!config.connectionUri || typeof config.connectionUri !== 'string') {
-      throw new Error('PostgreSQL adapter requires a connectionUri');
-    }
-    this.connectionUri = config.connectionUri;
+    this.connectionUri = resolvePostgresUri(config);
   }
 
-  private async withClient<T>(fn: (client: Client) => Promise<T>): Promise<T> {
+  // A Postgres connection is bound to one database, so browsing another one needs its own connection.
+  private async withClient<T>(fn: (client: Client) => Promise<T>, dbName?: string): Promise<T> {
+    let connectionString = this.connectionUri;
+    if (dbName) {
+      const url = new URL(connectionString);
+      url.pathname = `/${encodeURIComponent(dbName)}`;
+      connectionString = url.toString();
+    }
     const client = new Client({
-      connectionString: this.connectionUri,
+      connectionString,
       connectionTimeoutMillis: 8000,
-      ssl: this.connectionUri.includes('sslmode=require') || this.connectionUri.includes('neon.tech') || this.connectionUri.includes('supabase.co')
+      ssl: this.connectionUri.includes('sslmode=require') || this.connectionUri.includes('neon.tech') || this.connectionUri.includes('supabase.co') || this.connectionUri.includes('.rds.amazonaws.com')
         ? { rejectUnauthorized: false }
         : undefined,
     });
@@ -49,8 +64,6 @@ export class PostgresAdapter implements IDbAdapter {
   }
 
   async listTables(dbName: string): Promise<AdapterTable[]> {
-    // In Postgres we connect to a specific DB; dbName is used as the schema context.
-    // Since pg connections are per-DB, we list tables in all non-system schemas.
     return this.withClient(async (client) => {
       const res = await client.query<{ table_name: string; table_schema: string; table_type: string }>(
         `SELECT table_name, table_schema, table_type
@@ -63,16 +76,16 @@ export class PostgresAdapter implements IDbAdapter {
         name: r.table_schema !== 'public' ? `${r.table_schema}.${r.table_name}` : r.table_name,
         type: r.table_type === 'VIEW' ? 'view' : 'table',
       }));
-    });
+    }, dbName);
   }
 
   async queryRows(dbName: string, table: string, limit = 50): Promise<unknown[]> {
     return this.withClient(async (client) => {
-      // Safely quote the table identifier
-      const safeTable = table.includes('.') ? table : `"${table}"`;
+      // listTables returns "schema.table" outside the public schema; quote each part
+      const safeTable = table.split('.').map((part) => `"${part.replace(/"/g, '""')}"`).join('.');
       const res = await client.query(`SELECT * FROM ${safeTable} LIMIT $1`, [limit]);
       return res.rows;
-    });
+    }, dbName);
   }
 
   async ping(): Promise<true> {

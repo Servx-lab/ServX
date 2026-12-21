@@ -1,7 +1,9 @@
 import React, { useState } from "react";
 import { PageLayout } from '@/components/layout/PageLayout';
 import { ProfilePhoto } from "@/components/ProfilePhoto";
-import { Shield, Users, Trash2, Settings, UserCheck } from "lucide-react";
+import { personName } from "@/lib/utils";
+import { EmptySheet, Panel } from "@/components/drawing";
+import { ShieldAlert, Trash2, Settings } from "lucide-react";
 import {
   Table,
   TableBody,
@@ -12,23 +14,24 @@ import {
 } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { useAdminList, useInviteAdmin, useRevokeAdmin } from "./hooks";
+import { useAdminList, useInviteAdmin, useMyAdminRole, useRevokeAdmin } from "./hooks";
 import type { AdminRecord, AdminRole } from "./types";
 import UserSearchInviteBar from "./UserSearchInviteBar";
 import GranularAccessPanel from "./GranularAccessPanel";
 
-function roleBadgeClass(role: string): string {
-  if (role === "viewer") {
-    return "bg-violet-50 text-violet-700 border border-violet-200";
-  }
-  if (role === "editor") {
-    return "bg-blue-50 text-blue-700 border border-blue-200";
-  }
-  return "bg-cyan-50 text-cyan-700 border border-cyan-200";
+/** Role is a rank, not a status: owner is ink-filled, editor outlined, viewer quiet. */
+function roleVariant(role: string): "default" | "outline" | "secondary" {
+  if (role === "owner") return "default";
+  if (role === "editor") return "outline";
+  return "secondary";
 }
 
 const Administrator = () => {
   const [expandedUserUid, setExpandedUserUid] = useState<string | null>(null);
+
+  const { data: me, error: roleError } = useMyAdminRole();
+  const isOwner = me?.role === "owner";
+  const colSpan = isOwner ? 3 : 2;
 
   const { data: admins = [], isLoading: isLoadingAdmins } = useAdminList();
   const inviteMutation = useInviteAdmin();
@@ -43,45 +46,42 @@ const Administrator = () => {
   };
 
   return (
-    <PageLayout title="Team & access management" subtitle="Discover users, assign global roles, and configure granular infrastructure visibility per teammate." fullWidth={true} noPadding={true}>
-      <div className="mx-auto w-full max-w-6xl space-y-10 p-8">
-        {/* Search & invite */}
-        <section>
-          <UserSearchInviteBar onInvite={handleInvite} inviting={inviteMutation.isPending} />
-        </section>
+    <PageLayout title="Administration" subtitle="Discover users, assign global roles, and configure granular infrastructure visibility per teammate.">
+      {roleError ? (
+        <EmptySheet icon={ShieldAlert} title="Team access unavailable">
+          {roleError.response?.status === 403
+            ? "Team access required. If you should have it, ask a team owner to add you."
+            : "Your team role could not be loaded. Reload the page to try again."}
+        </EmptySheet>
+      ) : (
+        <div className="animate-sheet-in space-y-5">
+          {/* Search & invite */}
+          {isOwner && <UserSearchInviteBar onInvite={handleInvite} inviting={inviteMutation.isPending} />}
 
-        {/* Team roster */}
-        <section className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-200 bg-gray-50/50 px-6 py-4">
-            <div className="flex items-center gap-2">
-              <UserCheck className="h-5 w-5 text-cyan-600" />
-              <h2 className="text-xl font-semibold text-gray-900">Active team</h2>
-            </div>
-            <div className="flex items-center gap-2">
-              <Badge variant="outline" className="bg-white">
-                {admins.length} Members
-              </Badge>
-            </div>
-          </div>
-          <div className="overflow-x-auto">
+          {/* Team roster */}
+          <Panel
+            title="Active team"
+            actions={<Badge variant="outline">{admins.length} Members</Badge>}
+            bodyClassName="p-0"
+          >
             <Table>
               <TableHeader>
-                <TableRow className="border-gray-100 hover:bg-transparent">
-                  <TableHead className="w-[300px] text-xs font-semibold text-gray-500">User</TableHead>
-                  <TableHead className="text-xs font-semibold text-gray-500">Global Role</TableHead>
-                  <TableHead className="text-right text-xs font-semibold text-gray-500">Actions</TableHead>
+                <TableRow className="hover:bg-transparent">
+                  <TableHead>User</TableHead>
+                  <TableHead className="hidden sm:table-cell">Global Role</TableHead>
+                  {isOwner && <TableHead className="text-right">Actions</TableHead>}
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {isLoadingAdmins ? (
-                  <TableRow>
-                    <TableCell colSpan={3} className="h-32 text-center text-sm text-gray-400">
+                  <TableRow className="hover:bg-transparent">
+                    <TableCell colSpan={colSpan} className="h-32 text-center text-sm text-muted-foreground">
                       Loading team members...
                     </TableCell>
                   </TableRow>
                 ) : admins.length === 0 ? (
-                  <TableRow>
-                    <TableCell colSpan={3} className="h-32 text-center text-sm text-gray-400">
+                  <TableRow className="hover:bg-transparent">
+                    <TableCell colSpan={colSpan} className="h-32 text-center text-sm text-muted-foreground">
                       No team members found.
                     </TableCell>
                   </TableRow>
@@ -90,56 +90,64 @@ const Administrator = () => {
                     const isExpanded = expandedUserUid === admin.id;
                     return (
                       <React.Fragment key={admin.id}>
-                        <TableRow className="group border-gray-100 hover:bg-gray-50/50">
-                          <TableCell className="font-medium text-gray-900">
-                            <div className="flex items-center gap-3">
+                        <TableRow data-state={isExpanded ? "selected" : undefined}>
+                          <TableCell className="w-full max-w-0 sm:w-auto sm:max-w-none">
+                            <div className="flex min-w-0 items-center gap-3">
                               <ProfilePhoto
-                                url={admin.photo_url || ""}
-                                email={admin.email}
-                                size={36}
-                                className="shadow-sm"
+                                src={admin.avatarUrl}
+                                alt=""
+                                label={personName(admin.email, admin.name)}
+                                className="h-8 w-8"
                               />
-                              <div className="flex flex-col">
-                                <span className="text-sm font-semibold text-black">
-                                  {admin.display_name || admin.email.split("@")[0]}
+                              <div className="flex min-w-0 flex-col">
+                                <span className="truncate text-sm font-medium">
+                                  {personName(admin.email, admin.name)}
                                 </span>
-                                <span className="text-xs text-gray-500">{admin.email}</span>
+                                <span className="truncate font-mono text-[11px] text-muted-foreground">{admin.email}</span>
+                                <Badge variant={roleVariant(admin.role)} className="mt-1 w-fit sm:hidden">{admin.role}</Badge>
                               </div>
                             </div>
                           </TableCell>
-                          <TableCell>
-                            <Badge className={roleBadgeClass(admin.role)}>{admin.role}</Badge>
+                          <TableCell className="hidden sm:table-cell">
+                            <Badge variant={roleVariant(admin.role)}>{admin.role}</Badge>
                           </TableCell>
-                          <TableCell className="text-right">
-                            <div className="flex items-center justify-end gap-2 opacity-0 transition-opacity group-hover:opacity-100">
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                onClick={() => setExpandedUserUid(isExpanded ? null : admin.id)}
-                                className={`text-gray-600 hover:text-black border-gray-200 ${isExpanded ? "bg-gray-100" : ""}`}
-                              >
-                                <Settings className="mr-2 h-3.5 w-3.5" />
-                                Access Control
-                              </Button>
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => handleRevoke(admin.id)}
-                                disabled={revokeMutation.isPending}
-                                className="text-red-500 hover:bg-red-50 hover:text-red-600"
-                              >
-                                <Trash2 className="h-4 w-4" />
-                              </Button>
-                            </div>
-                          </TableCell>
+                          {isOwner && (
+                            <TableCell className="text-right">
+                              <div className="flex items-center justify-end gap-2">
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={() => setExpandedUserUid(isExpanded ? null : admin.id)}
+                                  aria-expanded={isExpanded}
+                                  aria-label={`Access Control for ${admin.email}`}
+                                  className={isExpanded ? "border-foreground bg-accent" : undefined}
+                                >
+                                  <Settings className="h-3.5 w-3.5" />
+                                  <span className="hidden sm:inline">Access Control</span>
+                                </Button>
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => handleRevoke(admin.id)}
+                                  aria-label={`Revoke access for ${admin.email}`}
+                                  disabled={revokeMutation.isPending}
+                                  className="px-2 text-redline hover:bg-redline/10 hover:text-redline"
+                                >
+                                  <Trash2 className="h-4 w-4" />
+                                </Button>
+                              </div>
+                            </TableCell>
+                          )}
                         </TableRow>
                         {/* Expanded detail row */}
-                        {isExpanded && (
-                          <TableRow className="border-gray-100 bg-gray-50/30 hover:bg-gray-50/30">
-                            <TableCell colSpan={3} className="p-0">
-                              <div className="animate-in slide-in-from-top-2 fade-in duration-200">
-                                <GranularAccessPanel uid={admin.id} userEmail={admin.email} />
-                              </div>
+                        {isOwner && isExpanded && (
+                          <TableRow className="bg-background hover:bg-background">
+                            <TableCell colSpan={colSpan} className="max-w-0 p-0">
+                              <GranularAccessPanel
+                                userUid={admin.id}
+                                userEmail={admin.email}
+                                onClose={() => setExpandedUserUid(null)}
+                              />
                             </TableCell>
                           </TableRow>
                         )}
@@ -149,9 +157,9 @@ const Administrator = () => {
                 )}
               </TableBody>
             </Table>
-          </div>
-        </section>
-      </div>
+          </Panel>
+        </div>
+      )}
     </PageLayout>
   );
 };

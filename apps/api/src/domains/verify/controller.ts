@@ -124,8 +124,8 @@ export async function verifyStream(
     // Send initial connection heartbeat
     res.write(`data: ${JSON.stringify({ message: 'Connected to CLI SSE test...' })}\n\n`);
 
-    // Simulate 3 seconds of persistence checking (bypassing basic proxy buffers)
-    setTimeout(async () => {
+    // The CLI passes by keeping this stream open for 3 seconds
+    const timer = setTimeout(async () => {
       try {
         if (repo.verification_status === 'ENV_OK') {
           await supabaseAdmin
@@ -142,10 +142,7 @@ export async function verifyStream(
       }
     }, 3000);
 
-    // Handle client disconnect mid-test
-    req.on('close', () => {
-      res.end();
-    });
+    res.on('close', () => clearTimeout(timer));
   } catch (err) {
     next(err);
   }

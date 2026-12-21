@@ -52,11 +52,12 @@ export class MySqlAdapter implements IDbAdapter {
   async listDatabases(): Promise<AdapterDatabase[]> {
     return this.withConnection(async (conn) => {
       const [rows] = await conn.query<mysql.RowDataPacket[]>(
-        `SELECT schema_name AS \`name\`,
-                CAST(SUM(data_length + index_length) AS UNSIGNED) AS sizeOnDisk
-         FROM information_schema.tables
-         GROUP BY schema_name
-         ORDER BY schema_name`
+        `SELECT s.schema_name AS \`name\`,
+                CAST(SUM(t.data_length + t.index_length) AS UNSIGNED) AS sizeOnDisk
+         FROM information_schema.schemata s
+         LEFT JOIN information_schema.tables t ON t.table_schema = s.schema_name
+         GROUP BY s.schema_name
+         ORDER BY s.schema_name`
       );
       return (rows as { name: string; sizeOnDisk: number | null }[]).map((r) => ({
         name: r.name,
@@ -115,7 +116,7 @@ export class MySqlAdapter implements IDbAdapter {
       }
 
       return {
-        version: (versionRow as any)['VERSION()'],
+        version: (versionRow as any).version,
         uptime: statusMap['Uptime'] ? parseInt(statusMap['Uptime'], 10) : undefined,
         totalConnections: statusMap['Threads_connected'] ? parseInt(statusMap['Threads_connected'], 10) : undefined,
         queryCount: statusMap['Queries'] ? parseInt(statusMap['Queries'], 10) : undefined,

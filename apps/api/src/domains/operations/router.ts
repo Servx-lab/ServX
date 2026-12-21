@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import requireAuth from '../../core/middleware/requireAuth';
+import { requireRole } from '../../core/middleware/isAdmin';
 import { 
   getProjects, 
   toggleMaintenance, 
@@ -16,6 +17,9 @@ import {
 
 const router = Router();
 
+// These affect every user of this ServX instance
+const ownerOnly = requireRole('owner');
+
 // Infrastructure Routes
 router.get('/projects', requireAuth, getProjects);
 router.post('/toggle-maintenance', requireAuth, toggleMaintenance);
@@ -23,17 +27,17 @@ router.post('/tasks/execute', requireAuth, executeTask);
 
 // DEFCON Threat Level Controls
 router.get('/defcon', requireAuth, getDefconState);
-router.post('/defcon', requireAuth, setDefconState);
+router.post('/defcon', requireAuth, ownerOnly, setDefconState);
 
 // Granular Circuit Breakers Controls
 router.get('/circuits', requireAuth, getCircuits);
-router.post('/circuits/toggle', requireAuth, toggleCircuit);
+router.post('/circuits/toggle', requireAuth, ownerOnly, toggleCircuit);
 
 // Auto-Medic Incident Routes
 router.get('/incidents/latest', requireAuth, getLatestIncident);
 
-// Live Audit SSE Stream (uses query param auth inside controller for SSE standard compatibility)
-router.get('/audit/stream', getAuditStream);
+// Live Audit SSE Stream
+router.get('/audit/stream', requireAuth, getAuditStream);
 
 // Task Pre-Flight Assessment
 router.post('/tasks/assess', requireAuth, assessTask);

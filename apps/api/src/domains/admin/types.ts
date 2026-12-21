@@ -32,6 +32,7 @@ export interface GranularAllow {
   repoKeys?: string[];
   serverIds?: string[];
   databaseIds?: string[];
+  maintenancePins?: string[];
 }
 
 export interface Permissions {

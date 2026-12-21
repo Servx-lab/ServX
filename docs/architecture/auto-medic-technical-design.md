@@ -9,7 +9,7 @@ The architecture is composed of four critical subsystems that work in tandem to 
 ### 1. Webhook Receivers (`domains/webhooks`)
 - **Location:** `apps/api/src/domains/webhooks/renderWebhook.ts` & `vercelWebhook.ts`
 - **Function:** These endpoints (`/api/webhooks/render/deploy` and `/api/webhooks/vercel/deploy`) receive live `POST` events directly from the hosting providers when a deployment state changes.
-- **Security:** Each webhook verifies the cryptographic signature (e.g., `x-vercel-signature`) against the secret token generated during OAuth connection. The secrets are stored in the `hosting_vault` table as encrypted configurations.
+- **Security:** Each webhook verifies the cryptographic signature (e.g., `x-vercel-signature`) against the secret the provider issued when the webhook was registered. The secrets are stored in the `hosting_vault` table as encrypted configurations.
 
 ### 2. Background Reconciliation Poller (`workers/incidentPoller.ts`)
 - **Location:** `apps/api/src/workers/incidentPoller.ts`
@@ -39,7 +39,7 @@ The incidents table enforces strict multi-tenancy.
 
 ## 🛠 Flow Diagram
 
-1. **User Connects Provider:** -> OAuth successful -> `saveHostingToken` generates Webhook Secret -> Registers Webhook URL via Provider API -> Saves encrypted secret to `hosting_vault`.
+1. **User Connects Provider:** -> API key validated -> `saveHostingToken` registers the webhook URL via the provider API -> Saves the secret the provider returns, encrypted, to `hosting_vault`.
 2. **Deployment Fails:**
    - **Path A (Push):** Provider hits `/api/webhooks/vercel/deploy` -> Signature validated -> `syncDeploymentIncidents` called.
    - **Path B (Pull):** 5 minutes elapse -> `incidentPoller` runs -> Fetches from Provider API -> `syncDeploymentIncidents` called.

@@ -14,14 +14,6 @@
     "dotenv": "^16.4.5",
     "mongoose": "^9.2.4"
   },
-  "optionalDependencies": {
-    "nuclei": "^3.3.0",
-    "gitleaks": "^8.18.0",
-    "trivy": "^0.48.0",
-    "semgrep": "^1.55.0",
-    "syft": "^1.0.0",
-    "cloudsploit": "^1.0.0"
-  },
   "devDependencies": {
     "tsx": "^4.22.4"
   }

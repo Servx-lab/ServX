@@ -68,7 +68,8 @@ async function seedServxLocal() {
         id: a.id,
         email: a.email,
         name: a.email === 'alex@servx.dev' ? 'Alex Rivera' : a.email === 'priya@servx.dev' ? 'Priya Nair' : 'Sam Okafor',
-        avatarUrl: a.email === 'alex@servx.dev' ? 'https://api.dicebear.com/9.x/initials/svg?seed=Alex%20Rivera&backgroundColor=0d9488' : undefined,
+        // Demo people have no photo: the console shows their initials in ink
+        $unset: { avatarUrl: 1 },
       },
       { upsert: true }
     );

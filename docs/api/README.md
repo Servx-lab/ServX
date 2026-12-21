@@ -15,14 +15,14 @@ The backend is an Express 5 application initialized via the **`createApp()`** fa
 | GitHub | `/api/github` | [domain-github.md](./domain-github.md) |
 | Databases | `/api/db` | [domain-databases.md](./domain-databases.md) |
 | Connections | `/api/connections` | [domain-connections.md](./domain-connections.md) |
-| Hosting OAuth | `/api/oauth`, `/api/hosting` | [domain-hosting-oauth.md](./domain-hosting-oauth.md) |
+| Hosting | `/api/hosting` | [domain-hosting.md](./domain-hosting.md) |
 | Gmail | `/api` (gmail routes) | [domain-gmail.md](./domain-gmail.md) |
 | Admin | `/api/admin` | [domain-admin.md](./domain-admin.md) |
 | Users | `/api/users` | [domain-users.md](./domain-users.md) |
 | Operations | `/api/operations`, `/api/tasks` | [domain-operations.md](./domain-operations.md) |
 | Profile | `/api/profile` | [domain-profile.md](./domain-profile.md) |
 | Security | `/api/security` | - |
-| Webhooks | `/api/webhooks` | - |
+| Webhooks | `/api/webhooks` | [domain-webhooks.md](./domain-webhooks.md) |
 | Feed | `/api/feed` | - |
 | Repositories | `/api/repositories` | - |
 | Verify | `/api/verify` | - |

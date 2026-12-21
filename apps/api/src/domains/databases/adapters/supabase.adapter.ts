@@ -2,30 +2,44 @@
  * supabase.adapter.ts
  * Adapter for Supabase using @supabase/supabase-js (service_role key).
  * Uses the PostgREST layer to list tables and query rows.
- * Also queries information_schema via the REST API for table metadata.
  */
 
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import type { IDbAdapter, AdapterDatabase, AdapterTable, DbStats } from './base.adapter';
 
 interface SupabaseConfig {
-  url: string;
+  projectUrl: string;
   serviceRoleKey: string;
 }
 
 export class SupabaseAdapter implements IDbAdapter {
   private readonly client: SupabaseClient;
   private readonly projectUrl: string;
+  private readonly serviceRoleKey: string;
 
   constructor(config: Record<string, unknown>) {
     const c = config as Partial<SupabaseConfig>;
-    if (!c.url || !c.serviceRoleKey) {
-      throw new Error('Supabase adapter requires url and serviceRoleKey');
+    if (!c.projectUrl || !c.serviceRoleKey) {
+      throw new Error('Supabase adapter requires projectUrl and serviceRoleKey');
     }
-    this.projectUrl = c.url;
-    this.client = createClient(c.url, c.serviceRoleKey, {
+    this.projectUrl = c.projectUrl.trim().replace(/\/+$/, '');
+    this.serviceRoleKey = c.serviceRoleKey.trim();
+    this.client = createClient(this.projectUrl, this.serviceRoleKey, {
       auth: { persistSession: false },
     });
+  }
+
+  /** PostgREST publishes every exposed table in its OpenAPI document; information_schema is not reachable over REST. */
+  private async fetchTableNames(): Promise<string[]> {
+    const res = await fetch(`${this.projectUrl}/rest/v1/`, {
+      headers: { apikey: this.serviceRoleKey, Authorization: `Bearer ${this.serviceRoleKey}` },
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!res.ok) {
+      throw new Error(`Supabase rejected the request (HTTP ${res.status}). Check the project URL and service role key.`);
+    }
+    const spec = (await res.json()) as { definitions?: Record<string, unknown> };
+    return Object.keys(spec.definitions ?? {}).sort();
   }
 
   /**
@@ -37,31 +51,8 @@ export class SupabaseAdapter implements IDbAdapter {
     return [{ name: subdomain }];
   }
 
-  async listTables(dbName: string): Promise<AdapterTable[]> {
-    // Fetch table list from information_schema via RPC (Supabase exposes it)
-    const { data, error } = await this.client.rpc('list_tables').select('*');
-
-    // Fallback: query information_schema directly via the REST layer
-    if (error || !data) {
-      const { data: tables, error: tableError } = await this.client
-        .from('information_schema.tables')
-        .select('table_name, table_type')
-        .eq('table_schema', 'public');
-
-      if (tableError) {
-        // Last resort: try querying pg_tables via supabase-js (works if service role)
-        throw new Error(`Cannot list Supabase tables: ${tableError.message}`);
-      }
-      return ((tables as any[]) || []).map((t: any) => ({
-        name: t.table_name,
-        type: t.table_type === 'VIEW' ? 'view' : 'table',
-      }));
-    }
-
-    return ((data as any[]) || []).map((t: any) => ({
-      name: t.table_name,
-      type: t.table_type === 'VIEW' ? 'view' : 'table',
-    }));
+  async listTables(_dbName: string): Promise<AdapterTable[]> {
+    return (await this.fetchTableNames()).map((name) => ({ name, type: 'table' }));
   }
 
   async queryRows(dbName: string, table: string, limit = 50): Promise<unknown[]> {
@@ -71,11 +62,7 @@ export class SupabaseAdapter implements IDbAdapter {
   }
 
   async ping(): Promise<true> {
-    const { error } = await this.client.from('_dummy_ping_check_').select('*').limit(1);
-    // A "relation does not exist" error means auth worked and the DB is reachable
-    if (error && !error.message.includes('does not exist') && !error.message.includes('relation')) {
-      throw new Error(`Supabase ping failed: ${error.message}`);
-    }
+    await this.fetchTableNames();
     return true;
   }
 

@@ -9,6 +9,6 @@ router.get('/status', requireAuth, controller.getGitHubStatus);
 router.post('/link', requireAuth, controller.linkInstallation);
 router.get('/repos', requireAuth, controller.getRepos);
 router.get('/repos/:owner/:repo/details', requireAuth, controller.getRepoDetails);
-router.post('/collaborator/role', requireAuth, controller.updateCollaboratorRole);
+router.get('/repos/:owner/:repo/collaborators', requireAuth, controller.getCollaborators);
 
 export default router;

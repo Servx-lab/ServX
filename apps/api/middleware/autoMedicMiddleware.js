@@ -62,7 +62,7 @@ const autoMedicMiddleware = async (err, req, res, next) => {
     if (req.xhr || req.headers.accept?.indexOf('json') > -1) {
       return res.status(500).json({
         success: false,
-        message: 'Internal Server Error (Auto-Medic Analyzed)',
+        message: 'Something went wrong on the server. It was logged as an incident.',
         incidentId: incidentReport.id,
         analysis: {
            diagnosis: analysis.diagnosis,

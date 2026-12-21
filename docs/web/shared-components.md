@@ -23,6 +23,6 @@ A robust library of highly-customized, accessible primitives built on top of sha
 ## Ecosystem References
 
 - **`ServXLogo`** — Primary branding component.
-- **`MetricCards`**, **`DatabaseViewer`** — Reusable, high-density data widgets.
+- **`MetricCards`** — Open and resolved exposure findings on the dashboard.
 - **Supabase Client** — Initialization details found in [lib/supabase-client.md](./lib/supabase-client.md).
-- **Device Fingerprinting** — `lib/deviceUtils.ts` (Feeds the zero-trust `SecurityInfo` widget).
+- **Device id** — `lib/deviceUtils.ts`: a random id per browser (Feeds the zero-trust `SecurityInfo` widget).

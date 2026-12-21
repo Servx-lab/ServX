@@ -1,5 +1,19 @@
 import React from 'react';
 
+export type {
+  ConnectionListItem,
+  ConnectionResponse,
+  HostingEnvVariable,
+  HostingStatusResponse,
+} from '@servx/types';
+
+export interface ConnectHostingBody {
+  token: string;
+  name?: string;
+  alias?: string;
+  edgeConfigId?: string;
+}
+
 export interface ServiceItem {
   id: string;
   name: string;

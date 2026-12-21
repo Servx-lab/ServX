@@ -43,6 +43,8 @@ export interface ConnectionListItem {
   alias?: string;
   createdAt?: string;
   updatedAt?: string;
+  /** A team owner's connection shared with this user: read only for them */
+  shared?: boolean;
 }
 
 export interface ConnectionResponse {
@@ -56,17 +58,3 @@ export interface DbInfo {
   name: string;
   sizeOnDisk: number;
 }
-
-export interface AuthUserDetail {
-  id: string;
-  email: string;
-  displayName: string;
-  creationTime: string;
-  lastSignInTime: string;
-  disabled: boolean;
-}
-
-export interface AuthUserListResponse {
-  users: AuthUserDetail[];
-}
-

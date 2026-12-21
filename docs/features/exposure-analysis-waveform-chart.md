@@ -1,5 +1,7 @@
 # Exposure Analysis — Waveform Chart Visualization
 
+> **Superseded.** The waveform drew invented data and was replaced by a chart of real open findings. See [Live Data Integration](./exposure-analysis-live-data-integration.md#open-findings-chart).
+
 **File:** `apps/web/src/pages/ExposureAnalysis.tsx`
 
 ## Change Summary

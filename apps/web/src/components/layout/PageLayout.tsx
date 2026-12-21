@@ -1,4 +1,5 @@
 import React from 'react';
+import { cn } from '@/lib/utils';
 
 interface PageLayoutProps {
   title: string;
@@ -10,8 +11,8 @@ interface PageLayoutProps {
 }
 
 /**
- * Page header + body on the DashboardLayout right canvas. The canvas is the
- * card — no nested white box. Header stays fixed; body owns its own scroll.
+ * One console sheet: a title strip on the drafting grid, closed by a double rule,
+ * and a body that owns its own scroll.
  */
 export const PageLayout: React.FC<PageLayoutProps> = ({
   title,
@@ -20,32 +21,29 @@ export const PageLayout: React.FC<PageLayoutProps> = ({
   headerContent,
   fullWidth = false,
   noPadding = false,
-}) => {
-  return (
-    <div className="flex h-full min-h-0 w-full flex-col overflow-hidden bg-background text-slate-900 animate-in fade-in duration-300">
-      {/* Compact sticky header */}
-      <header className="flex flex-none flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-border/70 px-5 py-4 md:px-7 md:py-5">
-        <div className="min-w-0">
-          <h1 className="truncate text-lg font-bold tracking-tight text-slate-900 md:text-xl">
-            {title}
-          </h1>
-          {subtitle && (
-            <div className="mt-0.5 truncate text-sm text-slate-500">{subtitle}</div>
-          )}
-        </div>
-        {headerContent && (
-          <div className="flex flex-none items-center gap-3">{headerContent}</div>
-        )}
-      </header>
+}) => (
+  <div className="flex h-full min-h-0 w-full flex-col overflow-hidden bg-background text-foreground">
+    <header className="sheet-grid relative flex flex-none flex-wrap items-end justify-between gap-x-6 gap-y-3 border-b border-line-strong px-5 pb-4 pt-5 md:px-8 md:pt-7">
+      <div className="min-w-0">
+        <h1 className="font-display text-[22px] font-bold leading-[1.1] tracking-[-0.02em] [font-stretch:108%] md:text-[26px]">
+          {title}
+        </h1>
+        {subtitle && <div className="mt-1.5 max-w-[70ch] text-sm text-muted-foreground">{subtitle}</div>}
+      </div>
+      {headerContent && <div className="flex flex-none flex-wrap items-center gap-2">{headerContent}</div>}
+      {/* Second rule of the double border */}
+      <span aria-hidden className="pointer-events-none absolute inset-x-0 -bottom-[4px] h-px bg-border" />
+    </header>
 
-      {/* Body — same surface, no nested card */}
-      <div
-        className={`flex min-h-0 flex-1 flex-col overflow-y-auto no-scrollbar ${
-          noPadding ? '' : 'p-5 md:p-7'
-        } ${fullWidth ? 'w-full' : 'mx-auto w-full max-w-5xl'}`}
-      >
+    <div
+      className={cn(
+        'mt-[4px] flex min-h-0 flex-1 flex-col overflow-y-auto',
+        !noPadding && 'px-5 py-6 md:px-8',
+      )}
+    >
+      <div className={cn('flex min-h-0 flex-1 flex-col', fullWidth ? 'w-full' : 'mx-auto w-full max-w-6xl')}>
         {children}
       </div>
     </div>
-  );
-};
+  </div>
+);

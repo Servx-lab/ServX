@@ -424,7 +424,6 @@ export async function cancelAttackPathsJob(jobId: string, requestedBy: string): 
     {
       $set: {
         status: 'cancelled',
-        progressPct: 0,
         phaseMessage: 'Scan cancelled by the user.',
         lastError: '',
         completedAt: now,

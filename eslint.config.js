@@ -36,7 +36,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ["apps/api/**/*.{ts,tsx}", "supabase/functions/**/*.ts"],
+    files: ["apps/{api,worker}/**/*.{ts,tsx}", "packages/{cli,react}/**/*.{ts,tsx}", "supabase/functions/**/*.ts"],
     rules: {
       "@typescript-eslint/no-explicit-any": "off",
       "@typescript-eslint/no-require-imports": "off",

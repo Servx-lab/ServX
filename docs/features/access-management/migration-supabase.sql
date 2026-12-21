@@ -19,5 +19,5 @@ CREATE TABLE IF NOT EXISTS public.team_access_control (
     UNIQUE(owner_id, user_id)
 );
 
--- Enable RLS (Row Level Security) if needed, but for now we rely on the Admin service
--- ALTER TABLE public.team_access_control ENABLE ROW LEVEL SECURITY;
+-- No policies: only the API's service role may read or write this table
+ALTER TABLE public.team_access_control ENABLE ROW LEVEL SECURITY;

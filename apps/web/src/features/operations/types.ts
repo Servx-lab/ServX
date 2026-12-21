@@ -34,7 +34,6 @@ export interface AssessTaskResponse {
   success: boolean;
   task: string;
   targetId: string;
-  affectedComponents: number;
   impactLevel: 'low' | 'medium' | 'high';
   description: string;
 }

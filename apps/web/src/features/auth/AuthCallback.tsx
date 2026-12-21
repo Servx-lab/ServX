@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from './AuthContext';
 import { Loader2 } from 'lucide-react';
+import { AuthSheet } from './AuthSheet';
 
 const AuthCallback = () => {
     const { user, loading } = useAuth();
@@ -20,13 +21,11 @@ const AuthCallback = () => {
     }, [user, loading, navigate]);
 
     return (
-        <div className="flex flex-col items-center justify-center min-h-screen bg-white">
-            <div className="flex flex-col items-center gap-4">
-                <Loader2 className="w-12 h-12 animate-spin text-blue-600" />
-                <h2 className="text-xl font-semibold text-gray-900">Completing Sign-in...</h2>
-                <p className="text-sm text-gray-500">You will be redirected automatically.</p>
+        <AuthSheet width="max-w-sm" title="Completing Sign-in..." subtitle="You will be redirected automatically.">
+            <div role="status" aria-label="Completing sign-in" className="flex items-center justify-center px-5 py-6">
+                <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
             </div>
-        </div>
+        </AuthSheet>
     );
 };
 

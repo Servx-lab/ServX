@@ -192,7 +192,7 @@ export async function cacheDel(...keys: string[]): Promise<void> {
   if (!redis || keys.length === 0) return;
   try {
     await redis.del(keys);
-  } catch {}
+  } catch { /* cache is best-effort: the RAM copy is already gone and entries expire by TTL */ }
 }
 
 export async function cacheDelPattern(pattern: string): Promise<void> {
@@ -212,5 +212,5 @@ export async function cacheDelPattern(pattern: string): Promise<void> {
     })) {
       await redis.del(key);
     }
-  } catch {}
+  } catch { /* cache is best-effort: a failed Redis sweep only leaves entries until TTL */ }
 }

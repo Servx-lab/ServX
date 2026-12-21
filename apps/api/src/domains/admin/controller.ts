@@ -21,11 +21,18 @@ interface AdminRequest extends Request {
   admin: any;
 }
 
+export function getMyRole(req: Request, res: Response): void {
+  res.json({ role: req.admin!.role });
+}
+
 export async function inviteAdmin(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const { email, role } = req.body as { email?: string; role?: string };
     if (!email || !role) {
       throw new ValidationError('Email and role are required');
+    }
+    if (!['owner', 'editor', 'viewer'].includes(role)) {
+      throw new ValidationError('Role must be owner, editor or viewer');
     }
 
     const admin = await inviteUserAsAdmin(email, role);

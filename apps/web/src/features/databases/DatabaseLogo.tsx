@@ -14,6 +14,7 @@ import {
   SiVercel,
 } from 'react-icons/si';
 import type { IconType } from 'react-icons';
+import { cn } from '@/lib/utils';
 
 interface DatabaseLogoProps {
   type: DatabaseType | 'All' | string;
@@ -35,6 +36,7 @@ const PROVIDER_ICONS: Record<string, IconType> = {
   Vercel: SiVercel,
 };
 
+/** Brand colours of the marks that have one. Near-black marks (MariaDB, Vercel) are left out so they follow the ink colour in both themes. */
 const PROVIDER_COLORS: Record<string, string> = {
   Firebase: '#FFCA28',
   MongoDB: '#00ED64',
@@ -44,18 +46,16 @@ const PROVIDER_COLORS: Record<string, string> = {
   'AWS RDS': '#FF9900',
   AWS: '#FF9900',
   Redis: '#DC382D',
-  MariaDB: '#003545',
   Oracle: '#F80000',
   'Google Sheets': '#34A853',
-  Vercel: '#111111',
 };
 
 export const DatabaseLogo: React.FC<DatabaseLogoProps> = ({ type, className = "w-6 h-6" }) => {
   const BrandIcon = PROVIDER_ICONS[type];
 
   if (BrandIcon) {
-    const color = PROVIDER_COLORS[type] || '#6B7280';
-    return <BrandIcon className={className} style={{ color }} aria-label={`${type} logo`} />;
+    const color = PROVIDER_COLORS[type];
+    return <BrandIcon className={cn(className, !color && 'text-foreground')} style={color ? { color } : undefined} aria-label={`${type} logo`} />;
   }
 
   return <Database className={className} aria-label={`${type} logo`} />;

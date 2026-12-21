@@ -13,7 +13,6 @@
 | GET | `/api/github/status` | Supabase JWT | Check GitHub connection status |
 | POST | `/api/security/installation-token` | Supabase JWT | Save GitHub installation token |
 | GET | `/api/security/vulnerabilities/:owner/:repo` | Supabase JWT | Get repo vulnerability alerts |
-| POST | `/api/security/scan-target` | Supabase JWT | DAST scan a live URL |
 | GET | `/api/hosting/status/:provider` | Supabase JWT | Get hosting provider status |
 | GET | `/api/operations/incidents` | Supabase JWT | Get latest incidents |
 | GET | `/api/operations/stream` | Supabase JWT | SSE audit stream |

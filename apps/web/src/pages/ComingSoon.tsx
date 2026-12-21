@@ -1,48 +1,35 @@
 import React from "react";
-import { Clock, Rocket, Sparkles } from "lucide-react";
-import { motion } from "framer-motion";
+import { Link, useLocation } from "react-router-dom";
+import { Hammer } from "lucide-react";
+import { PageLayout } from "@/components/layout/PageLayout";
+import { EmptySheet } from "@/components/drawing";
+import { Button } from "@/components/ui/button";
 
+const TITLES: Record<string, string> = {
+  "/scenarios": "Scenario Designer",
+  "/reports": "Governance Center",
+};
+
+/** Placeholder sheet for console areas that are not built yet (/scenarios, /reports). */
 const ComingSoon = () => {
+  const { pathname } = useLocation();
+  const title = TITLES[pathname.replace(/\/+$/, "")] ?? "This page";
+
   return (
-    <main className="flex-1 relative flex flex-col items-center justify-center p-8 min-h-full overflow-auto selection:bg-primary/30">
-        {/* Background Effects */}
-        <div className="absolute inset-0 pointer-events-none overflow-hidden">
-          <div className="absolute top-1/4 left-1/4 w-96 h-96 bg-primary/10 rounded-full blur-[128px] mix-blend-screen" />
-          <div className="absolute bottom-1/4 right-1/4 w-96 h-96 bg-accent/10 rounded-full blur-[128px] mix-blend-screen" />
-        </div>
-
-        <motion.div 
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5 }}
-          className="relative z-10 flex flex-col items-center text-center max-w-2xl"
-        >
-          <div className="w-20 h-20 rounded-2xl bg-primary/10 flex items-center justify-center mb-8 cyber-glow-blue">
-            <Rocket className="w-10 h-10 text-primary" />
-          </div>
-          
-          <h1 className="text-4xl md:text-5xl font-bold tracking-tight mb-4">
-            Coming <span className="text-transparent bg-clip-text bg-gradient-to-r from-primary to-accent">Soon</span>
-          </h1>
-          
-          <p className="text-lg text-muted-foreground mb-12 max-w-xl">
-            We're working hard to bring you this feature. Our team is crafting something special that will enhance your experience.
-          </p>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 w-full max-w-lg">
-            <div className="bg-slate-50/50 p-6 flex flex-col items-center text-center rounded-xl border border-gray-200 shadow-sm">
-              <Clock className="w-6 h-6 text-primary mb-3" />
-              <h3 className="font-medium mb-1 text-zinc-900">In Development</h3>
-              <p className="text-sm text-muted-foreground">This module is currently being built by our engineering team.</p>
-            </div>
-            <div className="bg-slate-50/50 p-6 flex flex-col items-center text-center rounded-xl border border-gray-200 shadow-sm">
-              <Sparkles className="w-6 h-6 text-accent mb-3" />
-              <h3 className="font-medium mb-1 text-zinc-900">Stay Tuned</h3>
-              <p className="text-sm text-muted-foreground">Check back later for updates on this exciting new capability.</p>
-            </div>
-          </div>
-        </motion.div>
-    </main>
+    <PageLayout title={title} subtitle="Coming soon">
+      <EmptySheet
+        icon={Hammer}
+        title="Not built yet"
+        className="mx-auto w-full max-w-xl"
+        action={
+          <Button asChild variant="outline">
+            <Link to="/dashboard">Back to dashboard</Link>
+          </Button>
+        }
+      >
+        {title} is not available yet. Nothing here is connected to your data, and there is nothing to set up.
+      </EmptySheet>
+    </PageLayout>
   );
 };
 

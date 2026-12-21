@@ -1,73 +1,49 @@
 import type { Request, Response, NextFunction } from 'express';
-import { supabaseAdmin } from '../../utils/supabaseAdmin';
 
 const AdminModel = require('../../../models/Admin');
+
+export type TeamRole = 'owner' | 'editor' | 'viewer';
 
 declare global {
   namespace Express {
     interface Request {
       admin?: Record<string, unknown>;
       id?: string;
-      user?: { id: string; uid: string; email: string };
     }
   }
 }
 
-const isAdmin = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
-  const authHeader = req.headers.authorization;
+/** The user's team record, or an owner record for addresses listed in ADMIN_EMAIL. */
+export async function findTeamMember(user: { id: string; email: string }): Promise<any | null> {
+  const record = await AdminModel.findOne({ id: user.id });
+  if (record) return record;
 
-  if (!authHeader || !authHeader.startsWith('Bearer ')) {
-    res.status(401).json({ message: 'Unauthorized: No token provided' });
-    return;
-  }
+  const email = (user.email || '').toLowerCase();
+  const adminEmails = (process.env.ADMIN_EMAIL || '').split(',').map((e) => e.trim().toLowerCase());
+  return email && adminEmails.includes(email) ? { id: user.id, email, role: 'owner' } : null;
+}
 
-  const token = authHeader.split('Bearer ')[1];
-
-  try {
-    if (!supabaseAdmin) {
-      throw new Error('Supabase Admin client not initialized');
+/** Use after requireAuth. */
+export const requireRole =
+  (...roles: TeamRole[]) =>
+  async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const member = await findTeamMember(req.user!);
+      if (!member || !roles.includes(member.role)) {
+        res.status(403).json({
+          error: 'FORBIDDEN',
+          message: member ? `Only a team ${roles.join(' or ')} can do this.` : 'Team access required.',
+        });
+        return;
+      }
+      req.admin = member;
+      req.id = req.user!.id;
+      next();
+    } catch (error) {
+      next(error);
     }
+  };
 
-    const { data: { user }, error: supabaseError } = await supabaseAdmin.auth.getUser(token);
-    
-    if (supabaseError || !user) {
-      throw new Error(supabaseError?.message || 'Invalid session');
-    }
-
-    const id = user.id;
-    const userEmail = (user.email || '').toLowerCase();
-    let adminRecord = await AdminModel.findOne({ id });
-
-    // Fallback: Check if user is among the system admins defined in .env
-    const adminEmails = (process.env.ADMIN_EMAIL || '').split(',').map(e => e.trim().toLowerCase());
-    const isEnvAdmin = userEmail && adminEmails.includes(userEmail);
-    
-    if (!adminRecord && isEnvAdmin) {
-      adminRecord = {
-        id,
-        email: userEmail,
-        role: 'owner',
-      };
-    }
-
-    if (!adminRecord) {
-      res.status(403).json({ message: 'Forbidden: Admin access required' });
-      return;
-    }
-
-    req.admin = adminRecord as Record<string, unknown>;
-    req.id = id;
-    req.user = {
-      id,
-      uid: id,
-      email: user.email || '',
-    };
-    
-    next();
-  } catch (error: any) {
-    console.error('isAdmin Middleware Error:', error.message);
-    res.status(401).json({ message: 'Unauthorized: Invalid token' });
-  }
-};
+const isAdmin = requireRole('owner', 'editor', 'viewer');
 
 export default isAdmin;

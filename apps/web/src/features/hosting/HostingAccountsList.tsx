@@ -7,6 +7,9 @@ import { PROVIDER_CONFIGS } from './constants/providerConfigs';
 import { useLocalCache } from '@/hooks/useLocalCache';
 import imageCompression from 'browser-image-compression';
 import { MoreHorizontal, ImagePlus, Edit2, Trash2, Loader2 } from 'lucide-react';
+import { Panel } from '@/components/drawing';
+import { Input } from '@/components/ui/input';
+import { cn } from '@/lib/utils';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -145,7 +148,7 @@ const HostingAccountsList: React.FC<HostingAccountsListProps> = ({ activeConnect
   };
 
   return (
-    <div className="w-full rounded-xl border border-gray-200 bg-white/50 flex flex-col py-6">
+    <Panel title="Connected accounts" bodyClassName="p-0">
       <input 
         type="file" 
         ref={fileInputRef} 
@@ -153,10 +156,7 @@ const HostingAccountsList: React.FC<HostingAccountsListProps> = ({ activeConnect
         accept="image/png, image/jpeg, image/webp"
         onChange={handleFileUpload} 
       />
-      <div className="px-6 mb-6 flex justify-between items-center">
-        <h2 className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Connected Accounts</h2>
-      </div>
-      <nav className="flex-1 space-y-1 px-3 max-h-64 overflow-y-auto no-scrollbar">
+      <nav className="max-h-72 overflow-y-auto no-scrollbar">
         {hostingConnections.map((conn) => {
           const configKey = Object.keys(PROVIDER_CONFIGS).find(
             k => PROVIDER_CONFIGS[k].label.toLowerCase() === conn.provider.toLowerCase() || 
@@ -179,41 +179,48 @@ const HostingAccountsList: React.FC<HostingAccountsListProps> = ({ activeConnect
           const initial = displayName.charAt(0).toUpperCase();
 
           const avatarBlock = (
-            <div className="relative w-8 h-8 shrink-0">
+            <div className="relative h-8 w-8 shrink-0">
               {resolvedAvatarUrl ? (
                 <img
                   src={resolvedAvatarUrl}
                   alt={displayName}
-                  className="w-full h-full rounded-md object-cover ring-1 ring-gray-200/80 shadow-sm"
+                  className="h-full w-full rounded-sm border object-cover"
                 />
               ) : (
-                <div className="w-full h-full rounded-md bg-gradient-to-br from-gray-100 to-gray-200 flex items-center justify-center text-gray-600 font-bold text-xs ring-1 ring-gray-200/80 shadow-sm">
+                <div className="grid h-full w-full place-items-center rounded-sm border bg-secondary font-mono text-xs font-semibold text-muted-foreground">
                   {initial}
                 </div>
               )}
               
               {/* Provider Logo Overlay */}
-              <div className="absolute -bottom-1 -right-1 w-3.5 h-3.5 bg-white rounded-full flex items-center justify-center ring-1 ring-gray-200 shadow-sm [&>svg]:w-2 [&>svg]:h-2 [&>svg]:!fill-gray-700 [&>svg]:!text-gray-700">
+              <div className="absolute -bottom-1 -right-1 grid h-3.5 w-3.5 place-items-center rounded-sm border bg-background [&>svg]:!h-2 [&>svg]:!w-2 [&>svg]:!fill-foreground [&>svg]:!text-foreground">
                 {config.logoSmall}
               </div>
               
               {/* Upload Overlay (Loading State) */}
               {isUploading === conn._id && (
-                <div className="absolute inset-0 bg-white/70 backdrop-blur-sm rounded-md flex items-center justify-center">
-                  <Loader2 className="w-4 h-4 text-gray-700 animate-spin" />
+                <div className="absolute inset-0 grid place-items-center rounded-sm bg-background/80">
+                  <Loader2 className="h-4 w-4 animate-spin text-foreground" />
                 </div>
               )}
             </div>
           );
 
           return (
-            <div key={conn._id} className={`relative group flex items-center rounded-lg transition-all duration-200 ${isActive ? 'bg-white border border-gray-200 shadow-sm' : 'hover:bg-gray-100 border border-transparent'}`}>
+            <div
+              key={conn._id}
+              className={cn(
+                'group flex items-center border-b border-l-2 transition-colors duration-150 last:border-b-0',
+                isActive ? 'border-l-foreground bg-accent' : 'border-l-transparent hover:bg-accent/60',
+              )}
+            >
               {editingId === conn._id ? (
-                <div className="flex-1 flex items-center gap-3 px-3 py-2.5 min-w-0 cursor-default">
+                <div className="flex min-w-0 flex-1 cursor-default items-center gap-3 px-4 py-2.5">
                   {avatarBlock}
-                  <input
+                  <Input
                     ref={inputRef}
                     autoFocus
+                    aria-label="Account name"
                     onFocus={(e) => e.target.select()}
                     value={editValue}
                     onChange={(e) => setEditValue(e.target.value)}
@@ -223,79 +230,89 @@ const HostingAccountsList: React.FC<HostingAccountsListProps> = ({ activeConnect
                       if (e.key === 'Escape') setEditingId(null);
                     }}
                     onClick={(e) => e.stopPropagation()}
-                    className="flex-1 min-w-0 bg-white border border-gray-300 rounded px-2 py-0.5 -ml-2 text-sm font-medium outline-none ring-2 ring-gray-200 text-gray-900 shadow-sm"
+                    className="h-8 min-w-0 flex-1 px-2 text-sm font-medium"
                   />
                 </div>
               ) : (
                 <>
                   <NavLink
                     to={`/hosting/${config.key}/${conn._id}`}
-                    className="flex-1 flex items-center gap-3 px-3 py-2.5 min-w-0"
+                    className="flex min-w-0 flex-1 items-center gap-3 px-4 py-2.5"
                   >
                     {avatarBlock}
-                    <span className={`flex-1 truncate text-sm ${isActive ? 'text-gray-900 font-bold' : 'text-gray-600 hover:text-gray-900'}`}>
+                    <span className={cn('flex-1 truncate text-sm', isActive ? 'font-semibold text-foreground' : 'text-muted-foreground group-hover:text-foreground')}>
                       {displayName}
                     </span>
                   </NavLink>
                   
-                  <div className="shrink-0 px-2 flex items-center">
+                  {conn.shared ? (
+                    <span className="label-caps shrink-0 pr-3 text-muted-foreground" title="A team owner shared this account with you">
+                      Shared
+                    </span>
+                  ) : (
+                  <div className="flex shrink-0 items-center pr-2">
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild onClick={(e) => e.preventDefault()}>
-                        <button className="opacity-0 group-hover:opacity-100 p-1 rounded-md hover:bg-gray-200 text-gray-500 transition-opacity outline-none">
-                          <MoreHorizontal className="w-4 h-4" />
+                        <button
+                          type="button"
+                          aria-label={`Options for ${displayName}`}
+                          className="rounded-sm p-1.5 text-muted-foreground outline-none transition-opacity hover:bg-accent hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:opacity-100 md:opacity-0 md:group-hover:opacity-100"
+                        >
+                          <MoreHorizontal className="h-4 w-4" />
                         </button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent 
                         align="end" 
-                        className="w-48 bg-white border-gray-200 shadow-lg"
+                        className="w-48"
                         onCloseAutoFocus={(e) => {
                            // CRITICAL: Prevent Radix from stealing focus back to the 3-dots button when it closes!
                            e.preventDefault(); 
                         }}
                       >
                         <DropdownMenuItem 
-                          className="gap-2 cursor-pointer text-gray-700 hover:text-gray-900 focus:bg-gray-50"
+                          className="cursor-pointer gap-2"
                           onClick={(e) => e.stopPropagation()}
                           onSelect={() => {
                             setUploadingConnectionId(conn._id);
                             fileInputRef.current?.click();
                           }}
                         >
-                          <ImagePlus className="w-4 h-4 text-gray-500" />
+                          <ImagePlus className="h-4 w-4 text-muted-foreground" />
                           Upload Profile Photo
                         </DropdownMenuItem>
                         <DropdownMenuItem 
-                          className="gap-2 cursor-pointer text-gray-700 hover:text-gray-900 focus:bg-gray-50"
+                          className="cursor-pointer gap-2"
                           onClick={(e) => e.stopPropagation()}
                           onSelect={() => {
                             setEditValue(displayName);
                             setEditingId(conn._id);
                           }}
                         >
-                          <Edit2 className="w-4 h-4 text-gray-500" />
+                          <Edit2 className="h-4 w-4 text-muted-foreground" />
                           Edit Name
                         </DropdownMenuItem>
-                        <DropdownMenuSeparator className="bg-gray-100" />
+                        <DropdownMenuSeparator />
                         <DropdownMenuItem 
-                          className="gap-2 cursor-pointer text-red-600 focus:bg-red-50 focus:text-red-700"
+                          className="cursor-pointer gap-2 text-redline focus:text-redline"
                           onClick={(e) => e.stopPropagation()}
                           onSelect={() => {
                             handleDelete(conn._id, displayName);
                           }}
                         >
-                          <Trash2 className="w-4 h-4 text-red-500" />
+                          <Trash2 className="h-4 w-4" />
                           Delete API Key
                         </DropdownMenuItem>
                       </DropdownMenuContent>
                     </DropdownMenu>
                   </div>
+                  )}
                 </>
               )}
             </div>
           );
         })}
       </nav>
-    </div>
+    </Panel>
   );
 };
 

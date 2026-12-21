@@ -1,264 +1,174 @@
 import { useState } from "react";
-import { motion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
+import { useExposureSummary } from "@/features/exposure/hooks";
+import { cn } from "@/lib/utils";
 
-const sources = [
-  "Cloud Security & IAM",
-  "Vulnerability Management",
-  "Identity & Privilege",
-  "Endpoint & EDR",
-  "Network Exposure",
-  "Application Security",
-  "Container & Kubernetes",
-  "Data & Storage",
-  "Other Sources",
+// Categories the exposure scanner reports (ExposureCategory in the API)
+const allSources = [
+  { key: "network", name: "Network exposure" },
+  { key: "web_headers", name: "Web security headers" },
+  { key: "dns", name: "DNS & email" },
+  { key: "cloud_storage", name: "Cloud storage" },
+  { key: "iam", name: "Identity & access" },
 ];
 
+const severities = [
+  { key: "CRITICAL", label: "Critical", color: "var(--redline)" },
+  { key: "HIGH", label: "High", color: "var(--redline)" },
+  { key: "MEDIUM", label: "Medium", color: "var(--hold-mark)" },
+  { key: "LOW", label: "Low", color: "var(--note)" },
+  { key: "INFO", label: "Info", color: "var(--line-strong)" },
+] as const;
+
+const W = 1000;
+const H = 430;
+const CX = 500;
+const CY = H / 2;
+const ink = "hsl(var(--foreground))";
+const muted = "hsl(var(--muted-foreground))";
+const line = "hsl(var(--line-strong))";
+
+/**
+ * Exposure drawn as a single-line diagram: every scan category is a terminal on the left,
+ * routed orthogonally into the findings junction, which feeds one bus per severity on the right.
+ * Categories a scan never looked at stay dashed and say so, instead of reading as zero.
+ */
 const FlowVisualization = () => {
-  const [hoveredSource, setHoveredSource] = useState<number | null>(null);
+  const [hovered, setHovered] = useState<string | null>(null);
+  const reduce = useReducedMotion();
+  const { data } = useExposureSummary();
+  const scanned = Boolean(data?.assets.total);
+  const open = scanned ? data!.openFindings : undefined;
+  const checked = new Set(data?.checkedCategories ?? []);
 
-  const centerX = 700;
-  const centerY = 300;
-  const sourceStartX = 60;
-  const sourceSpacing = 58;
-  const startY = 68;
-
-  const getSourceY = (i: number) => startY + i * sourceSpacing;
-
-  const generatePath = (index: number) => {
-    const sy = getSourceY(index);
-    const dotX = 240;
-    const cp1x = dotX + 80;
-    const cp2x = centerX - 100;
-    return `M ${dotX} ${sy} C ${cp1x} ${sy}, ${cp2x} ${centerY}, ${centerX} ${centerY}`;
-  };
-
-  // Right-side output paths
-  const generateOutputPath = (endY: number, color: "red" | "blue" | "green" | "yellow") => {
-    const startX = centerX;
-    const endX = 1400;
-    const cp1x = centerX + 100;
-    const cp2x = endX - 80;
-    return `M ${startX} ${centerY} C ${cp1x} ${centerY}, ${cp2x} ${endY}, ${endX} ${endY}`;
-  };
-
-  const outputPaths = [
-    { endY: 100, color: "red" as const, width: 8 },
-    { endY: 180, color: "yellow" as const, width: 5 },
-    { endY: 250, color: "green" as const, width: 3 },
-    { endY: 370, color: "blue" as const, width: 6 },
-    { endY: 440, color: "red" as const, width: 4 },
-    { endY: 510, color: "yellow" as const, width: 3 },
-  ];
+  const srcY = (i: number) => 58 + i * ((H - 116) / (allSources.length - 1));
+  const outY = (i: number) => 58 + i * ((H - 116) / (severities.length - 1));
+  const draw = (i: number) =>
+    reduce ? {} : { initial: { pathLength: 0 }, animate: { pathLength: 1 }, transition: { duration: 0.9, delay: 0.1 + i * 0.06, ease: [0.16, 1, 0.3, 1] as const } };
 
   return (
-    <div className="relative w-full h-full">
-      <svg
-        viewBox="0 0 1400 600"
-        className="w-full h-full overflow-visible"
-        style={{}}
-        shapeRendering="geometricPrecision"
-      >
-        <defs>
-          <radialGradient id="centerGlow" cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stopColor="#3B82F6" stopOpacity="0.15" />
-            <stop offset="70%" stopColor="#3B82F6" stopOpacity="0.05" />
-            <stop offset="100%" stopColor="#3B82F6" stopOpacity="0" />
-          </radialGradient>
-          <radialGradient id="centerRing" cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stopColor="transparent" />
-            <stop offset="85%" stopColor="transparent" />
-            <stop offset="90%" stopColor="#3B82F6" stopOpacity="0.4" />
-            <stop offset="95%" stopColor="#3B82F6" stopOpacity="0.1" />
-            <stop offset="100%" stopColor="transparent" />
-          </radialGradient>
-          <filter id="glowBlue">
-            <feGaussianBlur stdDeviation="3" result="blur" />
-            <feMerge>
-              <feMergeNode in="blur" />
-              <feMergeNode in="SourceGraphic" />
-            </feMerge>
-          </filter>
-          <filter id="glowRed">
-            <feGaussianBlur stdDeviation="3" result="blur" />
-            <feMerge>
-              <feMergeNode in="blur" />
-              <feMergeNode in="SourceGraphic" />
-            </feMerge>
-          </filter>
-          <linearGradient id="lineGradBlue" x1="0%" y1="0%" x2="100%" y2="0%">
-            <stop offset="0%" stopColor="#3B82F6" stopOpacity="0.6" />
-            <stop offset="100%" stopColor="#3B82F6" stopOpacity="0.2" />
-          </linearGradient>
-          <linearGradient id="outputRed" x1="0%" y1="0%" x2="100%" y2="0%">
-            <stop offset="0%" stopColor="#3B82F6" stopOpacity="0.3" />
-            <stop offset="40%" stopColor="#EF4444" stopOpacity="0.6" />
-            <stop offset="100%" stopColor="#EF4444" stopOpacity="0.8" />
-          </linearGradient>
-          <linearGradient id="outputBlue" x1="0%" y1="0%" x2="100%" y2="0%">
-            <stop offset="0%" stopColor="#3B82F6" stopOpacity="0.3" />
-            <stop offset="40%" stopColor="#60A5FA" stopOpacity="0.6" />
-            <stop offset="100%" stopColor="#60A5FA" stopOpacity="0.8" />
-          </linearGradient>
-          <linearGradient id="outputGreen" x1="0%" y1="0%" x2="100%" y2="0%">
-            <stop offset="0%" stopColor="#3B82F6" stopOpacity="0.3" />
-            <stop offset="40%" stopColor="#10B981" stopOpacity="0.6" />
-            <stop offset="100%" stopColor="#10B981" stopOpacity="0.8" />
-          </linearGradient>
-          <linearGradient id="outputYellow" x1="0%" y1="0%" x2="100%" y2="0%">
-            <stop offset="0%" stopColor="#3B82F6" stopOpacity="0.3" />
-            <stop offset="40%" stopColor="#F59E0B" stopOpacity="0.6" />
-            <stop offset="100%" stopColor="#F59E0B" stopOpacity="0.8" />
-          </linearGradient>
-        </defs>
-
-        {/* Center glow */}
-        <circle cx={centerX} cy={centerY} r="160" fill="url(#centerGlow)" />
-        <circle cx={centerX} cy={centerY} r="120" fill="url(#centerRing)" />
-
-        {/* Orbit rings */}
-        {[100, 130, 155].map((r, i) => (
-          <circle
-            key={i}
-            cx={centerX}
-            cy={centerY}
-            r={r}
-            fill="none"
-            stroke="#3B82F6"
-            strokeOpacity={0.08 + i * 0.03}
-            strokeWidth="1"
-          />
-        ))}
-
-        {/* Source lines */}
-        {sources.map((_, i) => {
-          const isHovered = hoveredSource === i;
-          return (
-            <g key={i}>
-              <motion.path
-                d={generatePath(i)}
-                fill="none"
-                stroke="url(#lineGradBlue)"
-                strokeWidth={isHovered ? 3 : 1.5}
-                strokeOpacity={isHovered ? 1 : 0.5}
-                filter={isHovered ? "url(#glowBlue)" : undefined}
-                initial={false}
-                animate={{ strokeOpacity: isHovered ? 1 : 0.5 }}
-                transition={{ duration: 0.3 }}
-              />
-              {/* Animated dash overlay */}
-              <motion.path
-                d={generatePath(i)}
-                fill="none"
-                stroke="#60A5FA"
-                strokeWidth={1}
-                strokeOpacity={isHovered ? 0.8 : 0.15}
-                strokeDasharray="4 16"
-                className="animate-flow-dash"
-              />
-            </g>
-          );
-        })}
-
-        {/* Output flow paths */}
-        {outputPaths.map((op, i) => (
-          <g key={`out-${i}`}>
+    <svg viewBox={`0 0 ${W} ${H}`} className="h-full w-full" role="img" aria-label={open ? `${open.total} open findings across scanned categories` : "Nothing scanned yet"}>
+      {/* Source terminals and their routes into the junction */}
+      {allSources.map((s, i) => {
+        const y = srcY(i);
+        const isChecked = checked.has(s.key);
+        const count = open?.byCategory[s.key] ?? 0;
+        const hot = hovered === s.key;
+        const routeX = 300 + i * 14;
+        return (
+          <g key={s.key} onMouseEnter={() => setHovered(s.key)} onMouseLeave={() => setHovered(null)} className="cursor-default">
+            <rect x={8} y={y - 20} width={232} height={40} fill="hsl(var(--card))" stroke={isChecked ? (hot ? ink : line) : line} strokeDasharray={isChecked ? undefined : "4 4"} />
+            <text x={20} y={y + 5} fontSize={15.5} fill={isChecked ? ink : muted} fontFamily="Archivo Variable, sans-serif" fontWeight={isChecked ? 500 : 400}>
+              {s.name}
+            </text>
+            <text x={228} y={y + 5} fontSize={13} textAnchor="end" fill={isChecked && count ? ink : muted} fontFamily="Martian Mono Variable, monospace">
+              {!isChecked ? "off" : open ? count : "–"}
+            </text>
             <motion.path
-              d={generateOutputPath(op.endY, op.color)}
+              d={`M 240 ${y} H ${routeX} V ${CY} H ${CX - 92}`}
               fill="none"
-              stroke={`url(#output${op.color.charAt(0).toUpperCase() + op.color.slice(1)})`}
-              strokeWidth={op.width}
-              strokeLinecap="round"
-              initial={{ pathLength: 0 }}
-              animate={{ pathLength: 1 }}
-              transition={{ duration: 1.5, delay: 0.5 + i * 0.1, ease: "easeOut" }}
+              stroke={isChecked ? (hot ? ink : line) : line}
+              strokeWidth={hot ? 2 : 1.25}
+              strokeDasharray={isChecked ? undefined : "4 5"}
+              {...draw(i)}
             />
+            <circle cx={240} cy={y} r={3} fill="hsl(var(--card))" stroke={isChecked ? ink : line} strokeWidth={1.25} />
           </g>
-        ))}
+        );
+      })}
 
-        {/* Source labels and dots */}
-        {sources.map((name, i) => {
-          const y = getSourceY(i);
-          const isHovered = hoveredSource === i;
-          return (
-            <g
-              key={name}
-              onMouseEnter={() => setHoveredSource(i)}
-              onMouseLeave={() => setHoveredSource(null)}
-              className="cursor-pointer"
-            >
-              <text
-                x={sourceStartX}
-                y={y + 5}
-                fill={isHovered ? "#60A5FA" : "#94A3B8"}
-                fontSize="12"
-                fontFamily="Inter, sans-serif"
-                textAnchor="start"
-                className="transition-colors"
-              >
-                {name}
-              </text>
-              {/* Glowing dot */}
-              <circle
-                cx={240}
-                cy={y}
-                r={isHovered ? 6 : 4}
-                fill="#3B82F6"
-                opacity={isHovered ? 1 : 0.7}
-                filter="url(#glowBlue)"
-                className="transition-all duration-300"
-              />
-              <circle
-                cx={240}
-                cy={y}
-                r={2}
-                fill="#60A5FA"
-              />
-              {/* Hover area */}
-              <rect
-                x={sourceStartX - 10}
-                y={y - 15}
-                width={270}
-                height={30}
-                fill="transparent"
-              />
-            </g>
-          );
-        })}
+      {/* Junction: double frame holding the open-findings count */}
+      <rect x={CX - 92} y={CY - 62} width={184} height={124} fill="hsl(var(--card))" stroke={ink} strokeWidth={1.5} />
+      <rect x={CX - 86} y={CY - 56} width={172} height={112} fill="none" stroke={line} />
+      <text x={CX} y={CY + 8} textAnchor="middle" fontSize={54} fontWeight={800} fill={ink} fontFamily="Archivo Variable, sans-serif" style={{ fontStretch: "112%" }}>
+        {open ? open.total : "–"}
+      </text>
+      <text x={CX} y={CY + 36} textAnchor="middle" fontSize={12} letterSpacing="0.08em" fill={muted} fontFamily="Martian Mono Variable, monospace">
+        {open ? "OPEN FINDINGS" : "NOT SCANNED YET"}
+      </text>
 
-        {/* Center metric text */}
-        <text
-          x={centerX}
-          y={centerY - 10}
-          textAnchor="middle"
-          fill="#000000"
-          fontSize="52"
-          fontFamily="Geist Mono, monospace"
-          fontWeight="700"
-        >
-          612K
-        </text>
-        <text
-          x={centerX + 65}
-          y={centerY - 25}
-          textAnchor="start"
-          fill="#34D399"
-          fontSize="13"
-          fontFamily="Geist Mono, monospace"
-          fontWeight="500"
-        >
-          +0.9%
-        </text>
-        <text
-          x={centerX}
-          y={centerY + 20}
-          textAnchor="middle"
-          fill="#64748B"
-          fontSize="13"
-          fontFamily="Inter, sans-serif"
-        >
-          Unique Risks Conditions
-        </text>
-      </svg>
+      {/* Severity buses: line weight is the share of open findings */}
+      {severities.map((sev, i) => {
+        const count = open?.bySeverity[sev.key] ?? 0;
+        const y = outY(i);
+        const live = Boolean(open && count);
+        const weight = live ? 1.5 + 9 * (count / open!.total) : 1;
+        const x0 = CX + 92;
+        const routeX = 690 - i * 12;
+        return (
+          <g key={sev.key}>
+            <motion.path
+              d={`M ${x0} ${CY} H ${routeX} V ${y} H 850`}
+              fill="none"
+              stroke={live ? `hsl(${sev.color})` : line}
+              strokeWidth={weight}
+              strokeDasharray={live ? undefined : "4 5"}
+              strokeLinejoin="miter"
+              {...draw(i + 5)}
+            />
+            <rect x={850} y={y - 19} width={142} height={38} fill={live ? `hsl(${sev.color} / 0.1)` : "hsl(var(--card))"} stroke={live ? `hsl(${sev.color})` : line} />
+            <text x={862} y={y + 5} fontSize={15} fill={live ? ink : muted} fontFamily="Archivo Variable, sans-serif" fontWeight={500}>
+              {sev.label}
+            </text>
+            <text x={980} y={y + 5} fontSize={14} textAnchor="end" fill={live ? ink : muted} fontFamily="Martian Mono Variable, monospace" fontWeight={600}>
+              {open ? count : "–"}
+            </text>
+          </g>
+        );
+      })}
+    </svg>
+  );
+};
+
+/**
+ * The same exposure as rows, for phones: scaled to a phone's width the diagram's labels shrink to about 5px.
+ * Unchecked categories and empty severities stay dashed, as on the drawing.
+ */
+export const FlowList = ({ className }: { className?: string }) => {
+  const { data } = useExposureSummary();
+  const scanned = Boolean(data?.assets.total);
+  const open = scanned ? data!.openFindings : undefined;
+  const checked = new Set(data?.checkedCategories ?? []);
+  const row = "flex items-center justify-between gap-3 rounded-sm border px-3 py-2 text-[13px]";
+
+  return (
+    <div className={cn("space-y-4", className)}>
+      <div className="flex items-baseline gap-2 border-b pb-3">
+        <span className="font-display text-3xl font-extrabold tabular-nums">{open ? open.total : "–"}</span>
+        <span className="label-caps text-muted-foreground">{open ? "Open findings" : "Not scanned yet"}</span>
+      </div>
+      <section aria-label="Open findings by scan category">
+        <h3 className="label-caps mb-2 text-muted-foreground">By category</h3>
+        <ul className="space-y-1.5">
+          {allSources.map((s) => {
+            const on = checked.has(s.key);
+            return (
+              <li key={s.key} className={cn(row, on ? "border-line-strong" : "border-dashed text-muted-foreground")}>
+                <span>{s.name}</span>
+                <span className="font-mono">{!on ? "off" : open ? open.byCategory[s.key] ?? 0 : "–"}</span>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+      <section aria-label="Open findings by severity">
+        <h3 className="label-caps mb-2 text-muted-foreground">By severity</h3>
+        <ul className="space-y-1.5">
+          {severities.map((sev) => {
+            const count = open?.bySeverity[sev.key] ?? 0;
+            const live = Boolean(open && count);
+            return (
+              <li key={sev.key} className={cn(row, live ? "border-line-strong" : "border-dashed text-muted-foreground")}>
+                <span className="flex items-center gap-2">
+                  <span aria-hidden className="h-1.5 w-1.5 shrink-0" style={{ background: live ? `hsl(${sev.color})` : "hsl(var(--line-strong))" }} />
+                  {sev.label}
+                </span>
+                <span className="font-mono">{open ? count : "–"}</span>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
     </div>
   );
 };

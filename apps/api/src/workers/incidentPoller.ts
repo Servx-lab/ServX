@@ -82,10 +82,10 @@ async function fetchRenderFailedDeploys(token: string): Promise<any[]> {
 }
 
 function normalizeRenderStatus(raw: string): string {
-  if (['build_failed', 'update_failed', 'pre_deploy_failed', 'canceled'].includes(raw)) return 'ERROR';
+  if (['build_failed', 'update_failed', 'pre_deploy_failed'].includes(raw)) return 'ERROR';
   if (['build_in_progress', 'update_in_progress', 'pre_deploy_in_progress'].includes(raw)) return 'BUILDING';
   if (raw === 'live') return 'READY';
-  if (raw === 'deactivated') return 'CANCELED';
+  if (raw === 'deactivated' || raw === 'canceled') return 'CANCELED';
   if (raw === 'created') return 'QUEUED';
   return raw.toUpperCase();
 }

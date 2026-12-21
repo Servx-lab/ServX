@@ -1,7 +1,6 @@
 import type { Response, NextFunction } from 'express';
 import { AuthError, ValidationError } from '@servx/errors';
 import * as profileService from './service';
-import { sendOTPEmailService } from '../../core/services/emailService';
 import { v2 as cloudinary } from 'cloudinary';
 
 cloudinary.config({
@@ -76,76 +75,6 @@ export async function updateProfile(req: any, res: Response, next: NextFunction)
       name: updated.display_name || '',
       email: updated.email || '',
       avatarUrl: updated.avatar_url || '',
-    });
-  } catch (err) {
-    next(err);
-  }
-}
-
-export async function sendEmailOTP(req: any, res: Response, next: NextFunction) {
-  try {
-    const { email } = req.body;
-    const id = req.user.id;
-
-    if (!email || typeof email !== 'string') {
-      throw new ValidationError('Valid email is required', { email: 'Valid email is required' });
-    }
-
-    const normalizedEmail = email.trim().toLowerCase();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
-      throw new ValidationError('Invalid email format', { email: 'Invalid email format' });
-    }
-
-    // Check if email is already used by another user
-    const { data: existing, error } = await profileService.supabaseAdmin
-        .from('user_profiles')
-        .select('id')
-        .eq('email', normalizedEmail)
-        .maybeSingle();
-
-    if (existing && existing.id !== id) {
-      return res.status(409).json({ message: 'This email is already in use' });
-    }
-
-    const otp = profileService.generateOTP();
-    profileService.saveOtp(id, normalizedEmail, otp);
-
-    await sendOTPEmailService(normalizedEmail, otp);
-
-    res.json({ message: 'OTP sent to your email' });
-  } catch (err) {
-    next(err);
-  }
-}
-
-export async function verifyEmail(req: any, res: Response, next: NextFunction) {
-  try {
-    const { email, otp } = req.body;
-    const id = req.user.id;
-
-    if (!email || !otp) {
-      throw new ValidationError('Email and OTP are required', { email, otp });
-    }
-
-    const normalizedEmail = email.trim().toLowerCase();
-    const isValid = profileService.verifyAndDeleteOtp(id, normalizedEmail, String(otp));
-
-    if (!isValid) {
-      return res.status(400).json({ message: 'Invalid or expired OTP' });
-    }
-
-    const { error } = await profileService.supabaseAdmin
-        .from('user_profiles')
-        .update({ email: normalizedEmail })
-        .eq('id', id);
-
-    if (error) {
-      throw new AuthError('Failed to update email');
-    }
-
-    res.json({
-      message: 'Email verified successfully',
-      email: normalizedEmail,
     });
   } catch (err) {
     next(err);

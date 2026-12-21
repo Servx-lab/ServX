@@ -25,7 +25,7 @@ When a user updates their profile in `ProfileSettings.tsx`, it triggers `supabas
 
 ### Key Columns
 - `user_uuid`: Links to `auth.users(id)`.
-- `device_fingerprint`: A unique hash identifying the hardware/browser.
+- `device_fingerprint`: A random id stored in the browser.
 - `device_name`: Human-readable name (e.g., "MacBook Pro - Chrome").
 - `status`: Enum (`PENDING`, `APPROVED`, `DENIED`). Determines if the device is allowed to access sensitive infrastructure.
 - `is_main_device`: Boolean flagging the primary trusted device.

@@ -23,7 +23,7 @@ export interface ProfilePhotoProps {
   /** Used for fallback initials when the image is missing or fails to load. */
   label?: string | null;
   className?: string;
-  /** Extra classes for the initials fallback (overrides default gradient when set). */
+  /** Extra classes for the initials fallback (overrides the default ink-on-film look when set). */
   fallbackClassName?: string;
 }
 
@@ -46,9 +46,8 @@ export function ProfilePhoto({
     return (
       <div
         className={cn(
-          "flex shrink-0 items-center justify-center rounded-full text-xs font-bold",
-          fallbackClassName ??
-            "bg-gradient-to-br from-primary to-accent text-primary-foreground",
+          "flex shrink-0 items-center justify-center rounded-sm font-mono text-[11px] font-medium",
+          fallbackClassName ?? "border bg-background text-muted-foreground",
           className
         )}
       >
@@ -61,7 +60,7 @@ export function ProfilePhoto({
     <img
       src={src!}
       alt={alt}
-      className={cn("shrink-0 rounded-full object-cover", className)}
+      className={cn("shrink-0 rounded-sm border object-cover", className)}
       referrerPolicy="no-referrer"
       loading="lazy"
       decoding="async"

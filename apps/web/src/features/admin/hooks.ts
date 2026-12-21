@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/contexts/AuthContext';
 import { 
+  getMyAdminRole,
   getAdminList, 
   inviteAdmin, 
   revokeAdmin, 
@@ -10,6 +11,20 @@ import {
   approveDeviceApi
 } from './api';
 import { toast } from 'sonner';
+
+export const useMyAdminRole = () => {
+  const { user } = useAuth();
+
+  return useQuery({
+    queryKey: ['admin-me'],
+    queryFn: getMyAdminRole,
+    enabled: !!user,
+    retry: (failureCount, error: any) => {
+      if (error.response?.status === 401 || error.response?.status === 403) return false;
+      return failureCount < 3;
+    }
+  });
+};
 
 export const useAdminList = () => {
   const { user } = useAuth();

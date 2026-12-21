@@ -5,7 +5,7 @@ import { HOSTING_PROVIDERS } from '@servx/config';
 import type { UserConnectionProvider } from '@servx/types';
 
 import * as svc from './service';
-import { getEffectivePermissions } from '../admin/service';
+import { canSeeConnection, getTeamGrant, resolveConnectionOwner } from '../admin/service';
 import { ForbiddenError } from '@servx/errors';
 
 
@@ -68,38 +68,23 @@ export async function listConnections(
 ): Promise<void> {
   try {
     const uid = req.user.uid;
-    const perms = await getEffectivePermissions(uid, uid);
+    const own = await svc.getUserConnections(uid);
 
-    const connections = await svc.getUserConnections(uid);
-    
-    // Filter by category toggles first
-    let filtered = connections;
-    
-    if (!perms.global.canAccessHosting && !perms.global.canAccessDatabases && !perms.global.isFullControl) {
-      res.json([]);
-      return;
-    }
+    // Teammates also see what a team owner shared with them, and nothing else of theirs
+    const grant = await getTeamGrant(uid);
+    const shared = grant
+      ? (await svc.getUserConnections(grant.ownerId))
+          .filter((c) =>
+            canSeeConnection(
+              grant.permissions,
+              c._id,
+              HOSTING_PROVIDERS[c.provider.toLowerCase()] != null ? 'hosting' : 'database'
+            )
+          )
+          .map((c) => ({ ...c, shared: true }))
+      : [];
 
-    filtered = connections.filter(c => {
-      const isHosting = HOSTING_PROVIDERS[c.provider.toLowerCase()] != null;
-      const isDb = !isHosting; // Assuming anything not hosting is DB for simplicity here
-
-      if (isHosting && !perms.global.canAccessHosting) return false;
-      if (isDb && !perms.global.canAccessDatabases) return false;
-
-      // Then filter by granular allow lists if they exist
-      if (perms.granularAllow) {
-        if (isHosting && perms.granularAllow.serverIds) {
-          return perms.granularAllow.serverIds.includes(c._id);
-        }
-        if (isDb && perms.granularAllow.databaseIds) {
-          return perms.granularAllow.databaseIds.includes(c._id);
-        }
-      }
-
-      return true;
-    });
-
+    const filtered = [...own, ...shared];
     res.json(filtered);
   } catch (err) {
     next(err);
@@ -181,7 +166,17 @@ export async function getHostingConnectionsList(
     if (!HOSTING_PROVIDERS[providerKey]) {
       throw new ValidationError(`Unknown hosting provider: ${providerKey}`);
     }
-    const accounts = await svc.getHostingProviderAccountsList(req.user.uid, providerKey);
+    const uid = req.user.uid;
+    const accounts = await svc.getHostingProviderAccountsList(uid, providerKey);
+    const grant = await getTeamGrant(uid);
+    if (grant) {
+      const theirs = await svc.getHostingProviderAccountsList(grant.ownerId, providerKey);
+      accounts.push(
+        ...theirs
+          .filter((a) => canSeeConnection(grant.permissions, a.connectionId, 'hosting'))
+          .map((a) => ({ ...a, shared: true }))
+      );
+    }
     res.json({ connected: accounts.length > 0, accounts });
   } catch (err) {
     next(err);
@@ -201,7 +196,8 @@ export async function getHostingStatus(
     }
     const forceRefresh = req.query.refresh === 'true';
     const connectionId = getSingleParam(req.query.connectionId as string | string[] | undefined);
-    const result = await svc.getHostingProviderStatus(req.user.uid, providerKey, forceRefresh, connectionId);
+    const ownerUid = await resolveConnectionOwner(req.user.uid, connectionId, 'hosting');
+    const result = await svc.getHostingProviderStatus(ownerUid, providerKey, forceRefresh, connectionId);
     // svc.getHostingProviderStatus handles cache internal to service, 
     // but we can infer MISS if the service logs a fetch. 
     // For now, we mark as HIT if it returns promptly and contains data, 
@@ -240,7 +236,8 @@ export async function getHostingServiceLogs(
     const providerKey = getSingleParam(req.params.provider as string | string[] | undefined).toLowerCase();
     const serviceId = getSingleParam(req.params.serviceId as string | string[] | undefined);
     const connectionId = getSingleParam(req.query.connectionId as string | string[] | undefined);
-    const logs = await svc.getHostingLogs(req.user.uid, providerKey, serviceId, connectionId);
+    const ownerUid = await resolveConnectionOwner(req.user.uid, connectionId, 'hosting');
+    const logs = await svc.getHostingLogs(ownerUid, providerKey, serviceId, connectionId);
     res.json({ logs });
   } catch (err) {
     next(err);

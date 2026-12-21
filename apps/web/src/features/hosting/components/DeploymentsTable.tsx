@@ -1,105 +1,103 @@
-import React from 'react';
-import { Zap, ArrowRight, GitBranch, Activity } from 'lucide-react';
-import { Badge } from '@/components/ui/badge';
-import { motion } from 'framer-motion';
-import { DeploymentItem } from '../types';
+import React, { useState } from 'react';
+import { ArrowRight, GitBranch, Activity } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import { Panel, Status } from '@/components/drawing';
+import { Button } from '@/components/ui/button';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { DeploymentItem } from '../types';
+import type { StateTone } from './HostingCharts';
 
 interface DeploymentsTableProps {
   deployments: DeploymentItem[];
   timeAgo: (ts: number) => string;
-  getStateColor: (state: string) => string;
+  getStateTone: (state: string) => StateTone;
 }
 
 export const DeploymentsTable: React.FC<DeploymentsTableProps> = ({
   deployments,
   timeAgo,
-  getStateColor
+  getStateTone
 }) => {
   const navigate = useNavigate();
+  const [showAll, setShowAll] = useState(false);
 
   return (
-    <div className="bg-white border border-gray-200 rounded-xl overflow-hidden flex flex-col shadow-sm">
-      <div className="p-5 border-b border-gray-200 flex items-center justify-between">
-        <h4 className="text-sm font-semibold text-black flex items-center gap-2">
-          <Zap size={14} className="text-yellow-500" /> Recent Deployments
-        </h4>
-        <button className="text-xs text-gray-500 hover:text-black transition-colors flex items-center gap-1">
-          Show all <ArrowRight size={12} />
-        </button>
-      </div>
-      <div className="flex-1 overflow-auto max-h-[400px]">
-        <table className="w-full text-left text-sm">
-          <thead className="text-[10px] uppercase tracking-widest text-gray-400 bg-gray-50">
-            <tr>
-              <th className="px-5 py-3 font-medium">Deployment</th>
-              <th className="px-5 py-3 font-medium">Commit</th>
-              <th className="px-5 py-3 font-medium">Created</th>
-              <th className="px-5 py-3 font-medium text-right">State</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-gray-100">
-            {deployments.length === 0 ? (
-              <tr>
-                <td colSpan={4} className="px-5 py-8 text-center text-xs text-gray-400">No deployments found</td>
-              </tr>
-            ) : deployments.slice(0, 4).map(dep => (
-              <tr key={dep.id} className="hover:bg-gray-50 transition-colors group">
-                <td className="px-5 py-3">
-                  <div className="flex items-center gap-2">
-                    <span className="font-medium text-black truncate max-w-[120px]">{dep.name}</span>
-                  </div>
-                </td>
-                <td className="px-5 py-3 text-gray-500 text-xs">
+    <Panel
+      title="Recent Deployments"
+      bodyClassName="p-0"
+      actions={
+        deployments.length > 4 ? (
+          <Button variant="link" size="sm" className="h-auto px-0 py-0.5" onClick={() => setShowAll(!showAll)}>
+            {showAll ? 'Show fewer' : `Show all ${deployments.length}`}
+          </Button>
+        ) : undefined
+      }
+    >
+      <Table>
+        <TableHeader>
+          <TableRow className="hover:bg-transparent">
+            <TableHead className="px-4">Deployment</TableHead>
+            <TableHead>Commit</TableHead>
+            <TableHead>Created</TableHead>
+            <TableHead className="px-4 text-right">State</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {deployments.length === 0 ? (
+            <TableRow className="hover:bg-transparent">
+              <TableCell colSpan={4} className="py-8 text-center text-sm text-muted-foreground">No deployments found</TableCell>
+            </TableRow>
+          ) : deployments.slice(0, showAll ? undefined : 4).map(dep => {
+            const tone = getStateTone(dep.state);
+            return (
+              <TableRow key={dep.id}>
+                <TableCell className="px-4">
+                  <span className="block max-w-[200px] truncate font-medium">{dep.name}</span>
+                </TableCell>
+                <TableCell className="font-mono text-[12px] text-muted-foreground">
                   {dep.commit ? (
-                    <div className="flex items-center gap-1 truncate max-w-[100px]">
-                      <GitBranch size={10} className="text-gray-400 flex-shrink-0" /> <span className="truncate">{dep.commit}</span>
-                    </div>
+                    <span className="flex max-w-[140px] items-center gap-1">
+                      <GitBranch className="h-3 w-3 shrink-0" aria-hidden />
+                      <span className="truncate">{dep.commit}</span>
+                    </span>
                   ) : '-'}
-                </td>
-                <td className="px-5 py-3 text-gray-500 text-xs">{timeAgo(dep.created)}</td>
-                <td className="px-5 py-3 text-right">
-                  <div className="flex items-center justify-end gap-3">
-                    {(() => {
-                      const s = (dep.state || '').toUpperCase();
-                      const isFailed = ['ERROR', 'FAILED', 'CRASHED', 'DOWN', 'UNHEALTHY'].includes(s) || s.includes('FAIL') || s.includes('ERR');
-                      return isFailed && (
-                      <motion.button
+                </TableCell>
+                <TableCell className="whitespace-nowrap font-mono text-[12px] text-muted-foreground">{timeAgo(dep.created)}</TableCell>
+                <TableCell className="px-4">
+                  <div className="flex items-center justify-end gap-2">
+                    {tone === 'redline' && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="h-7 gap-1.5 border-redline/50 px-2 text-[12px] text-redline hover:border-redline hover:bg-redline/10 hover:text-redline"
                         onClick={() => navigate(`/auto-medic?deploymentId=${dep.id}`)}
-                        title="Run Auto-Medic"
-                        animate={{
-                          boxShadow: [
-                            "0 0 0 0 rgba(239, 68, 68, 0)",
-                            "0 0 0 4px rgba(239, 68, 68, 0.3)",
-                            "0 0 0 8px rgba(239, 68, 68, 0)"
-                          ]
-                        }}
-                        transition={{
-                          duration: 2,
-                          repeat: Infinity,
-                          ease: "easeInOut"
-                        }}
-                        className="w-7 h-7 rounded-full bg-white border border-red-500 flex items-center justify-center text-red-500 hover:bg-red-50 transition-colors"
+                        title="Open in Auto-Medic"
                       >
-                        <Activity size={12} />
-                      </motion.button>
-                      );
-                    })()}
-                    <Badge variant="outline" className={`text-[10px] ${getStateColor(dep.state)}`}>{dep.state}</Badge>
+                        <Activity className="h-3 w-3" />
+                        Auto-Medic
+                      </Button>
+                    )}
+                    <Status tone={tone}>{dep.state}</Status>
                     {dep.url ? (
-                      <a href={dep.url} target="_blank" rel="noopener noreferrer" className="text-gray-400 hover:text-black transition-colors">
+                      <a
+                        href={dep.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="grid h-7 w-7 place-items-center rounded-sm text-muted-foreground transition-colors duration-150 hover:bg-accent hover:text-foreground"
+                        aria-label={`Open ${dep.name} deployment`}
+                      >
                         <ArrowRight size={14} />
                       </a>
                     ) : (
-                      <span className="w-3.5" />
+                      <span className="w-7" />
                     )}
                   </div>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </div>
+                </TableCell>
+              </TableRow>
+            );
+          })}
+        </TableBody>
+      </Table>
+    </Panel>
   );
 };

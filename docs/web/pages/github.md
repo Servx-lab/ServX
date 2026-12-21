@@ -10,7 +10,7 @@ The central hub for GitHub orchestration. It surfaces connected repositories, ac
 - `GET /api/github/status` — Validates active OAuth connection status.
 - `GET /api/github/repos` — Retrieves the authenticated user's repository list.
 - `GET /api/github/repos/:owner/:repo/details` — Fetches granular repository metadata.
-- `POST /api/github/collaborator/role` — Mutates collaborator access controls.
+- `GET /api/github/repos/:owner/:repo/collaborators` — Lists who can access the repository. Changes are made on GitHub.
 
 For backend implementation details, see [api/domain-github.md](../../api/domain-github.md).
 

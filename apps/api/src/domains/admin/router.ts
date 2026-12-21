@@ -1,7 +1,9 @@
 import { Router } from 'express';
 
-import isAdmin from '../../core/middleware/isAdmin';
+import requireAuth from '../../core/middleware/requireAuth';
+import isAdmin, { requireRole } from '../../core/middleware/isAdmin';
 import {
+  getMyRole,
   inviteAdmin,
   listAdmins,
   revokeAdmin,
@@ -12,13 +14,17 @@ import {
 
 const router = Router();
 
-router.use(isAdmin);
+const ownerOnly = requireRole('owner');
 
-router.post('/invite', inviteAdmin);
+router.use(requireAuth, isAdmin);
+
+router.get('/me', getMyRole);
 router.get('/list', listAdmins);
-router.delete('/revoke/:id', revokeAdmin);
 router.get('/permissions/:userId', getPermissions);
-router.post('/permissions/update', updatePermissions);
-router.get('/resources', getResources);
+
+router.post('/invite', ownerOnly, inviteAdmin);
+router.delete('/revoke/:id', ownerOnly, revokeAdmin);
+router.post('/permissions/update', ownerOnly, updatePermissions);
+router.get('/resources', ownerOnly, getResources);
 
 export default router;

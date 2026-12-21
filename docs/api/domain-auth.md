@@ -5,16 +5,12 @@
 
 | Method | Path | Auth | Description |
 |--------|------|------|-------------|
-| GET | `/api/auth/github/url` | `requireAuth` | Generates OAuth authorization URL for GitHub. |
-| GET | `/api/auth/github` | `requireAuth` | Triggers a 302 redirect to the GitHub OAuth authorization flow. |
-| GET | `/api/auth/github/callback` | — | Handles OAuth callback, storing encrypted tokens in the Supabase `github_vault`. |
-| POST | `/api/auth/sync` | `requireAuth` | Syncs authenticated identity to the `user_profiles` table and enforces zero-trust device authorization. |
+| POST | `/api/auth/sync` | `requireSession` | Registers the calling device, then syncs the identity to `user_profiles` and stores GitHub tokens encrypted in `github_vault`. |
 | POST | `/api/auth/github/disconnect` | `requireAuth` | Revokes GitHub access and purges tokens from the `github_vault`. |
-| GET | `/api/auth/users/search` | — | Look up user by email from `user_profiles` (fall back to Supabase Admin API). |
-| GET | `/api/auth/users/list` | — | Retrieves a paginated list of users from `user_profiles` or Supabase Admin API. |
 
-> [!NOTE]  
-> The `/users/search` endpoint on the **auth** router serves distinct identity resolution logic compared to **`/api/users/search`** (which handles localized Mongo-based admin searches) — see [domain-users.md](./domain-users.md).
+`/sync` answers `202` with `device_setup_required` (no approved device yet) or `device_pending_approval`, and `403` with `device_denied`. Nothing is synced until the device is approved — see [domain-devices.md](./domain-devices.md).
+
+GitHub sign-in runs through Supabase Auth, not this API.
 
 ## Services
 

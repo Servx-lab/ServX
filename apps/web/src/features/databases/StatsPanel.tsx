@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
-import { Activity, Server, Clock, HardDrive, Database } from 'lucide-react';
+import { Activity } from 'lucide-react';
+import { cn } from '@/lib/utils';
 import { getStats } from './api';
 
 interface StatsPanelProps {
@@ -9,6 +10,7 @@ interface StatsPanelProps {
 export function StatsPanel({ connectionId }: StatsPanelProps) {
   const [stats, setStats] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     let mounted = true;
@@ -18,9 +20,11 @@ export function StatsPanel({ connectionId }: StatsPanelProps) {
         const { stats: resStats } = await getStats(connectionId);
         if (mounted) {
           setStats(resStats);
+          setFailed(false);
         }
       } catch (err) {
         console.error('Failed to fetch stats', err);
+        if (mounted) setFailed(true);
       } finally {
         if (mounted) {
           setLoading(false);
@@ -39,13 +43,22 @@ export function StatsPanel({ connectionId }: StatsPanelProps) {
 
   if (loading && !stats) {
     return (
-      <div className="flex items-center gap-3 px-4 py-2 border-b border-border/50 text-xs text-muted-foreground animate-pulse">
-        <Activity className="w-3 h-3" /> Fetching server metrics...
+      <div className="flex items-center gap-2 border-b px-4 py-2.5 text-[13px] text-muted-foreground" role="status">
+        <Activity className="h-3.5 w-3.5" aria-hidden /> Fetching server metrics…
       </div>
     );
   }
 
-  if (!stats) return null;
+  if (!stats) {
+    return (
+      <div className="border-b px-4 py-2.5 text-[13px] text-muted-foreground">Could not load server metrics.</div>
+    );
+  }
+
+  // Firebase and Supabase only return a note: there are no numbers to call live
+  const hasNumbers = [stats.uptime, stats.totalConnections, stats.memoryUsedBytes, stats.storageUsedBytes, stats.queryCount].some(
+    (v) => v !== undefined && v !== null
+  );
 
   const formatUptime = (seconds?: number) => {
     if (!seconds) return '-';
@@ -62,59 +75,38 @@ export function StatsPanel({ connectionId }: StatsPanelProps) {
     return parseFloat((bytes / Math.pow(1024, i)).toFixed(2)) + ' ' + sizes[i];
   };
 
+  const metrics: { label: string; value: string; title: string }[] = [];
+  if (stats.version) metrics.push({ label: 'Version', value: stats.version, title: 'Database Version' });
+  if (stats.uptime !== undefined) metrics.push({ label: 'Uptime', value: formatUptime(stats.uptime), title: 'Server Uptime' });
+  if (stats.totalConnections !== undefined) metrics.push({ label: 'Connections', value: String(stats.totalConnections), title: 'Active Connections' });
+  if (stats.memoryUsedBytes !== undefined || stats.storageUsedBytes !== undefined) {
+    metrics.push({
+      label: stats.memoryUsedBytes ? 'Memory' : 'Storage',
+      value: formatBytes(stats.memoryUsedBytes || stats.storageUsedBytes),
+      title: 'Storage / Memory Used',
+    });
+  }
+  if (stats.queryCount !== undefined) metrics.push({ label: 'Queries', value: stats.queryCount.toLocaleString(), title: 'Queries Processed' });
+
   return (
-    <div className="flex flex-wrap items-center gap-6 px-4 py-2 border-b border-border/50 text-xs bg-muted/20">
-      {/* Live Indicator */}
-      <div className="flex items-center gap-2 font-medium">
-        <span className="relative flex h-2 w-2">
-          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
-          <span className="relative inline-flex rounded-full h-2 w-2 bg-green-500"></span>
+    <div className="flex flex-wrap items-center gap-x-6 gap-y-2 border-b bg-secondary/40 px-4 py-2.5">
+      {hasNumbers && (
+        <span className="flex items-center gap-2 text-[13px] font-medium">
+          <span aria-hidden className={cn('h-2 w-2', failed ? 'bg-hold-mark' : 'bg-approved')} />
+          {failed ? 'Last refresh failed' : 'Server metrics'}
         </span>
-        Live Metrics
-      </div>
-
-      <div className="w-px h-4 bg-border"></div>
-
-      {stats.version && (
-        <div className="flex items-center gap-1.5 text-muted-foreground" title="Database Version">
-          <Server className="w-3.5 h-3.5 opacity-70" />
-          {stats.version}
-        </div>
       )}
 
-      {stats.uptime !== undefined && (
-        <div className="flex items-center gap-1.5 text-muted-foreground" title="Server Uptime">
-          <Clock className="w-3.5 h-3.5 opacity-70" />
-          {formatUptime(stats.uptime)}
-        </div>
-      )}
-
-      {stats.totalConnections !== undefined && (
-        <div className="flex items-center gap-1.5 text-muted-foreground" title="Active Connections">
-          <Activity className="w-3.5 h-3.5 opacity-70" />
-          {stats.totalConnections} conns
-        </div>
-      )}
-
-      {(stats.memoryUsedBytes !== undefined || stats.storageUsedBytes !== undefined) && (
-        <div className="flex items-center gap-1.5 text-muted-foreground" title="Storage / Memory Used">
-          <HardDrive className="w-3.5 h-3.5 opacity-70" />
-          {formatBytes(stats.memoryUsedBytes || stats.storageUsedBytes)}
-        </div>
-      )}
-      
-      {stats.queryCount !== undefined && (
-        <div className="flex items-center gap-1.5 text-muted-foreground" title="Queries Processed">
-          <Database className="w-3.5 h-3.5 opacity-70" />
-          {stats.queryCount.toLocaleString()} queries
-        </div>
-      )}
+      {metrics.map((m) => (
+        <span key={m.label} className="flex items-baseline gap-2" title={m.title}>
+          <span className="label-caps text-muted-foreground">{m.label}</span>
+          <span className="font-mono text-[12px]">{m.value}</span>
+        </span>
+      ))}
 
       {/* Show extra note if this provider doesn't have live numeric stats */}
       {stats.extra?.note && (
-        <div className="flex items-center gap-1.5 text-muted-foreground italic ml-auto">
-          {stats.extra.note}
-        </div>
+        <span className="ml-auto text-[13px] text-muted-foreground">{stats.extra.note}</span>
       )}
     </div>
   );

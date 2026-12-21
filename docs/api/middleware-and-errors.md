@@ -4,8 +4,9 @@
 
 | Middleware | File Path | Core Behavior |
 |------------|-----------|---------------|
-| `requireAuth` | `src/core/middleware/requireAuth.ts` | Cryptographically verifies Supabase JWTs, caches validations in-memory to reduce latency, and strictly enforces global DEFCON lockdown invalidations. Hydrates `req.user`. |
-| `isAdmin` | `src/core/middleware/isAdmin.ts` | Enforces administrative access by cross-referencing the verified Supabase JWT against the MongoDB `Admin` collection or `ADMIN_EMAIL` environment variable. |
+| `requireAuth` | `src/core/middleware/requireAuth.ts` | Cryptographically verifies Supabase JWTs, caches validations in-memory to reduce latency, and strictly enforces global DEFCON lockdown invalidations. Hydrates `req.user`. Also requires an approved device ([domain-devices.md](./domain-devices.md)). |
+| `requireSession` | `src/core/middleware/requireAuth.ts` | Same, without the device check. Only for routes a new device needs to get approved. |
+| `isAdmin`, `requireRole(...)` | `src/core/middleware/isAdmin.ts` | Use after `requireAuth`. Checks the team role in the MongoDB `Admin` collection; an address in `ADMIN_EMAIL` without a record counts as an owner. |
 | `requireAdminOrBootstrap` | `src/core/middleware/requireAdminOrBootstrap.ts` | Requires administrative privileges, but seamlessly permits initial team bootstrapping if zero admin records exist in the database. |
 | `requireRepoEditorOrAdmin` | `src/core/middleware/requireRepoEditorOrAdmin.ts` | Validates granular repository-level access controls for specific Git resources. |
 

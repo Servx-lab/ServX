@@ -123,6 +123,8 @@ export interface ConnectionListItem {
 	createdAt: string;
 	isActive: boolean;
 	lastTestedAt?: string;
+	/** A team owner's connection shared with this user: read only for them */
+	shared?: boolean;
 }
 
 export interface ConnectionResponse {

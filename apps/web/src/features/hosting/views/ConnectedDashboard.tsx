@@ -1,8 +1,10 @@
-import { RefreshCw, Trash2, ExternalLink, Activity, Globe, Shield, Clock, Box, Zap, Key, AlertCircle } from 'lucide-react';
+import { RefreshCw, Unplug, ExternalLink, Clock } from 'lucide-react';
+import { HoldToConfirm } from '@/components/vendor/arc/hold-to-confirm';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
+import { Figure, Panel, Status } from '@/components/drawing';
+import { cn } from '@/lib/utils';
 import { ProviderConfig, ProviderUser, ServiceItem, DeploymentItem } from '../types';
-import { HostingCharts } from '../components/HostingCharts';
+import { HostingCharts, type StateTone } from '../components/HostingCharts';
 import { ServicesTable } from '../components/ServicesTable';
 import { DeploymentsTable } from '../components/DeploymentsTable';
 import { CriticalFailuresSection } from '../components/CriticalFailuresSection';
@@ -17,7 +19,7 @@ interface ConnectedDashboardProps {
   onRefresh: () => void;
   onDisconnect: () => void;
   timeAgo: (ts: number) => string;
-  getStateColor: (state: string) => string;
+  getStateTone: (state: string) => StateTone;
   accounts?: any[];
   selectedAccountId?: string;
   activeAccountError?: string | null;
@@ -33,44 +35,48 @@ export const ConnectedDashboard: React.FC<ConnectedDashboardProps> = ({
   onRefresh,
   onDisconnect,
   timeAgo,
-  getStateColor,
+  getStateTone,
   accounts,
   selectedAccountId,
   activeAccountError,
 }) => {
-  const readyCount = [...services, ...deployments].filter(i => {
-    const s = (('state' in i ? (i as DeploymentItem).state : (i as ServiceItem).status) || '').toUpperCase();
-    return ['READY', 'ACTIVE', 'RUNNING', 'LIVE', 'DEPLOYED'].includes(s) || s.includes('SUCC');
-  }).length;
-  
-  const errorCount = [...services, ...deployments].filter(i => {
-    const s = (('state' in i ? (i as DeploymentItem).state : (i as ServiceItem).status) || '').toUpperCase();
-    return ['ERROR', 'FAILED', 'CRASHED'].includes(s) || s.includes('FAIL') || s.includes('ERR');
-  }).length;
+  const isReady = (s: string) => ['READY', 'ACTIVE', 'RUNNING', 'LIVE', 'DEPLOYED'].includes(s) || s.includes('SUCC');
+  const isFailed = (s: string) => ['ERROR', 'FAILED', 'CRASHED'].includes(s) || s.includes('FAIL') || s.includes('ERR');
+  // Services and deploys are counted apart, so no figure adds two different things together
+  const serviceStates = services.map((s) => (s.status || '').toUpperCase());
+  const deployStates = deployments.map((d) => (d.state || '').toUpperCase());
+  const servicesFailing = serviceStates.filter(isFailed).length;
+  const deploysReady = deployStates.filter(isReady).length;
+  const deploysFailed = deployStates.filter(isFailed).length;
 
-  // Process timeline data for charts (sorted ascending by date so time runs left -> right)
-  const timelineMap: Record<string, { date: string; count: number; timestamp: number }> = {};
-  deployments.forEach(d => {
-    const createdDate = new Date(d.created);
-    const dStr = createdDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-    const dayTimestamp = new Date(createdDate.getFullYear(), createdDate.getMonth(), createdDate.getDate()).getTime();
-    if (!timelineMap[dStr]) {
-      timelineMap[dStr] = { date: dStr, count: 1, timestamp: dayTimestamp };
-    } else {
-      timelineMap[dStr].count += 1;
-    }
+  // Providers return only the latest deploys, not a time window. So the chart buckets exactly those, by week,
+  // from the oldest one to this week with empty weeks drawn: the axis is real time and its total is the tile's.
+  const WEEK = 7 * 24 * 60 * 60 * 1000;
+  const weekStart = (t: number) => {
+    const d = new Date(t);
+    d.setHours(0, 0, 0, 0);
+    d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+    return d.getTime();
+  };
+  const deployTimes = deployments.map((d) => new Date(d.created).getTime()).filter(Number.isFinite);
+  const thisWeek = weekStart(Date.now());
+  const weeksBack = (t: number) => Math.round((thisWeek - weekStart(t)) / WEEK);
+  // shortcut: older deploys fold into the first of 26 weeks; switch to monthly buckets if that ever matters
+  const weeks = deployTimes.length ? Math.min(26, weeksBack(Math.min(...deployTimes)) + 1) : 0;
+  const deploymentTimeline = Array.from({ length: weeks }, (_, i) => {
+    const start = thisWeek - (weeks - 1 - i) * WEEK;
+    return { date: new Date(start).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }), count: 0 };
   });
-  const deploymentTimeline = Object.values(timelineMap)
-    .sort((a, b) => a.timestamp - b.timestamp)
-    .slice(-7)
-    .map(({ date, count }) => ({ date, count }));
+  deployTimes.forEach((t) => {
+    deploymentTimeline[Math.max(0, weeks - 1 - weeksBack(t))].count += 1;
+  });
 
   const statusMap: Record<string, number> = {};
   services.forEach(s => {
     const stat = (s.status || 'unknown').toUpperCase();
     statusMap[stat] = (statusMap[stat] || 0) + 1;
   });
-  const serviceStatusData = Object.entries(statusMap).map(([name, value]) => ({ name, value }));
+  const serviceStatusData = Object.entries(statusMap).map(([name, value]) => ({ name, value, tone: getStateTone(name) }));
 
   const activeAccount = accounts?.find(a => a.connectionId === selectedAccountId || a._id === selectedAccountId);
   const customAvatar = activeAccount?.avatarUrl;
@@ -79,115 +85,97 @@ export const ConnectedDashboard: React.FC<ConnectedDashboardProps> = ({
       resolvedAvatarUrl = `https://vercel.com/api/www/avatar/${resolvedAvatarUrl}?s=120`;
   }
 
+  const accountLabel =
+    accounts && accounts.find(a => a.connectionId === selectedAccountId)?.alias !== 'Default'
+      ? accounts.find(a => a.connectionId === selectedAccountId)?.alias
+      : (providerUser?.name || config.label);
+
+  const stats = [
+    { label: 'Services', value: services.length, alert: false },
+    { label: 'Services failing', value: servicesFailing, alert: servicesFailing > 0 },
+    { label: 'Latest deploys', value: deployments.length, alert: false },
+    { label: 'Deploys failed', value: deploysFailed, alert: deploysFailed > 0 },
+  ];
+
   return (
-    <div className="relative overflow-hidden rounded-xl border border-gray-200 bg-white animate-in fade-in slide-in-from-bottom-2 duration-500">
-      <div className="absolute top-0 right-0 p-8 opacity-[0.03] pointer-events-none">{config.logo}</div>
-
-      <div className="flex flex-col h-full">
-        {/* Header Bar */}
-        <div className="p-6 flex flex-col md:flex-row md:items-center justify-between gap-4 flex-wrap">
-          <div className="flex items-center gap-4">
-            <div className="relative h-12 w-12 shrink-0">
-              <div className="w-full h-full rounded-xl bg-white border border-gray-200 shadow-sm flex items-center justify-center overflow-hidden">
-                {resolvedAvatarUrl ? (
-                  <img src={resolvedAvatarUrl} alt="Avatar" className="w-full h-full object-cover" />
-                ) : config.logoSmall}
-              </div>
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h3 className="text-lg font-bold text-black">
-                   {accounts && accounts.find(a => a.connectionId === selectedAccountId)?.alias !== 'Default' 
-                     ? accounts.find(a => a.connectionId === selectedAccountId)?.alias 
-                     : (providerUser?.name || config.label)}
-                </h3>
-                {activeAccountError ? (
-                  <Badge variant="outline" className="text-[10px] bg-red-50 text-red-600 border-red-200 font-medium animate-pulse">API Error</Badge>
-                ) : (
-                  <Badge variant="outline" className="text-[10px] bg-green-50 text-green-600 border-green-200 font-medium">Connected</Badge>
-                )}
-              </div>
-              <p className="text-xs text-gray-500">{providerUser?.email || `Monitoring ${config.label} resources`}</p>
-            </div>
+    <div className="space-y-5">
+      {/* Account bar */}
+      <Panel bodyClassName="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+        <div className="flex min-w-0 items-center gap-3">
+          <div className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-sm border bg-background [&>svg]:h-5 [&>svg]:w-5">
+            {resolvedAvatarUrl ? (
+              <img src={resolvedAvatarUrl} alt="Avatar" className="h-full w-full object-cover" />
+            ) : config.logoSmall}
           </div>
-
-          <div className="flex items-center gap-2 flex-wrap">
-            
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={onRefresh}
-              disabled={refreshing || disconnecting}
-              className="h-9 px-3 border-gray-200 text-gray-600 hover:bg-gray-100 hover:text-black transition-all flex items-center gap-1.5"
-            >
-              <RefreshCw size={14} className={refreshing ? "animate-spin text-gray-400" : "text-gray-400"} />
-              <span className="hidden sm:inline">{refreshing ? 'Refreshing...' : 'Force Refresh'}</span>
-            </Button>
-
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={onDisconnect}
-              disabled={disconnecting}
-              className="h-9 px-3 border-red-100 text-red-500 hover:bg-red-50 hover:text-red-600 transition-all"
-            >
-              <Trash2 size={14} className="mr-2" />
-              Disconnect
-            </Button>
-
-            {config.consoleUrl && (
-              <a href={config.consoleUrl} target="_blank" rel="noopener noreferrer">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="h-9 px-3 border-gray-200 text-gray-600 hover:bg-gray-100 hover:text-black transition-all flex items-center gap-1.5"
-                >
-                  <ExternalLink size={14} className="text-gray-400" />
-                  <span>{config.label} Console</span>
-                </Button>
-              </a>
-            )}
-
-
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="truncate text-[15px] font-semibold leading-tight">{accountLabel}</h2>
+              {activeAccountError ? (
+                <Status tone="redline">API error</Status>
+              ) : (
+                <Status tone="approved">Connected</Status>
+              )}
+            </div>
+            <p className="truncate text-[13px] text-muted-foreground">{providerUser?.email || `Monitoring ${config.label} resources`}</p>
           </div>
         </div>
 
-        {/* Status Dashboard Area */}
-        <div className="p-8 flex-1 flex flex-col">
-          {activeAccountError ? (
-            <div className="flex-1 flex flex-col items-center justify-center p-8 text-center animate-in fade-in slide-in-from-bottom-4 duration-500">
-              <div className="w-16 h-16 bg-red-50 text-red-500 rounded-2xl flex items-center justify-center mb-4">
-                <AlertCircle size={32} />
-              </div>
-              <h4 className="text-lg font-bold text-gray-900 mb-2">Connection Failed</h4>
-              <p className="text-sm text-gray-500 max-w-md mx-auto mb-6">
-                We couldn't fetch data from {config.label}. The provider returned the following error:
-              </p>
-              <div className="px-4 py-3 bg-red-50/50 border border-red-100 rounded-lg text-red-600 text-sm font-mono text-left w-full max-w-lg mb-8 shadow-sm">
-                {activeAccountError}
-              </div>
-              <p className="text-xs text-gray-400 max-w-sm">
-                Try forcing a refresh or check your API key permissions. If the API key is expired, please disconnect and reconnect.
-              </p>
-            </div>
-          ) : (
-            <div className="space-y-8 animate-in fade-in duration-700">
-              {/* Quick Stats */}
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                {[
-                  { label: 'Active Services', value: services.length, icon: Box, color: 'text-blue-500', bg: 'bg-blue-50' },
-                  { label: 'Total Deploys', value: deployments.length, icon: Zap, color: 'text-yellow-500', bg: 'bg-yellow-50' },
-                  { label: 'Healthy Nodes', value: readyCount, icon: Activity, color: 'text-green-500', bg: 'bg-green-50' },
-              { label: 'Uptime Score', value: '100%', icon: Shield, color: 'text-purple-500', bg: 'bg-purple-50' },
-            ].map((stat, i) => (
-              <div key={i} className="p-4 rounded-xl bg-white flex items-center gap-4">
-                <div className={`w-10 h-10 rounded-lg ${stat.bg} ${stat.color} flex items-center justify-center`}>
-                  <stat.icon size={20} />
-                </div>
-                <div>
-                  <p className="text-[10px] text-gray-400 uppercase tracking-widest font-medium">{stat.label}</p>
-                  <p className="text-xl font-bold text-black leading-tight">{stat.value}</p>
-                </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={onRefresh}
+            disabled={refreshing || disconnecting}
+            aria-label="Force refresh"
+          >
+            <RefreshCw className={refreshing ? 'animate-spin' : undefined} />
+            <span className="hidden sm:inline">{refreshing ? 'Refreshing…' : 'Force Refresh'}</span>
+          </Button>
+
+          {config.consoleUrl && (
+            <Button asChild variant="outline" size="sm">
+              <a href={config.consoleUrl} target="_blank" rel="noopener noreferrer">
+                <ExternalLink />
+                <span>{config.label} Console</span>
+              </a>
+            </Button>
+          )}
+
+          {/* A teammate cannot disconnect an account a team owner shared with them */}
+          {!activeAccount?.shared && (
+            // Held, not clicked: the account it removes is the one on screen.
+            <HoldToConfirm
+              label="Hold to disconnect"
+              confirmedLabel="Disconnecting"
+              tone="danger"
+              icon={<Unplug strokeWidth={1.75} />}
+              confirmed={disconnecting}
+              onConfirm={onDisconnect}
+            />
+          )}
+        </div>
+      </Panel>
+
+      {activeAccountError ? (
+        <Panel title="Connection failed" description={`We couldn't fetch data from ${config.label}. The provider returned the following error:`}>
+          <div role="alert" className="rounded-sm border border-redline/50 bg-redline/10 p-3 font-mono text-[12px] text-redline break-words">
+            {activeAccountError}
+          </div>
+          <p className="mt-3 text-[13px] text-muted-foreground">
+            Try forcing a refresh or check your API key permissions. If the API key is expired, please disconnect and reconnect.
+          </p>
+        </Panel>
+      ) : (
+        <>
+          {/* Quick stats: one ruled schedule, hairlines between cells */}
+          <div className="grid grid-cols-2 gap-px overflow-hidden rounded-md border bg-border md:grid-cols-4">
+            {stats.map((stat) => (
+              <div key={stat.label} className="bg-card px-4 py-3">
+                <p className="label-caps text-muted-foreground">{stat.label}</p>
+                <Figure
+                  value={stat.value}
+                  className={cn('mt-1 block font-mono text-2xl font-semibold', stat.alert && 'text-redline')}
+                />
               </div>
             ))}
           </div>
@@ -195,58 +183,33 @@ export const ConnectedDashboard: React.FC<ConnectedDashboardProps> = ({
           <HostingCharts 
             deploymentTimeline={deploymentTimeline}
             serviceStatusData={serviceStatusData}
-            readyCount={readyCount}
-            errorCount={errorCount}
-            totalResources={services.length + deployments.length}
+            deploysReady={deploysReady}
+            deploysFailed={deploysFailed}
+            deploysTotal={deployments.length}
           />
 
-          {/* Core Infrastructure & Failures Layout */}
-          <div className="space-y-8">
-            {/* Top Row: Services (Full Width) */}
-            <div className="w-full min-w-0">
-              <ServicesTable 
-                  services={services}
-                  providerKey={config.key}
-                  connectionId={selectedAccountId || ''}
-                  supportsEnvManager={['vercel', 'render'].includes(config.key)}
-                  timeAgo={timeAgo}
-                  getStateColor={getStateColor}
-              />
-            </div>
+          <ServicesTable 
+              services={services}
+              providerKey={config.key}
+              connectionId={selectedAccountId || ''}
+              supportsEnvManager={['vercel', 'render'].includes(config.key)}
+              timeAgo={timeAgo}
+              getStateTone={getStateTone}
+          />
 
-            {/* Middle Row: Recent Deployments (Full Width) */}
-            <div className="w-full min-w-0">
-              <DeploymentsTable 
-                  deployments={deployments}
-                  timeAgo={timeAgo}
-                  getStateColor={getStateColor}
-              />
-            </div>
+          <DeploymentsTable 
+              deployments={deployments}
+              timeAgo={timeAgo}
+              getStateTone={getStateTone}
+          />
 
-            {/* Bottom Row: Incident Records */}
-            <div className="w-full min-w-0">
-              <CriticalFailuresSection 
-                  timeAgo={timeAgo}
-                  getStateColor={getStateColor}
-              />
-            </div>
-          </div>
-          </div>
-          )}
-        </div>
+          <CriticalFailuresSection timeAgo={timeAgo} />
+        </>
+      )}
 
-        {/* Footer info */}
-        <div className="px-8 py-4 flex items-center justify-between">
-          <div className="flex items-center gap-4">
-            <div className="flex items-center gap-1.5 text-[10px] text-gray-400">
-              <Clock size={12} /> Last synced: Just now
-            </div>
-            <div className="flex items-center gap-1.5 text-[10px] text-gray-400">
-              <Globe size={12} /> Real-time monitoring active
-            </div>
-          </div>
-        </div>
-      </div>
+      <p className="flex items-center gap-1.5 text-[12px] text-muted-foreground">
+        <Clock className="h-3 w-3" /> Can be up to 5 minutes old. The refresh button fetches the latest.
+      </p>
     </div>
   );
 };

@@ -1,20 +1,8 @@
 import type { Request, Response, NextFunction } from 'express';
-import crypto from 'crypto';
 import { supabaseAdmin } from '../../utils/supabaseAdmin';
 import { auditEmitter } from '../operations/auditEmitter';
 import { syncDeploymentIncidents } from '../connections/service';
-
-/**
- * Verifies the Render webhook signature.
- */
-function verifyRenderSignature(req: Request, secret: string): boolean {
-  const signature = req.headers['webhook-signature'] as string;
-  if (!signature) return false;
-  const hmac = crypto.createHmac('sha256', secret);
-  hmac.update(JSON.stringify(req.body));
-  const expected = hmac.digest('hex');
-  return crypto.timingSafeEqual(Buffer.from(signature), Buffer.from(expected));
-}
+import { findSigningConnection, getRenderDeployId, isSignedByRender } from './providerWebhooks';
 
 /**
  * POST /api/webhooks/render/deploy
@@ -31,8 +19,7 @@ export async function handleRenderDeployWebhook(
     
     console.log(`[Webhook:Render] Received event: ${eventType}`);
 
-    // Only process deploy_ended or deploy_failed events
-    if (!['deploy_ended', 'deploy_failed'].includes(eventType)) {
+    if (eventType !== 'deploy_ended') {
       res.status(200).json({ received: true, skipped: true });
       return;
     }
@@ -43,58 +30,27 @@ export async function handleRenderDeployWebhook(
       return;
     }
 
-    // For deploy_ended, only process if status is 'failed'
-    if (eventType === 'deploy_ended' && deployData.status !== 'failed') {
+    if (deployData.status !== 'failed') {
       res.status(200).json({ received: true, skipped: true, reason: 'not_failed' });
       return;
     }
 
-    const serviceId = deployData.service?.id || deployData.serviceId;
-    const deployId = deployData.id;
-    const serviceName = deployData.service?.name || 'Unknown Service';
+    const serviceName = deployData.serviceName || 'Unknown Service';
 
-    if (!serviceId || !deployId) {
-      console.warn('[Webhook:Render] Missing service or deploy ID in payload');
+    if (!deployData.id) {
+      console.warn('[Webhook:Render] Missing event ID in payload');
       res.status(200).json({ received: true, error: 'missing_ids' });
       return;
     }
 
-    // Look up which connection owns this service by checking hosting_vault
-    const { data: connections } = await supabaseAdmin
-      .from('hosting_vault')
-      .select('id, user_id, encrypted_config, iv')
-      .eq('provider', 'Render');
-
-    if (!connections || connections.length === 0) {
-      console.warn('[Webhook:Render] No Render connections found in vault');
-      res.status(200).json({ received: true, error: 'no_connections' });
+    const matchedConnection = await findSigningConnection(req, 'Render', isSignedByRender);
+    if (!matchedConnection) {
+      console.warn('[Webhook:Render] Rejected: no connection matches the signature');
+      res.status(401).json({ error: 'invalid_signature' });
       return;
     }
 
-    // Verify signature against each connection's webhook secret
-    let matchedConnection: { id: string; user_id: string } | null = null;
-    for (const conn of connections) {
-      try {
-        const { decrypt } = require('@servx/crypto');
-        let rawConfig = conn.encrypted_config;
-        if (conn.iv) {
-          rawConfig = decrypt({ iv: conn.iv, content: conn.encrypted_config });
-        }
-        const parsedConfig = JSON.parse(rawConfig);
-        const webhookSecret = parsedConfig.webhookSecret;
-        if (webhookSecret && verifyRenderSignature(req, webhookSecret)) {
-          matchedConnection = conn;
-          break;
-        }
-      } catch (err) {
-        console.warn(`[Webhook:Render] Error decrypting config for conn ${conn.id}`);
-      }
-    }
-
-    if (!matchedConnection) {
-      console.warn('[Webhook:Render] Could not verify webhook signature, processing anyway');
-      matchedConnection = connections[0];
-    }
+    const deployId = await getRenderDeployId(deployData.id, matchedConnection.token);
 
     // Build the deployment failure record
     const failedDeployment = {
@@ -102,7 +58,7 @@ export async function handleRenderDeployWebhook(
       name: serviceName,
       state: 'ERROR',
       created: Date.now(),
-      commit: deployData.commit?.message || null,
+      commit: null,
     };
 
     // Sync to incidents table

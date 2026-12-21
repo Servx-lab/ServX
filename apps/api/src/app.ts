@@ -5,6 +5,7 @@ import cors from 'cors';
 
 import { isAppError } from '@servx/errors';
 import errorHandler from './core/middleware/errorHandler';
+import requireAuth from './core/middleware/requireAuth';
 
 import authRouter from './domains/auth/router';
 import githubRouter from './domains/github/router';
@@ -32,41 +33,45 @@ import internalRouter from './domains/internal/router';
 export function createApp(): Express {
   const app = express();
 
-  app.use(
-    cors({
-      origin(origin, callback) {
-        // Parse FRONTEND_URL as a comma-separated list
-        const envOrigins = process.env.FRONTEND_URL 
-          ? process.env.FRONTEND_URL.split(',').map(o => o.trim()) 
-          : [];
+  // Customer sites poll this from their own domains, so it must accept any origin.
+  const publicCors = cors({ origin: '*' });
+  const consoleCors = cors({
+    origin(origin, callback) {
+      // Parse FRONTEND_URL as a comma-separated list
+      const envOrigins = process.env.FRONTEND_URL 
+        ? process.env.FRONTEND_URL.split(',').map(o => o.trim()) 
+        : [];
 
-        const allowedOrigins = [
-          ...envOrigins,
-          'https://servx.vercel.app',
-          'http://localhost:8080',
-          'http://localhost:8083',
-          'http://localhost:5173',
-        ].filter(Boolean);
+      const allowedOrigins = [
+        ...envOrigins,
+        'https://servx.vercel.app',
+        'http://localhost:8080',
+        'http://localhost:8083',
+        'http://localhost:5173',
+      ].filter(Boolean);
 
-        if (!origin) {
-          callback(null, true);
-          return;
-        }
-
-        // Check if origin is explicitly allowed or matches a Vercel preview domain
-        const isAllowed = allowedOrigins.includes(origin) || 
-                         (origin.endsWith('.vercel.app') && process.env.NODE_ENV !== 'production');
-
-        if (!isAllowed && process.env.NODE_ENV === 'production') {
-          console.warn(`[CORS] Blocked request from unauthorized origin: ${origin}`);
-          callback(new Error('The CORS policy for this site does not allow access from the specified Origin.'));
-          return;
-        }
-
+      if (!origin) {
         callback(null, true);
-      },
-      credentials: true,
-    })
+        return;
+      }
+
+      // Check if origin is explicitly allowed or matches a Vercel preview domain
+      const isAllowed = allowedOrigins.includes(origin) || 
+                       (origin.endsWith('.vercel.app') && process.env.NODE_ENV !== 'production');
+
+      if (!isAllowed && process.env.NODE_ENV === 'production') {
+        console.warn(`[CORS] Blocked request from unauthorized origin: ${origin}`);
+        callback(new Error('The CORS policy for this site does not allow access from the specified Origin.'));
+        return;
+      }
+
+      callback(null, true);
+    },
+    credentials: true,
+  });
+
+  app.use((req, res, next) =>
+    (req.path.startsWith('/api/repositories/sdk/') ? publicCors : consoleCors)(req, res, next)
   );
 
   app.use(express.json({
@@ -77,7 +82,8 @@ export function createApp(): Express {
   }));
 
   app.use((req, _res, next) => {
-    console.log(`[${new Date().toISOString()}] ${req.method} ${req.url}`);
+    // req.path, not req.url: event streams carry the session token in the query
+    console.log(`[${new Date().toISOString()}] ${req.method} ${req.path}`);
     next();
   });
 
@@ -126,7 +132,6 @@ export function registerApiRoutes(app: Express): void {
   app.use('/api/github', githubRouter);
   app.use('/api/db', databasesRouter);
   app.use('/api/connections', connectionsRouter);
-  app.use('/api/oauth', hostingRouter);
   app.use('/api/hosting', hostingRouter);
   app.use('/api', gmailRouter);
   app.use('/api/admin', adminRouter);
@@ -142,7 +147,7 @@ export function registerApiRoutes(app: Express): void {
   app.use('/api/devices', devicesRouter);
   app.use('/api/exposure', exposureRouter);
   // TDD SSE Endpoints
-  app.get('/api/v1/medic/stream', streamController);
+  app.get('/api/v1/medic/stream', requireAuth, streamController);
 
   app.use('/api/attack-paths', attackPathsRouter);
   app.use('/api/internal/attack-paths', attackPathsInternalRouter);

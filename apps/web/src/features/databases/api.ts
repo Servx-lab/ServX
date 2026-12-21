@@ -4,8 +4,6 @@ import type {
   ConnectionListItem,
   ConnectionResponse,
   DbInfo,
-  FirebaseUser,
-  FirebaseUserListResponse,
   DatabaseType,
 } from './types';
 
@@ -58,25 +56,5 @@ export async function testConnection(payload: { connectionId?: string; provider?
 
 export async function getStats(connectionId: string): Promise<{ stats: any }> {
   const res = await apiClient.get(`/db/stats?connectionId=${connectionId}`);
-  return res.data;
-}
-
-export async function listFirebaseUsers(
-  connectionId?: string,
-  limit = 100,
-): Promise<FirebaseUserListResponse> {
-  const params = new URLSearchParams({ limit: String(limit) });
-  if (connectionId) params.set('connectionId', connectionId);
-  const res = await apiClient.get(`/auth/users/list?${params}`);
-  return res.data;
-}
-
-export async function searchFirebaseUser(
-  email: string,
-  connectionId?: string,
-): Promise<FirebaseUser> {
-  const params = new URLSearchParams({ email });
-  if (connectionId) params.set('connectionId', connectionId);
-  const res = await apiClient.get(`/auth/users/search?${params}`);
   return res.data;
 }

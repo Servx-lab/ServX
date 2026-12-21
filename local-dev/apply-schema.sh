@@ -21,7 +21,6 @@ echo "=========================================================="
 SQL_FILES=(
     "$REPO_ROOT/supabase/migration-supabase-profiles.sql"
     "$REPO_ROOT/supabase/migration-supabase-devices.sql"
-    "$REPO_ROOT/supabase/migration-supabase-devices-lockdown.sql"
     "$REPO_ROOT/supabase/migration-supabase-exposure.sql"
     "$REPO_ROOT/supabase/migration-supabase-auto-medic.sql"
     "$REPO_ROOT/supabase/migration-supabase-performance-indexes.sql"
@@ -30,6 +29,7 @@ SQL_FILES=(
     "$REPO_ROOT/docs/features/access-management/migration-supabase.sql"
     "$REPO_ROOT/local-dev/schema.sql"
     "$REPO_ROOT/apps/api/supabase-schema-update.sql"
+    "$REPO_ROOT/supabase/migration-supabase-access-lockdown.sql"
     "$REPO_ROOT/local-dev/seed.sql"
 )
 

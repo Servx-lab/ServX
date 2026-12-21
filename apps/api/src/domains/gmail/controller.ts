@@ -1,6 +1,6 @@
 import type { Request, Response, NextFunction } from 'express';
 
-import { AuthError } from '@servx/errors';
+import { AuthError, ValidationError } from '@servx/errors';
 import { FRONTEND_URL } from '@servx/config';
 
 import * as gmailService from './service';
@@ -9,36 +9,44 @@ import type { GmailStatusResponse } from './types';
 
 
 export function getGoogleAuthUrl(req: any, res: Response): void {
-  const url = gmailService.getAuthUrl(req.user.uid);
+  const url = gmailService.getAuthUrl();
   res.json({ url });
 }
 
-export async function handleGoogleCallback(req: Request, res: Response): Promise<void> {
-  const { code, state, error } = req.query as {
-    code?: string;
-    state?: string;
-    error?: string;
-  };
+/**
+ * Google redirects here without our auth token, so nothing is linked yet. The Emails page
+ * checks that it started this request, then finishes it signed in through connectGmail.
+ */
+export function handleGoogleCallback(req: Request, res: Response): void {
+  const { code, state, error } = req.query as Record<string, string | undefined>;
 
-  if (error) {
-    res.redirect(`${FRONTEND_URL}/emails?error=oauth_failed`);
+  if (error || !code || !state) {
+    res.redirect(`${FRONTEND_URL}/emails?gmail_error=${error ? 'oauth_failed' : 'missing_code_or_state'}`);
     return;
   }
 
-  if (!code || !state) {
-    res.redirect(`${FRONTEND_URL}/emails?error=missing_code_or_state`);
-    return;
-  }
+  // Not named "code": supabase-js treats that as its own sign-in redirect
+  res.redirect(`${FRONTEND_URL}/emails?${new URLSearchParams({ google_code: code, google_state: state })}`);
+}
 
+export async function connectGmail(req: any, res: Response, next: NextFunction): Promise<void> {
   try {
-    await gmailService.handleOAuthCallback(code, state);
-    res.redirect(`${FRONTEND_URL}/emails?success=true`);
+    const { code } = req.body;
+    if (!code || typeof code !== 'string') throw new ValidationError('code is required');
+
+    await gmailService.connectGmail(code, req.user.uid);
+    res.json({ connected: true });
   } catch (err) {
-    if ((err as Error).message === 'no_refresh_token') {
-      res.redirect(`${FRONTEND_URL}/emails?error=no_refresh_token`);
+    const message = (err as Error).message || '';
+    if (message === 'no_refresh_token') {
+      next(new ValidationError('Google did not grant offline access. Remove ServX from your Google account permissions, then connect again.'));
       return;
     }
-    res.redirect(`${FRONTEND_URL}/emails?error=callback_failed`);
+    if (message.includes('invalid_grant')) {
+      next(new ValidationError('The Google sign-in expired. Connect again.'));
+      return;
+    }
+    next(err);
   }
 }
 

@@ -25,8 +25,12 @@ export default {
     },
     extend: {
       fontFamily: {
-        sans: ["Inter", "sans-serif"],
-        mono: ["Geist Mono", "monospace"],
+        sans: ['"Archivo Variable"', "Archivo", "ui-sans-serif", "system-ui", "sans-serif"],
+        display: ['"Archivo Variable"', "Archivo", "ui-sans-serif", "system-ui", "sans-serif"],
+        mono: ['"Martian Mono Variable"', "ui-monospace", "SFMono-Regular", "Menlo", "monospace"],
+      },
+      fontSize: {
+        "2xs": ["0.6875rem", { lineHeight: "1rem" }],
       },
       colors: {
         border: "hsl(var(--border))",
@@ -62,6 +66,13 @@ export default {
           DEFAULT: "hsl(var(--card))",
           foreground: "hsl(var(--card-foreground))",
         },
+        "line-strong": "hsl(var(--line-strong))",
+        redline: "hsl(var(--redline))",
+        hold: "hsl(var(--hold))",
+        "hold-mark": "hsl(var(--hold-mark))",
+        approved: "hsl(var(--approved))",
+        note: "hsl(var(--note))",
+        highlight: "hsl(var(--highlight))",
         sidebar: {
           DEFAULT: "hsl(var(--sidebar-background))",
           foreground: "hsl(var(--sidebar-foreground))",
@@ -72,31 +83,14 @@ export default {
           border: "hsl(var(--sidebar-border))",
           ring: "hsl(var(--sidebar-ring))",
         },
-        cyber: {
-          blue: "#3B82F6",
-          "blue-glow": "#60A5FA",
-          red: "#EF4444",
-          "red-glow": "#F87171",
-          dark: "#0B0E14",
-        },
-        orizons: {
-          void: "#FFFFFF",
-          card: "#F8FAFC",
-          input: "#F1F5F9",
-          teal: "#3B82F6",
-          mint: "#10B981",
-          purple: "#EF4444",
-          yellow: "#F59E0B",
-          text: {
-            high: "#000000",
-            low: "#475569",
-          },
-        },
       },
       borderRadius: {
-        lg: "var(--radius)",
-        md: "calc(var(--radius) - 2px)",
-        sm: "calc(var(--radius) - 4px)",
+        lg: "calc(var(--radius) + 2px)",
+        md: "var(--radius)",
+        sm: "var(--radius)",
+      },
+      transitionTimingFunction: {
+        out: "cubic-bezier(0.16, 1, 0.3, 1)",
       },
       keyframes: {
         "accordion-down": {
@@ -107,29 +101,33 @@ export default {
           from: { height: "var(--radix-accordion-content-height)" },
           to: { height: "0" },
         },
-        "pulse-glow": {
-          "0%, 100%": { opacity: "0.6" },
-          "50%": { opacity: "1" },
-        },
         "flow-dash": {
           to: { strokeDashoffset: "-20" },
         },
-        "blast-edge-dash": {
-          "0%": { strokeDashoffset: "0" },
-          "100%": { strokeDashoffset: "-32" },
+        "draw-line": {
+          from: { strokeDashoffset: "var(--len, 400)" },
+          to: { strokeDashoffset: "0" },
         },
-        "fade-in": {
-          "0%": { opacity: "0", transform: "translateY(10px)" },
-          "100%": { opacity: "1", transform: "translateY(0)" },
+        "toast-in": {
+          from: { opacity: "0", transform: "translateY(16px) scale(0.97)", filter: "blur(2px)" },
+          to: { opacity: "1", transform: "translateY(0) scale(1)", filter: "blur(0)" },
+        },
+        "toast-out": {
+          to: { opacity: "0", transform: "translateY(16px) scale(0.97)", filter: "blur(2px)" },
+        },
+        "sheet-in": {
+          from: { opacity: "0", clipPath: "inset(0 0 100% 0)" },
+          to: { opacity: "1", clipPath: "inset(0 0 0 0)" },
         },
       },
       animation: {
         "accordion-down": "accordion-down 0.2s ease-out",
         "accordion-up": "accordion-up 0.2s ease-out",
-        "pulse-glow": "pulse-glow 2s ease-in-out infinite",
         "flow-dash": "flow-dash 1s linear infinite",
-        "blast-edge-dash": "blast-edge-dash 0.85s linear infinite",
-        "fade-in": "fade-in 0.5s ease-out forwards",
+        "draw-line": "draw-line 0.9s cubic-bezier(0.16, 1, 0.3, 1) both",
+        "sheet-in": "sheet-in 0.5s cubic-bezier(0.16, 1, 0.3, 1) both",
+        "toast-in": "toast-in 350ms cubic-bezier(0.22, 1, 0.36, 1) both",
+        "toast-out": "toast-out 250ms cubic-bezier(0.22, 1, 0.36, 1) both",
       },
     },
   },

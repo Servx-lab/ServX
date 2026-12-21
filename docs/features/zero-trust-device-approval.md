@@ -7,7 +7,7 @@ This document specifies the technical design, database schemas, backend routing 
 ## 1. Overview & Security Architecture
 Traditional session systems rely strictly on credentials (JWTs). If a token is compromised via XSS or session hijacking, malicious actors gain immediate access to connected repository secrets, database credentials, and production servers. 
 
-The **Zero-Trust Device Approval System** blocks this attack vector. Every login attempt must present a valid, hardware-locked browser fingerprint (`x-device-uuid`). Unrecognized devices are immediately intercepted, placed in a `PENDING` quarantine state, and require real-time approval from an existing authorized `Main Device` before the API allows dashboard access.
+The **Zero-Trust Device Approval System** blocks this attack vector. Every login attempt must present a valid, per-browser device id (`x-device-uuid`). Unrecognized devices are immediately intercepted, placed in a `PENDING` quarantine state, and require real-time approval from an existing authorized `Main Device` before the API allows dashboard access.
 
 ```mermaid
 sequenceDiagram
@@ -19,7 +19,7 @@ sequenceDiagram
     participant MainBrowser as Approved Main Device
 
     User->>NewBrowser: Log In (Username/Password)
-    NewBrowser->>NewBrowser: Generates Canvas Fingerprint (SHA-256)
+    NewBrowser->>NewBrowser: Creates a random device id
     NewBrowser->>API: POST /api/auth/sync [Attaches x-device-uuid]
     API->>API: Validates JWT & checks user_devices
     Note over API: Device is UNRECOGNIZED
@@ -58,18 +58,18 @@ Persists device profiles and authorization statuses securely in Supabase.
 *   **Constraints:** Compound key `UNIQUE(user_uuid, device_fingerprint)` guarantees that a single system signature cannot register multiple profiles under the same account.
 *   **Indices:** Compound index `idx_user_devices_user_fingerprint` created on `(user_uuid, device_fingerprint)` for microsecond Express validation latency.
 *   **Row Level Security (RLS) Isolation:**
-    *   `SELECT / INSERT / UPDATE` access is limited strictly to `auth.uid() = user_uuid` to ensure users cannot view or manipulate device mappings for other accounts.
+    *   Only the API (service role) may read or write the table (`migration-supabase-access-lockdown.sql`). With direct access, an unapproved device could approve itself or copy the main device's id.
 
 ---
 
 ### Phase 2: Device Fingerprinting & Auth Middleware
 Intercepts the standard Express sync-login flows using custom Axios headers and backend database checks.
-*   **Frontend Axios Interceptor:** In [apiClient.ts](file:///C:/vs/servx/apps/web/src/lib/apiClient.ts), an interceptor calls `getDeviceUUID()` (canvas text-baseline overlay signature combined with browser characteristics) and dynamically injects the resulting SHA-256 fingerprint into the `x-device-uuid` HTTP header for all outbound requests.
+*   **Frontend Axios Interceptor:** In [apiClient.ts](file:///C:/vs/servx/apps/web/src/lib/apiClient.ts), an interceptor calls `getDeviceUUID()` (a random id kept in `localStorage`) and injects it into the `x-device-uuid` HTTP header for all outbound requests.
 *   **Backend Auth Interceptor (`POST /api/auth/sync`):**
     *   In [controller.ts](file:///C:/vs/servx/apps/api/src/domains/auth/controller.ts), the handler extracts `x-device-uuid` from headers.
     *   If absent: throws a `400` validation error.
     *   If device does not exist:
-        *   Checks database count. If it is the user's first device, it auto-registers it as `'APPROVED'` and sets `is_main_device: true` to prevent initial onboarding lockouts (bootstrapping).
+        *   Checks database count. If it is the user's first device, the API answers `device_setup_required` and the user sets it as the main device.
         *   If it is a subsequent device, it registers the device in a `'PENDING'` state, dispatches an SSE alert, and returns a `403` status with the code `device_pending_approval`.
     *   If device exists as `'PENDING'`: Updates activity timestamps, dispatches an SSE alert, and blocks access with `403 device_pending_approval`.
     *   If device exists as `'DENIED'`: Returns a `403` status with the code `device_denied`.

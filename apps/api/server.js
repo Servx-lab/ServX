@@ -30,7 +30,12 @@ async function startServer() {
     const host = '0.0.0.0';
     console.log(`📡 Attempting to listen on ${host}:${PORT}...`);
     
-    app.listen(PORT, host, async () => {
+    app.listen(PORT, host, async (err) => {
+      // Express 5 hands listen errors (e.g. EADDRINUSE) to this callback instead of throwing.
+      if (err) {
+        console.error(`❌ CRITICAL: Could not listen on ${host}:${PORT}:`, err.message);
+        process.exit(1);
+      }
       console.log(`✅ Server is LIVE at http://${host}:${PORT}`);
       console.log(`   Mode: ${process.env.NODE_ENV || 'development'}`);
 
