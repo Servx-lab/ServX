@@ -1,0 +1,71 @@
+/* The landing page's own colours. One tone covers the whole window at a time, and crossing into a
+   section that asks for another tone fades everything together, so text always sits on its own ground. */
+@property --l-bg { syntax: "<color>"; inherits: true; initial-value: #060b14; }
+@property --l-glow { syntax: "<color>"; inherits: true; initial-value: #0d2a3a; }
+@property --l-fg { syntax: "<color>"; inherits: true; initial-value: #eef4fa; }
+@property --l-muted { syntax: "<color>"; inherits: true; initial-value: #a3b4c8; }
+@property --l-line { syntax: "<color>"; inherits: true; initial-value: #22324a; }
+@property --l-accent { syntax: "<color>"; inherits: true; initial-value: #24d5de; }
+@property --l-panel { syntax: "<color>"; inherits: true; initial-value: #0c1524; }
+
+.landing {
+  --l-bg: #060b14;
+  --l-glow: #0d2a3a;
+  --l-fg: #eef4fa;
+  --l-muted: #a3b4c8;
+  --l-line: #22324a;
+  --l-accent: #24d5de;
+  --l-panel: #0c1524;
+  background: var(--l-bg);
+  color: var(--l-fg);
+  transition: --l-bg 0.7s, --l-glow 0.7s, --l-fg 0.7s, --l-muted 0.7s, --l-line 0.7s, --l-accent 0.7s, --l-panel 0.7s;
+}
+.landing[data-tone="day"] {
+  --l-bg: #e4ebf1;
+  --l-glow: #f8fbfd;
+  --l-fg: #0a1320;
+  --l-muted: #43536a;
+  --l-line: #b9c6d3;
+  --l-accent: #00646d;
+  --l-panel: #f4f8fb;
+}
+.landing[data-alarm="true"] {
+  --l-bg: #1a0305;
+  --l-glow: #6d0d12;
+  --l-fg: #fff1f0;
+  --l-muted: #f0b4b1;
+  --l-line: #6b2226;
+  --l-accent: #ff8078;
+  --l-panel: #2a070a;
+  transition-duration: 0.25s;
+}
+.landing :focus-visible { outline: 2px solid var(--l-accent); outline-offset: 3px; }
+
+.landing-glow {
+  background: radial-gradient(75vmax 60vmax at 72% 38%, var(--l-glow), transparent 70%);
+}
+.landing[data-alarm="true"] .landing-glow { animation: landing-siren 1.2s ease-in-out infinite; }
+@keyframes landing-siren { 50% { opacity: 0.35; } }
+
+.landing-display {
+  font-stretch: 125%;
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  line-height: 0.96;
+  text-wrap: balance;
+}
+
+/* The showcases are drawn light, with their own softer corners, whichever theme the visitor uses */
+.landing-demo {
+  --radius: 0.5rem;
+  --border: 220 13% 91%;
+  color: #111827;
+  color-scheme: light;
+}
+.landing-demo .font-mono { font-stretch: 75%; }
+.landing-demo[data-paused="true"] * { animation-play-state: paused !important; }
+
+@media (prefers-reduced-motion: reduce) {
+  .landing { transition: none; }
+  .landing-demo *, .landing[data-alarm="true"] .landing-glow { animation: none !important; }
+}

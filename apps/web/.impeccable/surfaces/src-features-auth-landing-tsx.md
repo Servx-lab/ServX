@@ -7,6 +7,8 @@ related_targets: ["src/components/DashboardLayout.tsx","src/features/auth/AuthPa
 
 # Landing page (/) and the console shell it introduces
 
+> 2026-12-23: at the owner's request the landing page left this direction for a cinematic one, with their console showcases and 3D models restored. See `docs/web/auth/landing.md`. The contract below still describes `/auth` and the console.
+
 Scope: Persuade mode for `/`; the same world carries `/auth` and every console route (Operate mode there: the world stays, the theatre does not).
 Audience: everyone who runs software in production (owner answer: "everyone"). Action: create a free account (GitHub, Google or email); secondary: read the source on GitHub.
 Proof on hand: the real product, real provider list, real scan tools. No testimonials, logos or numbers exist. Example data is labeled "Example".
