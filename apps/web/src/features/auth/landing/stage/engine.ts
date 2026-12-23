@@ -430,7 +430,9 @@ export class StageEngine {
       g[o + 3] += (q.slide - g[o + 3]) * ease(5);
     });
 
-    const away = this.reduced ? 0 : smooth(0.42, 0.78, Math.abs(offset)) * 0.8;
+    // The rack starts the page, often low in the window, so it only comes apart on its way out at the top
+    const off = id === "rack" ? -offset : Math.abs(offset);
+    const away = this.reduced ? 0 : smooth(0.42, 0.78, off) * 0.8;
     s.apart += (away - s.apart) * (this.reduced ? 1 : ease(away > s.apart ? 9 : 2.4));
     if (!this.reduced) s.angle += dt * cfg.turn * now.spin;
   }
