@@ -22,10 +22,10 @@ const TEAMMATES = [
 ];
 
 /** Access control from the original landing, with working locks */
-function Teammates() {
+export function Teammates() {
   const [locked, setLocked] = useState<string[]>(["frontend_intern"]);
   return (
-    <div className="mt-24 grid items-center gap-10 lg:mt-36 lg:grid-cols-12">
+    <Section id="teammates" tone="day" className="pt-0 md:pt-0 lg:pt-0" inner="landing-one grid items-center gap-10 lg:grid-cols-12">
       <Heading className="lg:col-span-5" enter="left" title="Lock out anyone in one click.">
         Give each teammate only the areas they need, and take them back the moment you have to. Try the locks.
       </Heading>
@@ -63,7 +63,7 @@ function Teammates() {
         </ul>
         <p className="mt-4 text-sm text-[color:var(--l-muted)]">Example data</p>
       </div>
-    </div>
+    </Section>
   );
 }
 
@@ -90,9 +90,9 @@ export function Access() {
     };
   }, [answer, stage]);
 
-  const device = "flex min-h-[300px] flex-col rounded-3xl border border-[color:var(--l-line)] bg-[color:var(--l-panel)] p-6 md:p-8";
+  const device = "landing-device flex min-h-[300px] flex-col rounded-3xl border border-[color:var(--l-line)] bg-[color:var(--l-panel)] p-6 md:p-8";
   return (
-    <Section id="access" tone="day">
+    <Section id="access" tone="day" inner="landing-vault">
       <div className="landing-swap grid items-center gap-4 lg:grid-cols-12">
         <Heading className="lg:col-span-6" title="A password alone does not get in.">
           A new device waits until your main device lets it through. Try it: answer the request, and watch the vault.
@@ -156,38 +156,41 @@ export function Access() {
           </div>
         </div>
       </div>
+    </Section>
+  );
+}
 
-      <Teammates />
-
-      <div id="source" className="mt-24 grid gap-10 lg:mt-36 lg:grid-cols-12">
-        <div className="lg:col-span-6">
-          <Heading title="Read every line.">
-            The ServX source is public. Check how your data is handled, and send improvements as pull requests.
-          </Heading>
-          <div className="mt-8 flex flex-wrap gap-3">
-            <a href={REPO} target="_blank" rel="noreferrer" className={primaryButton}>
-              <Github aria-hidden className="h-4 w-4" /> View the source
-            </a>
-            <a href={`${REPO}/blob/main/CONTRIBUTING.md`} target="_blank" rel="noreferrer" className={quietButton}>
-              <BookOpen aria-hidden className="h-4 w-4" /> How to contribute
-            </a>
-          </div>
+/** Where the code is, and what may be done with it */
+export function Source() {
+  return (
+    <Section id="source" tone="day" className="pt-0 md:pt-0 lg:pt-0" inner="landing-one grid items-center gap-10 lg:grid-cols-12">
+      <div className="lg:col-span-6">
+        <Heading title="Read every line.">
+          The ServX source is public. Check how your data is handled, and send improvements as pull requests.
+        </Heading>
+        <div className="mt-8 flex flex-wrap gap-3">
+          <a href={REPO} target="_blank" rel="noreferrer" className={primaryButton}>
+            <Github aria-hidden className="h-4 w-4" /> View the source
+          </a>
+          <a href={`${REPO}/blob/main/CONTRIBUTING.md`} target="_blank" rel="noreferrer" className={quietButton}>
+            <BookOpen aria-hidden className="h-4 w-4" /> How to contribute
+          </a>
         </div>
-        <dl className="self-end lg:col-span-6">
-          {[
-            ["ServX", "PolyForm Strict 1.0.0", "Read it and run it for noncommercial use."],
-            ["The SDKs", "MIT", "@servx/react and @servx/cli can go in any app, commercial or not."],
-          ].map(([what, licence, meaning]) => (
-            <div key={what} className="grid gap-x-6 gap-y-1 border-t border-[color:var(--l-line)] py-6 sm:grid-cols-[7rem_1fr]">
-              <dt className="text-[color:var(--l-muted)]">{what}</dt>
-              <dd>
-                <span className="block font-display text-xl font-bold tracking-tight">{licence}</span>
-                <span className="mt-1 block text-[color:var(--l-muted)]">{meaning}</span>
-              </dd>
-            </div>
-          ))}
-        </dl>
       </div>
+      <dl className="lg:col-span-6">
+        {[
+          ["ServX", "PolyForm Strict 1.0.0", "Read it and run it for noncommercial use."],
+          ["The SDKs", "MIT", "@servx/react and @servx/cli can go in any app, commercial or not."],
+        ].map(([what, licence, meaning]) => (
+          <div key={what} className="grid gap-x-6 gap-y-1 border-t border-[color:var(--l-line)] py-6 sm:grid-cols-[7rem_1fr]">
+            <dt className="text-[color:var(--l-muted)]">{what}</dt>
+            <dd>
+              <span className="block font-display text-xl font-bold tracking-tight">{licence}</span>
+              <span className="mt-1 block text-[color:var(--l-muted)]">{meaning}</span>
+            </dd>
+          </div>
+        ))}
+      </dl>
     </Section>
   );
 }

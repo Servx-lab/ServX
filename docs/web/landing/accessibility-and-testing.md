@@ -22,7 +22,7 @@ Calculated from the colour tokens. Text needs 4.5:1. The lowest value against gr
 
 | Tone | Text | Secondary text | Accent |
 |---|---:|---:|---:|
-| Night | 13.5 | 7.0 | 8.3 |
+| Night | 17.6 | 9.1 | 10.8 |
 | Day | 15.5 | 6.5 | 5.7 |
 | Lockdown | 11.1 | 6.9 | 5.0 |
 

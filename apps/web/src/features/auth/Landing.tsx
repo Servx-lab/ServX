@@ -3,10 +3,11 @@ import { useReducedMotion } from "framer-motion";
 import { Link, useNavigate } from "react-router-dom";
 import ServXLogo from "@/components/ServXLogo";
 import { useAuth } from "@/contexts/AuthContext";
-import { Access } from "./landing/Access";
+import { Access, Source, Teammates } from "./landing/Access";
 import { Closing } from "./landing/Closing";
 import { Dock } from "./landing/Dock";
 import { Hero } from "./landing/Hero";
+import { useMagnet } from "./landing/magnet";
 import { useOpening } from "./landing/opening";
 import { Steps } from "./landing/Steps";
 import {
@@ -29,6 +30,7 @@ function Page() {
   const lastY = useRef(0);
   const reduced = useReducedMotion();
   const opening = useOpening(stage);
+  useMagnet();
   const [lockdown, setLockdown] = useState(false);
   const [section, setSection] = useState("");
 
@@ -54,7 +56,7 @@ function Page() {
   useEffect(() => {
     const down = window.scrollY >= lastY.current;
     lastY.current = window.scrollY;
-    if (!section || reduced) return;
+    if (!section || section === "home" || reduced) return;
     const path = [
       { transform: "translateY(-30vh)", opacity: 0 },
       { opacity: 1, offset: 0.25 },
@@ -112,6 +114,8 @@ function Page() {
         <AttackPathScene />
         <Steps />
         <Access />
+        <Teammates />
+        <Source />
         <DeployScene />
         <Closing />
       </main>

@@ -5,11 +5,11 @@
 | Time | What happens |
 |---|---|
 | 0 s | A dark window. A script in `index.html` sets the colour before the app loads |
-| 0–0.85 s | S, e, r, v and X open one after another, lit from inside |
+| 0–0.85 s | S, e, r, v and X grow up from the line one after another, solid and filled |
 | 0.75–1.25 s | A bar of light crosses the name |
-| 1.1–2.1 s | Each letter comes apart into its slabs, which fly to the rack and stack up as one server |
-| 1.6 s | The header, headline and navigation start to come in |
-| 2.4 s | The opening is over. The switches beside the rack click on one by one |
+| 1.2–2.4 s | Each letter cracks, lit from inside, and crumbles. The pieces drop, tumble and stack up as one server |
+| 2 s | The header, headline and navigation start to come in |
+| 2.9 s | The opening is over. The switches beside the rack click on one by one |
 
 Times are set in `OPENING` in `stage/engine.ts`.
 
@@ -27,16 +27,16 @@ Scrolling, clicking, tapping or pressing a key skips it: the page's words come i
 
 ## How it works
 
-- `stage/word-outline.ts` holds the outlines of the five letters, taken from Archivo, the page's display font, at width 125 and weight 800. Each letter is cut into 8 to 11 slabs.
-- `stage/word.ts` turns the outlines into bevelled metal slabs. Each point stores two positions: in the letter, and in the server.
-- `fly()` in `stage/shaders.ts` moves each slab between the two on the graphics card.
+- `stage/word-outline.ts` holds the outlines of the five letters, taken from Archivo, the page's display font, at width 125 and weight 800. Each letter is stored as 8 to 11 rows.
+- `stage/word.ts` turns the outlines into bevelled letters. It makes each letter twice: whole, and as pieces with crooked edges that take its place the moment it cracks. Each point stores two positions: in the letter, and in the server.
+- `fly()` in `stage/shaders.ts` moves each piece between the two on the graphics card.
 - `opening.ts` decides whether to play it, listens for a skip and tells the page when to show its words.
 
 The finished server grows around its stacked sheets, which hides the change from one model to the other.
 
 ## Cost
 
-About 5 KB of compressed script together with the shuffled sides described in [page.md](./page.md). A first-time visitor waits about 1.6 seconds longer for the headline. That is the reason it is short and can be skipped.
+About 5 KB of compressed script together with the shuffled sides described in [page.md](./page.md). A first-time visitor waits about 2 seconds longer for the headline. That is the reason it is short and can be skipped.
 
 ## Checked
 

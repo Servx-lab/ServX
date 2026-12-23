@@ -3,6 +3,7 @@ import { useReducedMotion } from "framer-motion";
 import { cn } from "@/lib/utils";
 import { StageEngine } from "./engine";
 import type { SceneId } from "./models";
+import { useFits } from "../parts";
 import { useMirrored } from "../sides";
 
 export type { SceneId } from "./models";
@@ -26,6 +27,7 @@ export function Stage({ children }: { children: ReactNode }) {
   const [off, setOff] = useState(false);
 
   engine.reduced = reduced;
+  engine.snaps = useFits();
 
   useEffect(() => {
     // Let the headline paint first

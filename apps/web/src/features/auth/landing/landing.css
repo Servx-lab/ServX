@@ -1,21 +1,21 @@
 /* The landing page's own colours. One tone covers the whole window at a time, and crossing into a
    section that asks for another tone fades everything together, so text always sits on its own ground. */
-@property --l-bg { syntax: "<color>"; inherits: true; initial-value: #060b14; }
-@property --l-glow { syntax: "<color>"; inherits: true; initial-value: #0d2a3a; }
+@property --l-bg { syntax: "<color>"; inherits: true; initial-value: #000000; }
+@property --l-glow { syntax: "<color>"; inherits: true; initial-value: #000000; }
 @property --l-fg { syntax: "<color>"; inherits: true; initial-value: #eef4fa; }
-@property --l-muted { syntax: "<color>"; inherits: true; initial-value: #a3b4c8; }
-@property --l-line { syntax: "<color>"; inherits: true; initial-value: #22324a; }
+@property --l-muted { syntax: "<color>"; inherits: true; initial-value: #a9b2bd; }
+@property --l-line { syntax: "<color>"; inherits: true; initial-value: #282d35; }
 @property --l-accent { syntax: "<color>"; inherits: true; initial-value: #24d5de; }
-@property --l-panel { syntax: "<color>"; inherits: true; initial-value: #0c1524; }
+@property --l-panel { syntax: "<color>"; inherits: true; initial-value: #0b0d10; }
 
 .landing {
-  --l-bg: #060b14;
-  --l-glow: #0d2a3a;
+  --l-bg: #000000;
+  --l-glow: #000000;
   --l-fg: #eef4fa;
-  --l-muted: #a3b4c8;
-  --l-line: #22324a;
+  --l-muted: #a9b2bd;
+  --l-line: #282d35;
   --l-accent: #24d5de;
-  --l-panel: #0c1524;
+  --l-panel: #0b0d10;
   background: var(--l-bg);
   color: var(--l-fg);
   transition: --l-bg 0.7s, --l-glow 0.7s, --l-fg 0.7s, --l-muted 0.7s, --l-line 0.7s, --l-accent 0.7s, --l-panel 0.7s;
@@ -65,6 +65,10 @@
 .landing[data-opening="true"] header.landing-late { transform: translateY(-14px); }
 .landing[data-opening="true"] :is(a, button) { pointer-events: none; }
 
+/* The dock is outlined in white on dark ground only, where it would otherwise disappear */
+.landing-dock { border-color: transparent; transition: width 0.3s ease-out, border-color 0.7s; }
+.landing:is([data-tone="night"], [data-alarm="true"]) .landing-dock { border-color: #fff; }
+
 /* A mirrored section runs its columns from the right, so its model stands on the other side.
    The order in the page, and so for a keyboard or a screen reader, stays the same. */
 @media (min-width: 1024px) {
@@ -85,4 +89,70 @@
 @media (prefers-reduced-motion: reduce) {
   .landing { transition: none; }
   .landing-demo *, .landing[data-alarm="true"] .landing-glow { animation: none !important; }
+}
+
+/* One section, one window. The browser snaps to each stop and never skips one, so a swipe, a wheel, a
+   key and the dock all end at the same place. Smaller windows cannot hold a whole section, and scroll
+   freely. The query is repeated in useFits() in parts.tsx. */
+@media (min-width: 1024px) and (min-height: 600px) {
+  html:has(.landing) { scroll-snap-type: y mandatory; }
+  .landing .landing-stop { scroll-snap-align: start; scroll-snap-stop: always; }
+  .landing .landing-hero { min-height: 0; }
+
+  .landing .landing-panel { height: 100svh; padding-block: clamp(1.25rem, 4.5svh, 3.5rem); }
+  .landing .landing-panel > div { height: 100%; }
+  .landing .landing-panel [data-stage-slot] { height: 100%; min-height: 0; margin: 0; }
+
+  .landing [data-heading] h2 { font-size: clamp(1.8rem, min(3.4vw, 5.6svh), 3.6rem); }
+  .landing [data-heading] p { margin-top: clamp(0.6rem, 1.8svh, 1.25rem); font-size: clamp(0.95rem, 1.9svh, 1.125rem); }
+
+  /* A demo takes the height that is left, and DemoFrame scales the drawing to it */
+  .landing .landing-frame { display: flex; flex-direction: column; justify-content: center; align-self: stretch; height: 100%; min-height: 0; margin: 0; }
+  .landing .landing-controls { height: 36px; margin-top: 12px; }
+
+  /* Words above, the rest below */
+  .landing .landing-rows { display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); gap: clamp(0.75rem, 2.5svh, 2rem); }
+  .landing .landing-rows > .grid { grid-template-rows: minmax(0, 1fr); min-height: 0; margin: 0; }
+  .landing .landing-two { grid-template-rows: auto minmax(0, 1fr); row-gap: clamp(0.75rem, 2.5svh, 2rem); }
+  .landing .landing-one { grid-template-rows: minmax(0, 1fr); }
+  .landing .landing-one > .flex { min-height: 0; }
+  .landing .landing-one > .flex > [data-stage-slot] { flex: 1 1 0; height: auto; }
+  .landing :is(.landing-rows, .landing-two) > [data-heading] { max-width: 60rem; }
+  .landing :is(.landing-rows, .landing-two) > [data-heading] p { max-width: 80ch; }
+
+  /* Words beside a model, above the demo */
+  .landing .landing-head { grid-template-rows: clamp(11rem, 31svh, 22rem) minmax(0, 1fr); }
+
+  /* The globe rises behind the demo like a planet */
+  .landing .landing-horizon { grid-template-rows: clamp(11rem, 31svh, 22rem) minmax(0, 1fr); }
+  .landing .landing-horizon > [data-heading] { min-height: 0; max-width: 36rem; }
+  .landing .landing-horizon > [data-stage-slot] { top: -2svh; height: 62svh; }
+
+  /* Words and model in one column, a tall demo in the other */
+  .landing .landing-beside { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 4fr) minmax(0, 8fr); gap: 2rem; }
+  .landing .landing-beside > .landing-swap { display: flex; flex-direction: column; align-items: stretch; min-height: 0; }
+  .landing .landing-beside > .landing-swap > [data-stage-slot] { order: 1; flex: 1 1 0; height: auto; }
+
+  /* The dish stays while each step takes its turn as a stop */
+  .landing .landing-long { padding-block: 0; }
+  .landing .landing-stays { position: sticky; top: 0; display: flex; flex-direction: column; align-self: start; height: 100svh; padding-block: clamp(1.25rem, 4.5svh, 3.5rem); }
+  .landing .landing-stays > [data-stage-slot] { position: static; flex: 1 1 0; height: auto; min-height: 0; }
+  .landing .landing-step { height: 100svh; }
+  /* Beside the words even without models, when the list would otherwise take the full width */
+  .landing .landing-long ol { grid-column: span 6 / span 6 !important; }
+
+  .landing .landing-vault { display: grid; grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); gap: clamp(0.75rem, 2.5svh, 2rem); }
+  .landing .landing-vault > .grid { margin: 0; min-height: 0; }
+  .landing .landing-vault > .landing-swap { grid-template-rows: minmax(0, 1fr); }
+  .landing .landing-device { min-height: clamp(15.5rem, 34svh, 19rem); padding: clamp(1.1rem, 3svh, 2rem); }
+
+  /* May grow past the window, because the form does when it has something to say */
+  .landing .landing-closing { display: flex; flex-direction: column; min-height: 100svh; padding-block: clamp(1.25rem, 4.5svh, 3.5rem) 1.5rem; }
+  .landing .landing-closing > .landing-swap { flex: 1; }
+  .landing .landing-closing > footer { margin-top: 1.5rem; padding-top: 1.25rem; }
+  .landing .landing-mark { height: clamp(10rem, 36svh, 24rem); }
+}
+
+@media (min-width: 1024px) and (min-height: 600px) and (prefers-reduced-motion: no-preference) {
+  html:has(.landing) { scroll-behavior: smooth; }
 }

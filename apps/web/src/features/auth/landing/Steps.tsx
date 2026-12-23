@@ -88,15 +88,15 @@ export function Steps() {
   }, [step, stage]);
 
   return (
-    <Section id="how-it-works" tone="day">
-      <Heading enter="right" title="Three steps to total control.">One flow, from the first key to the finished fix.</Heading>
-      <div className="landing-swap mt-8 grid gap-x-10 lg:grid-cols-12">
-        <div className="lg:col-span-6">
+    <Section id="how-it-works" tone="day" long>
+      <div className="landing-swap grid gap-x-10 gap-y-8 lg:grid-cols-12">
+        <div className="landing-stays lg:col-span-6">
+          <Heading enter="right" title="Three steps to total control.">One flow, from the first key to the finished fix.</Heading>
           <StageSlot id="radar" className="h-[340px] lg:sticky lg:top-[calc(50vh-290px)] lg:h-[580px]" />
         </div>
         <ol ref={list} className="flex flex-col gap-6 lg:col-span-6 lg:gap-0 lg:group-data-[models=off]/stage:col-span-12">
           {STEPS.map(({ title, text }, i) => (
-            <li key={title} data-step={i} className="flex flex-col justify-center lg:min-h-[74vh]">
+            <li key={title} data-step={i} className="landing-stop landing-step flex flex-col justify-center lg:min-h-[74vh]">
               <div
                 className={cn(
                   "rounded-3xl border bg-[color:var(--l-panel)] p-6 transition-[border-color,transform] duration-500 md:p-8",

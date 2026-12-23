@@ -1,14 +1,21 @@
 import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { motion, useInView, useReducedMotion, useScroll, useSpring, useTransform } from "framer-motion";
+import { animate, motion, useInView, useMotionValue, useReducedMotion, useScroll, useSpring, useTransform } from "framer-motion";
 import { Pause, Play } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useFits } from "./parts";
 import { useMirrored } from "./sides";
 import { DemoContext } from "./showcases/demo";
 
 /** Below this the showcase stops shrinking, and the view follows the demo cursor across it instead */
 const MIN_SCALE = 0.7;
 
-/** How a panel comes on stage. Each is tied to the scroll, so it plays backwards on the way up. */
+/** Height of the row under a demo, in px */
+const CONTROLS = 48;
+
+/**
+ * How a panel comes on stage. Where sections snap, it plays through once its section arrives.
+ * Elsewhere it is tied to the scroll, so it plays backwards on the way up.
+ */
 const ENTER = {
   /** Swings round from its model */
   swing: { rotateX: 26, scale: 0.88, y: 90 },
@@ -27,8 +34,8 @@ const ENTER = {
 } satisfies Record<string, { x?: number; y?: number; scale: number; rotateX?: number; rotateY?: number; clip?: string[] }>;
 
 /**
- * Holds one console showcase. It is drawn at its own width and scaled to fit, makes its entrance as it
- * scrolls in, and plays only while it can be seen.
+ * Holds one console showcase. It is drawn at its own size and scaled to fit, makes its entrance as it
+ * comes in, and plays only while it can be seen.
  */
 export function DemoFrame({
   label,
@@ -56,26 +63,48 @@ export function DemoFrame({
   const near = useInView(frame, { once: true, margin: "900px 0px" });
   const seen = useInView(frame, { amount: 0.35 });
   const [playing, setPlaying] = useState(!reduced);
-  const [fit, setFit] = useState(0);
+  const [box, setBox] = useState({ w: 0, h: 0 });
+  const fits = useFits();
   const running = seen && playing;
 
   useLayoutEffect(() => {
-    const el = scroller.current;
+    const el = frame.current;
     if (!el) return;
-    const measure = () => setFit(el.clientWidth);
+    const measure = () => setBox({ w: el.clientWidth, h: el.clientHeight });
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(el);
     return () => observer.disconnect();
   }, []);
 
-  const scale = Math.min(1.12, Math.max(MIN_SCALE, (fit || width) / width));
+  const fit = box.w;
+  const across = (fit || width) / width;
+  const scale = Math.min(1.12, fits ? Math.min(across, Math.max(0, box.h - CONTROLS) / height) : Math.max(MIN_SCALE, across));
   const wider = fit > 0 && width * scale > fit + 1;
 
   const from: { x?: number; y?: number; scale: number; rotateX?: number; rotateY?: number; clip?: string[] } = ENTER[enter];
   const face = useMirrored() ? -1 : 1;
   const { scrollYProgress } = useScroll({ target: frame, offset: ["start end", "center center"] });
-  const eased = useSpring(scrollYProgress, { stiffness: 140, damping: 28, mass: 0.4 });
+  const followed = useSpring(scrollYProgress, { stiffness: 140, damping: 28, mass: 0.4 });
+  const eased = useMotionValue(0);
+  const arrived = useInView(frame, { amount: 0.6 });
+  const gone = !useInView(frame);
+
+  useEffect(() => {
+    if (fits) return;
+    eased.set(followed.get());
+    return followed.on("change", (v) => eased.set(v));
+  }, [fits, followed, eased]);
+
+  // Never stops halfway: it runs to the end once most of it is in view, and rewinds only out of sight
+  useEffect(() => {
+    if (!fits) return;
+    if (gone) return eased.set(0);
+    if (!arrived || eased.get() === 1) return;
+    const run = animate(eased, 1, { duration: 1.1, ease: [0.22, 0.8, 0.3, 1] });
+    return () => run.stop();
+  }, [fits, arrived, gone, eased]);
+
   const rotateX = useTransform(eased, [0, 0.9], [from.rotateX ?? 0, 0]);
   const rotateY = useTransform(eased, [0, 0.9], [(from.rotateY ?? turn) * face, 0]);
   const zoom = useTransform(eased, [0, 0.9], [from.scale, 1]);
@@ -119,43 +148,45 @@ export function DemoFrame({
   const context = useMemo(() => ({ running, jolt }), [running, jolt]);
 
   return (
-    <div ref={frame} className={cn("min-w-0 [perspective:1600px]", className)}>
-      <motion.div data-demo-tilt style={reduced ? undefined : { rotateX, rotateY, scale: zoom, x, y: lift, ...(from.clip && { clipPath }) }}>
-        <div ref={shell}>
-          <div
-            ref={scroller}
-            role="img"
-            aria-label={label}
-            tabIndex={wider ? 0 : undefined}
-            className={cn("rounded-2xl", wider && "overflow-x-auto overflow-y-hidden overscroll-x-contain [scrollbar-width:none]")}
-            style={{ height: height * scale }}
-          >
+    <div ref={frame} className={cn("landing-frame min-w-0 [perspective:1600px]", className)}>
+      <div className="mx-auto" style={fits ? { width: width * scale } : undefined}>
+        <motion.div data-demo-tilt style={reduced ? undefined : { rotateX, rotateY, scale: zoom, x, y: lift, ...(from.clip && { clipPath }) }}>
+          <div ref={shell}>
             <div
-              // React 18 has no `inert` prop: the attribute keeps the drawn controls out of the tab order
-              {...{ inert: "" }}
-              data-paused={!running}
-              className="landing-demo origin-top-left select-none"
-              style={{ width, height, transform: `scale(${scale})` }}
+              ref={scroller}
+              role="img"
+              aria-label={label}
+              tabIndex={wider ? 0 : undefined}
+              className={cn("rounded-2xl", wider && "overflow-x-auto overflow-y-hidden overscroll-x-contain [scrollbar-width:none]")}
+              style={{ height: height * scale }}
             >
-              {near && (
-                <DemoContext.Provider value={context}>
-                  <Suspense fallback={null}>{children}</Suspense>
-                </DemoContext.Provider>
-              )}
+              <div
+                // React 18 has no `inert` prop: the attribute keeps the drawn controls out of the tab order
+                {...{ inert: "" }}
+                data-paused={!running}
+                className="landing-demo origin-top-left select-none"
+                style={{ width, height, transform: `scale(${scale})` }}
+              >
+                {near && (
+                  <DemoContext.Provider value={context}>
+                    <Suspense fallback={null}>{children}</Suspense>
+                  </DemoContext.Provider>
+                )}
+              </div>
             </div>
           </div>
+        </motion.div>
+        <div className="landing-controls mt-4 flex items-center justify-between text-sm text-[color:var(--l-muted)]">
+          <span>Example data</span>
+          <button
+            type="button"
+            onClick={() => setPlaying((v) => !v)}
+            className="inline-flex h-9 items-center gap-2 rounded-full border border-[color:var(--l-line)] px-4 font-medium text-[color:var(--l-fg)] transition-colors hover:border-[color:var(--l-accent)]"
+          >
+            {playing ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
+            {playing ? "Pause demo" : "Play demo"}
+          </button>
         </div>
-      </motion.div>
-      <div className="mt-4 flex items-center justify-between text-sm text-[color:var(--l-muted)]">
-        <span>Example data</span>
-        <button
-          type="button"
-          onClick={() => setPlaying((v) => !v)}
-          className="inline-flex h-9 items-center gap-2 rounded-full border border-[color:var(--l-line)] px-4 font-medium text-[color:var(--l-fg)] transition-colors hover:border-[color:var(--l-accent)]"
-        >
-          {playing ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
-          {playing ? "Pause demo" : "Play demo"}
-        </button>
       </div>
     </div>
   );

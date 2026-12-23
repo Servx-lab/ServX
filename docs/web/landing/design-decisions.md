@@ -68,13 +68,15 @@ The choices that shape the landing page, what else was possible and what each on
 
 **Cost:** the hero carries more than usual. Headline and main button therefore come first in reading order, and work without the rack.
 
-## 8. Movement that follows scrolling, without taking it over
+## 8. Sections that snap
 
-**Instead of:** a smooth-scroll library or sections that snap.
+**Chosen:** from 1,024 × 600 px every section fills one window, and each swipe goes to the next. This replaces the earlier decision to leave scrolling alone.
 
-**Why:** replacing the browser's scrolling often feels wrong on trackpads and gets in the way of assistive technology. Native scrolling needs no code.
+**Instead of:** free scrolling, or a smooth-scroll library.
 
-**Cost:** scenes cannot be timed as exactly as on sites that control the scroll.
+**Why:** sections were 1.2 to 3 windows tall, so no scroll position showed a whole one, and demos stopped halfway through their entrance. The browser still does the scrolling, so keys, touch and the scrollbar work as usual. Only wheel events are handled by the page.
+
+**Cost:** a hard swipe no longer crosses several sections; the dock does that. Demos are smaller in low windows. Everything added to a section has to fit in 600 px of height.
 
 ## 9. A pause button on every demo
 

@@ -1,8 +1,9 @@
 import { useReducedMotion } from "framer-motion";
-import { Activity, Cloud, Code2, Database, Github, Globe, KeyRound, Rocket, Route, Shield, UserPlus } from "lucide-react";
+import { Activity, Cloud, Code2, Database, Github, Globe, House, KeyRound, Rocket, Route, Shield, UserPlus } from "lucide-react";
 import { Scrollspy } from "@/components/vendor/reui/scrollspy";
 
 const ITEMS = [
+  { id: "home", icon: House, label: "Home" },
   { id: "auto-medic", icon: Activity, label: "Auto-Medic" },
   { id: "databases", icon: Database, label: "Databases" },
   { id: "hosting", icon: Cloud, label: "Hosting" },
@@ -23,7 +24,7 @@ export function Dock() {
     <Scrollspy offset={0} smooth={!reduce} className="fixed left-5 top-1/2 z-40 hidden -translate-y-1/2 lg:block">
       <nav
         aria-label="Sections"
-        className="group/dock flex w-[52px] flex-col gap-1 overflow-hidden rounded-[26px] border border-white/10 bg-[#111a28] p-1.5 text-[#b6c3d3] shadow-[0_24px_60px_-20px_rgb(0_0_0/0.6)] transition-[width] duration-300 ease-out focus-within:w-[176px] hover:w-[176px]"
+        className="landing-dock group/dock flex w-[52px] flex-col gap-1 overflow-hidden rounded-[26px] border bg-[#101215] p-1.5 text-[#b6c3d3] shadow-[0_24px_60px_-20px_rgb(0_0_0/0.6)] focus-within:w-[176px] hover:w-[176px]"
       >
         {ITEMS.map(({ id, icon: Icon, label }) => (
           <a

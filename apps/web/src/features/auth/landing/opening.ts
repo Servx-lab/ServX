@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import type { StageEngine } from "./stage/engine";
 
 const SEEN = "servx-opening";
-const NIGHT = "#060b14";
+const NIGHT = "#000000";
 
 /** Once per tab, only from the top of the page, and never for people who asked for less motion */
 function wanted() {
