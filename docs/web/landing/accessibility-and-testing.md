@@ -56,6 +56,8 @@ axe-core 4.14.1 on the production build, with the WCAG 2.0, 2.1 and 2.2 A and AA
 - **Contrast:** axe cannot judge text over the 3D canvas. The token values above cover the ground colours, but not text that passes over a model.
 - **Label matches:** the switches are announced as "orders-api on Render" while the screen shows "orders-api" and "Render". Someone using voice control should say the system's name.
 
+After the second round (three more sections, and an entrance for each) the same five runs again gave **0 violations**. One was found and fixed on the way: the spoken names of the lock buttons did not contain their visible text.
+
 Automated tools find only part of all accessibility problems. No screen reader was used.
 
 ### In a browser

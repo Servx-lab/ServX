@@ -134,6 +134,12 @@ Choose a repository, queue a scan, and watch four steps finish 1.5 seconds apart
 
 Changed: the puzzle cube is kept as an idea and rebuilt. It used to play one fixed animation; now each finished step turns a layer.
 
+### Deployments
+
+A build fails because `DATABASE_URL` is not set, the fix is pushed, and the next build goes live. The rocket breaks, heals and launches in step.
+
+New: it replaces the still log of the original landing and keeps its wording where that was accurate.
+
 ## Adding a demo
 
 1. Write the component in `showcases/`, drawn at a fixed width.

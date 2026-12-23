@@ -1,11 +1,31 @@
-import { useEffect, useState, type ReactNode } from "react";
-import { motion } from "framer-motion";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { motion, useReducedMotion, useScroll, useTransform } from "framer-motion";
 import { cn } from "@/lib/utils";
 
 const EASE = [0.16, 1, 0.3, 1] as const;
 
-/** A section heading whose words tip up into place, with one short paragraph under it */
-export function Heading({ title, children, className }: { title: string; children: ReactNode; className?: string }) {
+/** Where a heading's words come from */
+const WORDS = {
+  tip: { y: "0.7em", rotateX: -70 },
+  left: { x: "-1.6em", rotateY: 50 },
+  right: { x: "1.6em", rotateY: -50 },
+  deep: { scale: 0.3, y: "0.3em" },
+  drop: { y: "-0.9em", rotateX: 70 },
+};
+const HOME = { opacity: 1, x: 0, y: 0, scale: 1, rotateX: 0, rotateY: 0 };
+
+/** A section heading whose words fly into place, with one short paragraph under it */
+export function Heading({
+  title,
+  children,
+  className,
+  enter = "tip",
+}: {
+  title: string;
+  children: ReactNode;
+  className?: string;
+  enter?: keyof typeof WORDS;
+}) {
   return (
     <div className={cn("max-w-[42rem]", className)}>
       <motion.h2
@@ -18,7 +38,7 @@ export function Heading({ title, children, className }: { title: string; childre
         {title.split(" ").map((word, i) => (
           <span key={i}>
             <motion.span
-              variants={{ down: { opacity: 0, y: "0.7em", rotateX: -70 }, up: { opacity: 1, y: 0, rotateX: 0 } }}
+              variants={{ down: { ...HOME, opacity: 0, ...WORDS[enter] }, up: HOME }}
               transition={{ duration: 0.8, ease: EASE }}
               className="inline-block origin-bottom"
             >
@@ -37,6 +57,41 @@ export function Heading({ title, children, className }: { title: string; childre
         {children}
       </motion.p>
     </div>
+  );
+}
+
+/**
+ * One section of the page. As it leaves, its content tips back and sinks away, so the next section
+ * takes the stage instead of just following on.
+ */
+export function Section({
+  id,
+  tone,
+  className,
+  inner,
+  children,
+}: {
+  id: string;
+  tone: "night" | "day";
+  className?: string;
+  inner?: string;
+  children: ReactNode;
+}) {
+  const ref = useRef<HTMLElement>(null);
+  const reduced = useReducedMotion();
+  const { scrollYProgress } = useScroll({ target: ref, offset: ["end 0.62", "end start"] });
+  const scale = useTransform(scrollYProgress, [0, 1], [1, 0.8]);
+  const rotateX = useTransform(scrollYProgress, [0, 1], [0, 16]);
+  const opacity = useTransform(scrollYProgress, [0.1, 1], [1, 0]);
+  return (
+    <section ref={ref} id={id} data-tone={tone} className={cn(shell, "scroll-mt-0 py-20 md:py-28 lg:py-36", className)}>
+      <motion.div
+        className={inner}
+        style={reduced ? undefined : { scale, rotateX, opacity, transformPerspective: 1400, transformOrigin: "50% 100%" }}
+      >
+        {children}
+      </motion.div>
+    </section>
   );
 }
 

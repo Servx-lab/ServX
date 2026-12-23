@@ -10,11 +10,12 @@ The public entry point. It needs no session, and sends signed-in visitors to `/d
 | File | What it does |
 |---|---|
 | `Hero.tsx` | Headline and the server rack. Each rack unit has a switch that powers it off and slides it out. |
-| `Scenes.tsx` | The seven product sections: words, a 3D model and a console showcase each. |
+| `Scenes.tsx` | The seven product sections and deployments: words, a 3D model and a console showcase each. |
 | `showcases/` | The console showcases. Each plays a real task from the console with an animated cursor. |
 | `DemoFrame.tsx` | Frames a showcase: lazy loading, scaling, the 3D swing on scroll, Pause and Play. |
 | `stage/` | The 3D engine and the models. |
-| `Access.tsx`, `Closing.tsx` | Device approval to try out, source and licence, sign-up form and footer. |
+| `Steps.tsx` | The three steps, read beside a radar dish. |
+| `Access.tsx`, `Closing.tsx` | Device approval and teammate locks to try out, source and licence, sign-up form and footer. |
 | `Dock.tsx` | The floating section rail on wide screens. |
 | `landing.css` | The page's own colours: night, day and the lockdown red. |
 

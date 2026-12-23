@@ -24,7 +24,7 @@ Everything about the public page at `/`: how it was researched, designed, built 
 | [page.md](./page.md) | Structure, tones, layout, motion |
 | [console-demos.md](./console-demos.md) | The seven demos and what changed in each |
 | [3d-engine.md](./3d-engine.md) | Rendering, shaders, API, fallbacks |
-| [3d-models.md](./3d-models.md) | Nine models with measurements |
+| [3d-models.md](./3d-models.md) | Twelve models with measurements |
 | **Record** | |
 | [changes.md](./changes.md) | Added, replaced, removed, kept |
 | [tech-stack.md](./tech-stack.md) | Libraries, versions, licences, browser support |

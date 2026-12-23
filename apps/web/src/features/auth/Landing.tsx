@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useReducedMotion } from "framer-motion";
 import { Link, useNavigate } from "react-router-dom";
 import ServXLogo from "@/components/ServXLogo";
 import { useAuth } from "@/contexts/AuthContext";
@@ -6,10 +7,12 @@ import { Access } from "./landing/Access";
 import { Closing } from "./landing/Closing";
 import { Dock } from "./landing/Dock";
 import { Hero } from "./landing/Hero";
+import { Steps } from "./landing/Steps";
 import {
   AttackPathScene,
   AutoMedicScene,
   DatabaseScene,
+  DeployScene,
   GitHubScene,
   GlobalOpsScene,
   HostingScene,
@@ -21,6 +24,9 @@ import "./landing/landing.css";
 function Page() {
   const stage = useStage();
   const root = useRef<HTMLDivElement>(null);
+  const beam = useRef<HTMLDivElement>(null);
+  const lastY = useRef(0);
+  const reduced = useReducedMotion();
   const [lockdown, setLockdown] = useState(false);
   const [section, setSection] = useState("");
 
@@ -42,6 +48,20 @@ function Page() {
     return () => seen.disconnect();
   }, [stage]);
 
+  // A bar of light crosses the window, the way the visitor is scrolling, each time a section takes over
+  useEffect(() => {
+    const down = window.scrollY >= lastY.current;
+    lastY.current = window.scrollY;
+    if (!section || reduced) return;
+    const path = [
+      { transform: "translateY(-30vh)", opacity: 0 },
+      { opacity: 1, offset: 0.25 },
+      { opacity: 1, offset: 0.7 },
+      { transform: "translateY(110vh)", opacity: 0 },
+    ];
+    beam.current?.animate(path, { duration: 950, easing: "cubic-bezier(0.5, 0, 0.3, 1)", direction: down ? "reverse" : "normal" });
+  }, [section, reduced]);
+
   const onLockdown = useCallback((on: boolean) => setLockdown(on), []);
 
   return (
@@ -52,6 +72,7 @@ function Page() {
       className="landing min-h-screen font-sans antialiased"
     >
       <div aria-hidden className="landing-glow pointer-events-none fixed inset-0 z-0" />
+      <div ref={beam} aria-hidden className="landing-beam pointer-events-none fixed inset-x-0 top-0 z-[2] h-[22vh] opacity-0" />
       <a
         href="#signup"
         className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-full focus:bg-[color:var(--l-fg)] focus:px-4 focus:py-2 focus:text-[color:var(--l-bg)]"
@@ -84,7 +105,9 @@ function Page() {
         <KillSwitchScene />
         <GitHubScene />
         <AttackPathScene />
+        <Steps />
         <Access />
+        <DeployScene />
         <Closing />
       </main>
     </div>

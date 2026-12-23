@@ -19,7 +19,9 @@ Landing                     sends signed-in visitors to /dashboard
       ├─ KillSwitchScene│
       ├─ GitHubScene    │
       ├─ AttackPathScene┘
-      ├─ Access             approve a device yourself; source and licence
+      ├─ Steps              connect, defend, heal: read beside a dish that follows along
+      ├─ Access             approve a device, lock out a teammate; source and licence
+      ├─ DeployScene        words + model + console demo (Scenes.tsx)
       └─ Closing            sign-up form, ServX mark, footer
 ```
 
@@ -87,13 +89,35 @@ No two neighbouring sections share a layout, which keeps a long page from feelin
 | Hero words rise in | Page load | 1.1 s, staggered |
 | Rack grows and drifts, words fade | Scrolling the hero | The hero is 150% of the window and sticky |
 | Heading words tip up | First time in view | 0.8 s each, 45 ms apart |
-| Demo panels swing up | Scroll position | 26° to 0° with a spring |
-| Models assemble | Coming into view | 80% apart to whole |
+| Demo panels make their entrance | Scroll position | One per section, listed below, with a spring |
+| Models arrive | Coming into view | One way per model, listed below |
+| A section sinks away | Its end passes 62% of the window | Tips back 16°, shrinks to 80% and fades |
+| A bar of light crosses the window | A new section reaches the middle | 0.95 s, in the direction of the scroll |
 | Models follow the mouse | Mouse only | Up to 0.2 radians |
 | Panel is knocked | Something breaks | 460 ms |
 | Page turns red | Lockdown | 0.25 s in, 0.7 s out, glow pulses every 1.2 s |
 
-With `prefers-reduced-motion`, the scroll-linked movements, knocks and pulse are off, models are still and demos wait for Play.
+### Entrances
+
+| Section | Panel | Heading words | Model |
+|---|---|---|---|
+| Auto-Medic | `swing`: turns from its model | Tip up | Pulls itself together |
+| Databases | `shutter`: opens from a line | From the left | Drops in, spinning |
+| Hosting | `swing` | Out of the distance | Bursts inwards from far apart |
+| Global Ops | `horizon`: stands up from the floor | Drop | Grows from a point |
+| Kill switch | `iris`: opens like a lens | From the right | Falls in, tilted |
+| GitHub | `slide`: from the side | From the left | Swings in from the left |
+| Attack Paths | `flip`: turns over like a card | Out of the distance | Tumbles closer |
+| Three steps | Cards beside a dish that stays put | From the right | Rises |
+| Access | None | Tip up, then from the left | Rolls in like a wheel |
+| Deployments | `lift`: from underneath | Drop | Rises with its pad |
+
+- Panel entrances are in `ENTER` in `DemoFrame.tsx`. They follow the scroll, so they play backwards on the way up, and they never hold the page still or take over the scroll.
+- Heading entrances are in `WORDS` in `parts.tsx`. They play once.
+- Model entrances are `enter` in `SCENES` in `stage/engine.ts`. They depend on `apart`, which is 0 when the model is in view.
+- `<Section>` in `parts.tsx` does the exit. It moves an inner wrapper, not the section, so links and the dock still find the right place.
+
+With `prefers-reduced-motion`, the entrances, exits, light bar, knocks and pulse are off, models are still and demos wait for Play.
 
 ## Hero
 
@@ -110,7 +134,9 @@ The systems are invented and labelled "Example stack".
 
 ## Access
 
-Visitors answer a sign-in request as the main device. Approve or Deny changes the second panel, which is a polite live region, so the outcome is announced. It shows ServX's device approval without needing an account.
+Visitors answer a sign-in request as the main device. Approve or Deny changes the second panel, which is a polite live region, so the outcome is announced. It shows ServX's device approval without needing an account. The vault beside it opens or turns red with the answer.
+
+Below it, **Lock out anyone in one click** is the access control section of the original landing with locks that work. Each button names the person it acts on, and the count is a polite live region.
 
 ## Dock
 
@@ -132,7 +158,7 @@ Text on this page follows the rules in `apps/web/PRODUCT.md`:
 
 | To… | Edit |
 |---|---|
-| Change words | `Hero.tsx`, `Scenes.tsx`, `Access.tsx`, `Closing.tsx` |
+| Change words | `Hero.tsx`, `Scenes.tsx`, `Steps.tsx`, `Access.tsx`, `Closing.tsx` |
 | Change colours | `landing.css`, then check contrast in all three tones |
 | Reorder sections | `Landing.tsx` and `Dock.tsx`, and check that tones still alternate well |
 | Change a demo | `showcases/`; see [console-demos.md](./console-demos.md) |

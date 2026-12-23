@@ -47,6 +47,10 @@
 .landing[data-alarm="true"] .landing-glow { animation: landing-siren 1.2s ease-in-out infinite; }
 @keyframes landing-siren { 50% { opacity: 0.35; } }
 
+.landing-beam {
+  background: linear-gradient(transparent, color-mix(in srgb, var(--l-accent) 22%, transparent) 49%, var(--l-accent) 50%, color-mix(in srgb, var(--l-accent) 22%, transparent) 51%, transparent);
+}
+
 .landing-display {
   font-stretch: 125%;
   font-weight: 800;

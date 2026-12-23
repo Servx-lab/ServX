@@ -27,6 +27,17 @@ That version had no 3D and no demos, so the new page is heavier. The increase is
 
 The main script also contains React, routing, Supabase and other code shared with the console.
 
+### After the second round
+
+Three more models, two sections, one demo and the entrances:
+
+| Part, gzipped | First version | Now |
+|---|---:|---:|
+| 3D code | 12.6 KB | 15.8 KB |
+| Main script | 292.3 KB | 298.7 KB |
+| Styles | 23.3 KB | 23.7 KB |
+| Deployment demo, loaded when near | | 1.9 KB |
+
 ## Loaded only when needed
 
 | Demo | Script, gzipped |
