@@ -38,6 +38,10 @@ Three more models, two sections, one demo and the entrances:
 | Styles | 23.3 KB | 23.7 KB |
 | Deployment demo, loaded when near | | 1.9 KB |
 
+### After the opening
+
+The opening and the shuffled sides took the main script from 299.3 KB to 304.3 KB and the styles from 23.7 KB to 24.0 KB. Nothing extra is downloaded.
+
 ## Loaded only when needed
 
 | Demo | Script, gzipped |

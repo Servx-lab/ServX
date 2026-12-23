@@ -16,7 +16,8 @@ const UNITS = [
 /** Outer back edge of each rack unit, where its switch is tied on */
 const anchor = (unit: number): [number, number, number] => [0.86, 0.8 - unit * 0.4, -0.55];
 
-export function Hero() {
+/** `waiting` holds the words back while the opening builds the rack */
+export function Hero({ waiting }: { waiting: boolean }) {
   const stage = useStage();
   const reduced = !!useReducedMotion();
   const wide = useWide();
@@ -24,11 +25,19 @@ export function Hero() {
   const tags = useRef<(HTMLLIElement | null)[]>([]);
   const heldAt = useRef(0);
   const [on, setOn] = useState(UNITS.map(() => true));
+  // After the opening the switches click on one after another
+  const [lit, setLit] = useState(waiting ? 0 : UNITS.length);
   const allOff = on.every((v) => !v);
 
   useEffect(() => {
     on.forEach((live, unit) => stage.setGroup("rack", unit, { on: live ? 1 : 0, slide: live ? 0 : 0.42 }));
   }, [on, stage]);
+
+  useEffect(() => {
+    if (waiting || lit === UNITS.length) return;
+    const next = setTimeout(() => setLit(lit + 1), lit ? 90 : 500);
+    return () => clearTimeout(next);
+  }, [waiting, lit]);
 
   // On wide screens the switches hang off the rack itself
   useEffect(
@@ -59,7 +68,7 @@ export function Hero() {
 
   const enter = (delay: number) => ({
     initial: { opacity: 0, y: 40 },
-    animate: { opacity: 1, y: 0 },
+    animate: waiting ? { opacity: 0, y: 40 } : { opacity: 1, y: 0 },
     transition: { duration: 1.1, delay, ease: [0.16, 1, 0.3, 1] as const },
   });
 
@@ -103,7 +112,7 @@ export function Hero() {
             <ul aria-label="Example stack. Switch a system off to pull it from the rack." className="grid gap-2 sm:grid-cols-2 lg:pointer-events-none lg:block group-data-[models=off]/stage:lg:absolute group-data-[models=off]/stage:lg:right-12 group-data-[models=off]/stage:lg:top-1/2 group-data-[models=off]/stage:lg:grid group-data-[models=off]/stage:lg:w-72 group-data-[models=off]/stage:lg:-translate-y-1/2 group-data-[models=off]/stage:lg:grid-cols-1">
               {UNITS.map((unit, i) => (
                 <li key={unit.name} ref={(el) => (tags.current[i] = el)} className="lg:pointer-events-auto lg:invisible lg:absolute lg:left-0 lg:top-0 lg:flex lg:items-center group-data-[models=off]/stage:lg:visible group-data-[models=off]/stage:lg:static">
-                  <span aria-hidden className={cn("hidden h-px w-7 transition-colors lg:block", on[i] ? "bg-[color:var(--l-accent)]" : "bg-[color:var(--l-line)]")} />
+                  <span aria-hidden className={cn("hidden h-px w-7 transition-colors lg:block", on[i] && i < lit ? "bg-[color:var(--l-accent)]" : "bg-[color:var(--l-line)]")} />
                   <button
                     type="button"
                     role="switch"
@@ -114,9 +123,9 @@ export function Hero() {
                   >
                     <span
                       aria-hidden
-                      className={cn("relative h-6 w-10 shrink-0 rounded-full transition-colors duration-300", on[i] ? "bg-[#24d5de]" : "bg-[#3b4a60]")}
+                      className={cn("relative h-6 w-10 shrink-0 rounded-full transition-colors duration-300", on[i] && i < lit ? "bg-[#24d5de]" : "bg-[#3b4a60]")}
                     >
-                      <span className={cn("absolute left-1 top-1 h-4 w-4 rounded-full bg-[#04161a] transition-transform duration-300", on[i] ? "translate-x-4" : "bg-[#dfe8f1]")} />
+                      <span className={cn("absolute left-1 top-1 h-4 w-4 rounded-full bg-[#04161a] transition-transform duration-300", on[i] && i < lit ? "translate-x-4" : "bg-[#dfe8f1]")} />
                     </span>
                     <span className="text-sm leading-tight">
                       <span className="block font-semibold">{unit.name}</span>

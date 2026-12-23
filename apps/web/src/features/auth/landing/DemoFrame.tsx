@@ -2,6 +2,7 @@ import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, use
 import { motion, useInView, useReducedMotion, useScroll, useSpring, useTransform } from "framer-motion";
 import { Pause, Play } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useMirrored } from "./sides";
 import { DemoContext } from "./showcases/demo";
 
 /** Below this the showcase stops shrinking, and the view follows the demo cursor across it instead */
@@ -72,12 +73,13 @@ export function DemoFrame({
   const wider = fit > 0 && width * scale > fit + 1;
 
   const from: { x?: number; y?: number; scale: number; rotateX?: number; rotateY?: number; clip?: string[] } = ENTER[enter];
+  const face = useMirrored() ? -1 : 1;
   const { scrollYProgress } = useScroll({ target: frame, offset: ["start end", "center center"] });
   const eased = useSpring(scrollYProgress, { stiffness: 140, damping: 28, mass: 0.4 });
   const rotateX = useTransform(eased, [0, 0.9], [from.rotateX ?? 0, 0]);
-  const rotateY = useTransform(eased, [0, 0.9], [from.rotateY ?? turn, 0]);
+  const rotateY = useTransform(eased, [0, 0.9], [(from.rotateY ?? turn) * face, 0]);
   const zoom = useTransform(eased, [0, 0.9], [from.scale, 1]);
-  const x = useTransform(eased, [0, 0.9], [from.x ?? 0, 0]);
+  const x = useTransform(eased, [0, 0.9], [(from.x ?? 0) * face, 0]);
   const lift = useTransform(eased, [0, 0.9], [from.y ?? 0, 0]);
   const clipPath = useTransform(eased, [0.12, 0.8], from.clip ?? ["none", "none"]);
 

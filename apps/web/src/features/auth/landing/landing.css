@@ -59,6 +59,19 @@
   text-wrap: balance;
 }
 
+/* The page's own words wait for the opening, and let a press through to skip it */
+.landing-late { transition: opacity 0.7s cubic-bezier(0.16, 1, 0.3, 1), transform 0.9s cubic-bezier(0.16, 1, 0.3, 1); }
+.landing[data-opening="true"] .landing-late { opacity: 0; }
+.landing[data-opening="true"] header.landing-late { transform: translateY(-14px); }
+.landing[data-opening="true"] :is(a, button) { pointer-events: none; }
+
+/* A mirrored section runs its columns from the right, so its model stands on the other side.
+   The order in the page, and so for a keyboard or a screen reader, stays the same. */
+@media (min-width: 1024px) {
+  [data-mirrored="true"] .landing-swap, [data-mirrored="true"].landing-swap { direction: rtl; }
+  [data-mirrored="true"] .landing-swap > *, [data-mirrored="true"].landing-swap > * { direction: ltr; }
+}
+
 /* The showcases are drawn light, with their own softer corners, whichever theme the visitor uses */
 .landing-demo {
   --radius: 0.5rem;

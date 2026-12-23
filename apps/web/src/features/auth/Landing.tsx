@@ -7,6 +7,7 @@ import { Access } from "./landing/Access";
 import { Closing } from "./landing/Closing";
 import { Dock } from "./landing/Dock";
 import { Hero } from "./landing/Hero";
+import { useOpening } from "./landing/opening";
 import { Steps } from "./landing/Steps";
 import {
   AttackPathScene,
@@ -27,6 +28,7 @@ function Page() {
   const beam = useRef<HTMLDivElement>(null);
   const lastY = useRef(0);
   const reduced = useReducedMotion();
+  const opening = useOpening(stage);
   const [lockdown, setLockdown] = useState(false);
   const [section, setSection] = useState("");
 
@@ -68,6 +70,7 @@ function Page() {
     <div
       ref={root}
       data-tone="night"
+      data-opening={opening}
       data-alarm={lockdown && section === "global-ops"}
       className="landing min-h-screen font-sans antialiased"
     >
@@ -79,7 +82,7 @@ function Page() {
       >
         Skip to sign up
       </a>
-      <header className="absolute inset-x-0 top-0 z-30 flex items-center justify-between px-5 py-5 md:px-10 lg:pr-12">
+      <header className="landing-late absolute inset-x-0 top-0 z-30 flex items-center justify-between px-5 py-5 md:px-10 lg:pr-12">
         <Link to="/" aria-label="ServX home">
           <ServXLogo size="sm" wordmark />
         </Link>
@@ -95,9 +98,11 @@ function Page() {
           </a>
         </div>
       </header>
-      <Dock />
+      <div className="landing-late relative z-40">
+        <Dock />
+      </div>
       <main className="relative z-10 overflow-x-clip">
-        <Hero />
+        <Hero waiting={opening} />
         <AutoMedicScene />
         <DatabaseScene />
         <HostingScene />

@@ -10,11 +10,14 @@ layout(location=1) in vec3 aNormal;
 layout(location=2) in vec4 aPiece; // centre of the piece, random
 layout(location=3) in vec4 aColor; // rgb, share of the fault
 layout(location=4) in vec4 aMisc;  // group / 255, light, metal, act (1 rolls with the slide, 0.5 is fire)
-uniform mat4 uModel, uViewProj;
+layout(location=5) in vec4 aGoal;  // opening only: this point in the finished rack, and the height of its sheet
+uniform mat4 uModel, uViewProj, uRack;
 uniform vec4 uState;     // heat, shatter, heal, distort
 uniform vec4 uGroup[8];  // on, glow, twist, slide. Group 7 is the repair particles
 uniform vec3 uSlide, uPivot;
 uniform float uTime, uMotion;
+uniform float uShow[8]; // 0..1 each group's size
+uniform float uWord, uFly; // the opening: letters on their way into the rack
 
 vec3 qrot(vec4 q, vec3 v) { return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w * v); }
 vec4 axisAngle(vec3 a, float r) { return vec4(a * sin(r * 0.5), cos(r * 0.5)); }
@@ -24,11 +27,30 @@ float wobble(vec3 p, float t) {
   return sin(p.x * 3.1 + t * 1.7) * sin(p.y * 2.7 - t * 2.1) + 0.6 * sin(p.z * 4.3 + t * 2.6) * sin(p.x * 2.2 - t * 1.3);
 }
 
+float flown = 0.0; // how far a slab has gone from letter to server
+
+// A slab leaves its letter, turns once in the air and lands as one sheet of a server
+void fly(int letter, out vec3 wp, out vec3 wn) {
+  vec3 h = hash3(aPiece.w * 7.3 + float(letter) * 1.9 + 0.31), c = aPiece.xyz, l = aPos - c;
+  l *= vec3(1.0, uShow[letter], 1.0) * step(0.002, uShow[letter]);
+  float t = clamp((uFly - float(letter) * 0.07 - h.x * 0.13) / 0.62, 0.0, 1.0);
+  t = t * t * t * (t * (t * 6.0 - 15.0) + 10.0);
+  flown = t;
+  float mid = sin(t * 3.14159);
+  vec3 from = (uModel * vec4(c, 1.0)).xyz, to = (uRack * vec4(0.0, aGoal.w, 0.0, 1.0)).xyz;
+  vec3 off = mix(mat3(uModel) * l, mat3(uRack) * (aGoal.xyz - vec3(0.0, aGoal.w, 0.0)), t);
+  vec4 q = axisAngle(normalize(vec3(h.y - 0.5, 1.2, h.z - 0.5)), t * 6.28318 * (h.y > 0.5 ? 1.0 : -1.0));
+  wp = mix(from, to, t) + qrot(q, off) + mid * vec3((h.x - 0.5) * 0.7, (h.y - 0.35) * 0.6, 0.35 + h.z * 0.5);
+  wn = normalize(qrot(q, mix(mat3(uModel) * aNormal, mat3(uRack) * aNormal, t)));
+}
+
 void build(out vec3 wp, out vec3 wn, out float localY) {
   int gi = int(aMisc.x * 255.0 + 0.5);
   vec4 g = uGroup[gi];
   vec3 h = hash3(aPiece.w + 0.137);
+  if (uWord > 0.5) { localY = 0.0; fly(gi, wp, wn); return; }
   vec3 p = aPos, n = aNormal, c = aPiece.xyz;
+  p = c + (p - c) * uShow[gi];
 
   if (gi == 7) { // repair particles fall into the core
     float f = fract(uTime * (0.35 + 0.5 * h.x) + h.y);
@@ -74,6 +96,11 @@ void main() {
   vec4 g = uGroup[int(aMisc.x * 255.0 + 0.5)];
   vColor = aColor;
   vFx = vec4(aMisc.y * g.x, g.y, aMisc.z, y);
+  // The light inside goes out as a letter comes apart, leaving bare metal
+  float bare = smoothstep(0.0, 0.3, flown);
+  vFx.x *= 1.0 - bare;
+  vFx.z = mix(vFx.z, 0.92, bare);
+  vColor.rgb = mix(vColor.rgb, vec3(0.4, 0.45, 0.53), bare);
   vColor.rgb *= 0.25 + 0.75 * g.x;
   gl_Position = uViewProj * vec4(vPos, 1.0);
   vLight = uLightProj * vec4(vPos + vNormal * 0.018, 1.0);
@@ -97,7 +124,7 @@ in vec3 vPos; in vec3 vNormal; in vec4 vColor; in vec4 vFx; in vec4 vLight;
 uniform sampler2DShadow uShadow;
 uniform vec4 uState;
 uniform vec3 uEye, uKey;
-uniform float uNight, uAlarm, uTexel, uFacet;
+uniform float uNight, uAlarm, uTexel, uFacet, uSweep;
 out vec4 outColor;
 
 const vec3 RED = vec3(0.62, 0.012, 0.016);
@@ -172,6 +199,7 @@ void main() {
 
   c += mix(vColor.rgb, vec3(1.0, 0.09, 0.05), uAlarm * (1.0 - below)) * vFx.x * mix(1.6, 2.6, uNight);             // lamps
   c += vec3(0.0, 0.62, 0.7) * vFx.y * mix(0.35, 0.6, uNight);  // a lit group
+  c += vec3(0.75, 1.0, 1.05) * exp(-pow((vPos.x + vPos.y * 0.45 - uSweep) * 7.0, 2.0)) * (0.35 + 0.65 * nv) * 1.5; // the opening's bar of light
   c += RED * hot * (1.0 - below) * 0.16 + vec3(0.0, 0.9, 1.0) * hot * below * (1.0 - below) * 1.8;
 
   c = clamp((c * (2.51 * c + 0.03)) / (c * (2.43 * c + 0.59) + 0.14), 0.0, 1.0);
