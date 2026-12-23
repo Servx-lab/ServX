@@ -11,6 +11,7 @@ Everything about the public page at `/`: how it was researched, designed, built 
 | Edit the page | [page.md](./page.md) |
 | Edit a console demo | [console-demos.md](./console-demos.md) |
 | Edit or add a 3D model | [3d-models.md](./3d-models.md), then [3d-engine.md](./3d-engine.md) |
+| [opening.md](./opening.md) | The ServX name turning into the server rack |
 
 ## All documents
 

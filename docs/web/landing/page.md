@@ -119,6 +119,14 @@ No two neighbouring sections share a layout, which keeps a long page from feelin
 
 With `prefers-reduced-motion`, the entrances, exits, light bar, knocks and pulse are off, models are still and demos wait for Play.
 
+### Which side a model stands on
+
+Each visit deals every section a side, left or right, by chance. The same side never comes up three times running, and it does not change until the page is loaded again. `sides.ts` holds the draw.
+
+A mirrored section runs its columns from the right on wide screens (`.landing-swap` in `landing.css`). Its model turns to face the words, and its panel and heading come in from the opposite side. The order in the page stays the same, so keyboards and screen readers are not affected. The hero keeps its rack on the right, because its switches hang from that edge. On narrow screens everything is one column.
+
+To add a section, give its grid the class `landing-swap` and list it in `WRITTEN` in `sides.ts` with the side it is written for.
+
 ## Hero
 
 The rack is interactive, and it demonstrates the product's main promise: switching a system off.

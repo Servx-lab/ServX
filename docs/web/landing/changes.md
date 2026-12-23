@@ -38,6 +38,8 @@ Commit `2bcf71a` removed from the landing page:
 |---|---|
 | `stage/models.ts`, `shaders.ts`, `engine.ts`, `Stage.tsx` | 3D engine and models |
 | `showcases/*.tsx`, `showcases/demo.ts` | The seven original demos, the deployment demo and their helpers |
+| `opening.ts`, `stage/word.ts`, `stage/word-outline.ts` | [The opening](./opening.md) |
+| `sides.ts` | Which side each model stands on, dealt per visit |
 | `DemoFrame.tsx` | Frame around every demo |
 | `Hero.tsx`, `Scenes.tsx`, `Steps.tsx`, `Access.tsx`, `Closing.tsx` | Page sections |
 | `Dock.tsx`, `parts.tsx`, `landing.css` | Navigation, shared parts, colours |
