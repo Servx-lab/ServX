@@ -25,6 +25,10 @@ The dashboard is a **React 18** SPA built with **Vite**, **TypeScript**, **Tailw
 
 See [routing.md](./routing.md) for the full route map.
 
+## Landing page docs
+
+- Index: [landing/README.md](./landing/README.md)
+
 ## Security command docs
 
 - Page: [pages/exposure-analysis.md](./pages/exposure-analysis.md)
