@@ -190,6 +190,8 @@ Density is that of a working drawing: hairline frames, tight 2px corners, mono c
 
 The world refuses the category default: no near-black page, no neon gradient glow, no glass, no floating dashboard screenshot.
 
+**The landing page is the exception.** Since 2026-12-23 it has its own world: night and day grounds, floating console showcases and 3D models that fail and repair themselves. Its colours live in `src/features/auth/landing/landing.css`, and its parts are described in `docs/web/auth/landing.md`. Where this document describes landing sheets, the hero title block or the sheet index, it describes the earlier version. The console and the auth screens still follow this document.
+
 **Key Characteristics:**
 - Three sheets share one token set: whiteprint (`:root`, `[data-sheet="white"]`), night blueprint (`.dark`) and cyanotype (`[data-sheet="blue"]`, landing only).
 - Status tones are the only chromatic colour; ink is the only emphasis colour.
@@ -370,7 +372,7 @@ The app runs React 18, Tailwind 3 and shadcn/ui on Radix, with framer-motion and
 | Bencho (MIT) | Used. Its free "Context meter" block, bar style: the hosting health overview is one stacked bar of hatched parts instead of a donut. Point at a part or focus its tag and the rest fall back while the figure rolls from the total to that count. Its uptime bars would suit the hosting page, but they are a paid Pro block. |
 | BoardUI (MIT) | Used. Its Social Button, cut to GitHub and Google in the outlined style: the providers' real marks (CC0, from SVG Logos) replace a line-icon octocat, with GitHub's mark painted in the current ink so it holds on every sheet. Its other free components are built on React Aria and Tailwind 4. |
 | Devsloka UI (MIT) | Used. Its `use-online-status` hook drives the console's offline strip, so panels holding old data do not look current. Its components need React 19 and Tailwind 4. |
-| ReUI (MIT) | Used. Its Scrollspy drives the landing's sheet index: a strip pinned under the hero, wide screens only, that marks the sheet being read and moves focus to the sheet a link scrolls to. Its other components are built on Base UI, and the ones that would fit (stepper, timeline) would replace working UI. |
+| ReUI (MIT) | Used. Its Scrollspy drives the landing's floating dock, wide screens only: it marks the section being read and moves focus to the section a link scrolls to. Its other components are built on Base UI, and the ones that would fit (stepper, timeline) would replace working UI. |
 | Kobra | Not used. The free components are for personal use only, which a product cannot ship. |
 | Koala UI | Not used. Paid, and built for AI chat products; ServX has no chat surface. |
 | Liquid Glass UI | Not used. MIT, but it needs React 19 and Tailwind 4, its docs ask that the glass engine never be ported or simplified, and WebGL glass contradicts the flat, drawn surfaces of this system. |
