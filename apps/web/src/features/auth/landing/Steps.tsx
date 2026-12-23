@@ -90,7 +90,7 @@ export function Steps() {
   return (
     <Section id="how-it-works" tone="day">
       <Heading enter="right" title="Three steps to total control.">One flow, from the first key to the finished fix.</Heading>
-      <div className="mt-8 grid gap-x-10 lg:grid-cols-12">
+      <div className="landing-swap mt-8 grid gap-x-10 lg:grid-cols-12">
         <div className="lg:col-span-6">
           <StageSlot id="radar" className="h-[340px] lg:sticky lg:top-[calc(50vh-290px)] lg:h-[580px]" />
         </div>

@@ -93,7 +93,7 @@ export function Access() {
   const device = "flex min-h-[300px] flex-col rounded-3xl border border-[color:var(--l-line)] bg-[color:var(--l-panel)] p-6 md:p-8";
   return (
     <Section id="access" tone="day">
-      <div className="grid items-center gap-4 lg:grid-cols-12">
+      <div className="landing-swap grid items-center gap-4 lg:grid-cols-12">
         <Heading className="lg:col-span-6" title="A password alone does not get in.">
           A new device waits until your main device lets it through. Try it: answer the request, and watch the vault.
         </Heading>

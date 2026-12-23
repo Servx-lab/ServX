@@ -5,17 +5,21 @@ import { REPO } from "./Access";
 import { SignUpBlock } from "./SignUpBlock";
 import { StageSlot } from "./stage/Stage";
 import { Heading, shell } from "./parts";
+import { isMirrored, Mirrored } from "./sides";
 
 export function Closing() {
+  const mirrored = isMirrored("closing");
   const link = "underline-offset-4 hover:text-[color:var(--l-fg)] hover:underline";
   return (
     <section data-tone="night" className={cn(shell, "pb-10 pt-20 md:pt-28 lg:pt-36")}>
-      <div className="grid items-center gap-10 lg:grid-cols-12">
+      <div data-mirrored={mirrored} className="landing-swap grid items-center gap-10 lg:grid-cols-12">
         <div className="lg:col-span-7">
-          <Heading title="Put your whole stack behind one switch.">
-            Connect the first system now and add the rest when you are ready.
-          </Heading>
-          <StageSlot id="mark" className="mt-4 h-[240px] md:h-[340px]" />
+          <Mirrored.Provider value={mirrored}>
+            <Heading title="Put your whole stack behind one switch.">
+              Connect the first system now and add the rest when you are ready.
+            </Heading>
+            <StageSlot id="mark" className="mt-4 h-[240px] md:h-[340px]" />
+          </Mirrored.Provider>
         </div>
         <div
           id="signup"

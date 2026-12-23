@@ -3,6 +3,7 @@ import { useReducedMotion } from "framer-motion";
 import { cn } from "@/lib/utils";
 import { StageEngine } from "./engine";
 import type { SceneId } from "./models";
+import { useMirrored } from "../sides";
 
 export type { SceneId } from "./models";
 
@@ -54,6 +55,7 @@ export function Stage({ children }: { children: ReactNode }) {
 /** The space a model fills. Purely visual: the section's words and demo say the same thing. */
 export function StageSlot({ id, className }: { id: SceneId; className?: string }) {
   const engine = useStage();
-  const ref = useCallback((el: HTMLDivElement | null) => engine.setSlot(id, el), [engine, id]);
+  const mirrored = useMirrored();
+  const ref = useCallback((el: HTMLDivElement | null) => engine.setSlot(id, el, mirrored), [engine, id, mirrored]);
   return <div ref={ref} aria-hidden data-stage-slot={id} className={cn("group-data-[models=off]/stage:hidden", className)} />;
 }

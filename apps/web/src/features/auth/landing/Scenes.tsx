@@ -1,7 +1,9 @@
 import { lazy } from "react";
 import { DemoFrame } from "./DemoFrame";
 import { Heading, Section } from "./parts";
+import { isMirrored } from "./sides";
 import { StageSlot } from "./stage/Stage";
+import { cn } from "@/lib/utils";
 
 const AutoMedic = lazy(() => import("./showcases/AutoMedicShowcase").then((m) => ({ default: m.AutoMedicShowcase })));
 const Databases = lazy(() => import("./showcases/DatabaseShowcase").then((m) => ({ default: m.DatabaseShowcase })));
@@ -26,7 +28,7 @@ export function AutoMedicScene() {
         When a service breaks, Auto-Medic reads the logs, works out what failed and prepares a repair. You decide when it
         ships.
       </Heading>
-      <div className="mt-10 grid items-center gap-6 lg:mt-14 lg:grid-cols-12 lg:gap-8">
+      <div className="landing-swap mt-10 grid items-center gap-6 lg:mt-14 lg:grid-cols-12 lg:gap-8">
         <StageSlot id="automedic" className="h-[340px] lg:col-span-4 lg:h-[540px]" />
         <DemoFrame
           className="lg:col-span-8 group-data-[models=off]/stage:lg:col-span-12"
@@ -45,7 +47,7 @@ export function AutoMedicScene() {
 export function DatabaseScene() {
   return (
     <Section id="databases" tone="day">
-      <div className="grid items-center gap-4 lg:grid-cols-12">
+      <div className="landing-swap grid items-center gap-4 lg:grid-cols-12">
         <Heading enter="left" className="lg:col-span-7" title="Connect a database and search it straight away.">
           Paste a connection string, give it a name, and look through its tables. PostgreSQL, MySQL, MongoDB, Supabase,
           Firebase, Oracle and Redis sit side by side.
@@ -67,7 +69,7 @@ export function DatabaseScene() {
 
 export function HostingScene() {
   return (
-    <Section id="hosting" tone="night" inner="grid gap-x-8 gap-y-8 lg:grid-cols-12">
+    <Section id="hosting" tone="night" inner="landing-swap grid gap-x-8 gap-y-8 lg:grid-cols-12">
       <Heading enter="deep" className="lg:col-span-9" title="One API key brings your hosting together.">
         Create a key with your host, paste it once, and its services, deployments and failures land on the same page.
         Works with Render, Vercel, Railway, Fly.io and DigitalOcean.
@@ -87,11 +89,12 @@ export function HostingScene() {
 }
 
 export function GlobalOpsScene({ onLockdown }: { onLockdown: (on: boolean) => void }) {
+  const left = isMirrored("global-ops");
   return (
-    <Section id="global-ops" tone="night" inner="relative">
+    <Section id="global-ops" tone="night" inner="landing-swap relative">
       <StageSlot
         id="globalops"
-        className="mx-auto -mb-4 h-[340px] lg:absolute lg:-right-4 lg:-top-20 lg:mb-0 lg:h-[640px] lg:w-[50%]"
+        className={cn("mx-auto -mb-4 h-[340px] lg:absolute lg:-top-20 lg:mb-0 lg:h-[640px] lg:w-[50%]", left ? "lg:-left-4" : "lg:-right-4")}
       />
       <Heading enter="drop" className="relative lg:flex lg:min-h-[400px] lg:max-w-[36rem] lg:flex-col lg:justify-center" title="When it goes wrong, lock it all down.">
         See the product as any teammate sees it, watch every action in the audit stream, and close the whole system with
@@ -113,7 +116,7 @@ export function GlobalOpsScene({ onLockdown }: { onLockdown: (on: boolean) => vo
 export function KillSwitchScene() {
   return (
     <Section id="kill-switch" tone="day">
-      <div className="grid items-center gap-4 lg:grid-cols-12">
+      <div className="landing-swap grid items-center gap-4 lg:grid-cols-12">
         <StageSlot id="vscode" className="order-last h-[320px] lg:order-none lg:col-span-5 lg:h-[460px]" />
         <Heading enter="right" className="lg:col-span-7" title="Wire the kill switch into your repo.">
           Install the React SDK, add one key and run the CLI. Your app then asks ServX about every 15 seconds whether it
@@ -135,7 +138,7 @@ export function KillSwitchScene() {
 
 export function GitHubScene() {
   return (
-    <Section id="github" tone="day" className="lg:pt-16" inner="grid gap-x-8 gap-y-8 lg:grid-cols-12">
+    <Section id="github" tone="day" className="lg:pt-16" inner="landing-swap grid gap-x-8 gap-y-8 lg:grid-cols-12">
       <Heading enter="left" className="lg:col-span-12 lg:max-w-[52rem]" title="Read your repositories at a glance.">
         Languages, commits, contributors and deployments for every repository you connect, and a switch beside each
         person who has access.
@@ -156,7 +159,7 @@ export function GitHubScene() {
 
 export function AttackPathScene() {
   return (
-    <Section id="attack-paths" tone="night" inner="grid gap-x-10 gap-y-8 lg:grid-cols-12">
+    <Section id="attack-paths" tone="night" inner="landing-swap grid gap-x-10 gap-y-8 lg:grid-cols-12">
       <div className="flex flex-col lg:col-span-5">
         <Heading enter="deep" title="Find the way in before someone else does.">
           Queue a deep scan of a repository. Gitleaks, Semgrep, Trivy and Syft look for leaked secrets, unsafe code and
@@ -179,7 +182,7 @@ export function AttackPathScene() {
 
 export function DeployScene() {
   return (
-    <Section id="deployments" tone="night" inner="grid gap-x-8 gap-y-8 lg:grid-cols-12">
+    <Section id="deployments" tone="night" inner="landing-swap grid gap-x-8 gap-y-8 lg:grid-cols-12">
       <Heading enter="drop" className="lg:col-span-9" title="Follow every deploy until it is live.">
         Deployments from your hosts arrive with their status, and Render services bring their logs, so a failed build
         shows you why. Push the fix and watch it go up.

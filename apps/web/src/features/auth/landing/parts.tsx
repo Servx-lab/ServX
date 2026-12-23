@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { motion, useReducedMotion, useScroll, useTransform } from "framer-motion";
 import { cn } from "@/lib/utils";
+import { isMirrored, Mirrored, useMirrored } from "./sides";
 
 const EASE = [0.16, 1, 0.3, 1] as const;
 
@@ -26,6 +27,9 @@ export function Heading({
   className?: string;
   enter?: keyof typeof WORDS;
 }) {
+  const mirrored = useMirrored();
+  // Words from the left come from the right when the section is laid out the other way round
+  const from = mirrored && enter === "left" ? "right" : mirrored && enter === "right" ? "left" : enter;
   return (
     <div className={cn("max-w-[42rem]", className)}>
       <motion.h2
@@ -38,7 +42,7 @@ export function Heading({
         {title.split(" ").map((word, i) => (
           <span key={i}>
             <motion.span
-              variants={{ down: { ...HOME, opacity: 0, ...WORDS[enter] }, up: HOME }}
+              variants={{ down: { ...HOME, opacity: 0, ...WORDS[from] }, up: HOME }}
               transition={{ duration: 0.8, ease: EASE }}
               className="inline-block origin-bottom"
             >
@@ -83,13 +87,15 @@ export function Section({
   const scale = useTransform(scrollYProgress, [0, 1], [1, 0.8]);
   const rotateX = useTransform(scrollYProgress, [0, 1], [0, 16]);
   const opacity = useTransform(scrollYProgress, [0.1, 1], [1, 0]);
+  const mirrored = isMirrored(id);
   return (
     <section ref={ref} id={id} data-tone={tone} className={cn(shell, "scroll-mt-0 py-20 md:py-28 lg:py-36", className)}>
       <motion.div
+        data-mirrored={mirrored}
         className={inner}
         style={reduced ? undefined : { scale, rotateX, opacity, transformPerspective: 1400, transformOrigin: "50% 100%" }}
       >
-        {children}
+        <Mirrored.Provider value={mirrored}>{children}</Mirrored.Provider>
       </motion.div>
     </section>
   );
