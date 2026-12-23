@@ -387,19 +387,15 @@ function Control() {
                 about 15 seconds, or your own screen if you build one with <code className="font-mono text-[13px] text-foreground">useServX()</code>. The PIN in your app only reads the switch; flipping it takes your ServX sign-in.
               </p>
               <SwitchTiming />
-              <div className="relative">
-              {/* On phones the line runs past the edge: the fade says it scrolls */}
-              <span aria-hidden className="pointer-events-none absolute inset-y-px right-px w-10 bg-gradient-to-l from-secondary to-transparent sm:hidden" />
-              <pre className="overflow-x-auto rounded-sm border bg-secondary p-4 font-mono text-[12.5px] leading-6">
+              <pre className="whitespace-pre-wrap rounded-sm border bg-secondary p-4 font-mono text-[12.5px] leading-6 [overflow-wrap:anywhere]">
                 <code>
                   <span className="text-muted-foreground">{"// main.tsx"}</span>{"\n"}
                   {'import { ServXProvider } from "@servx/react";'}{"\n\n"}
-                  {"<ServXProvider projectKey={import.meta.env.VITE_SERVX_PIN}>"}{"\n"}
+                  {"<ServXProvider\n  projectKey={import.meta.env.VITE_SERVX_PIN}\n>"}{"\n"}
                   {"  <App />"}{"\n"}
                   {"</ServXProvider>"}
                 </code>
               </pre>
-              </div>
             </div>
           </article>
 
