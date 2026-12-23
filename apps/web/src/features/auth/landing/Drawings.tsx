@@ -158,10 +158,11 @@ export function SwitchTiming() {
           MAINTENANCE
         </text>
       </svg>
-      <figcaption className="mt-1 flex justify-between gap-4 font-mono text-[10.5px] uppercase tracking-[0.06em] text-muted-foreground">
+      {/* Phones: one step per line, in order, so no caption wraps */}
+      <figcaption className="mt-1 grid gap-0.5 font-mono text-[10.5px] uppercase tracking-[0.06em] text-muted-foreground sm:flex sm:justify-between sm:gap-4">
         <span>You switch it on in ServX</span>
-        <span className="shrink-0 font-semibold text-foreground sm:hidden">about 15 s</span>
-        <span className="text-right">Visitors see maintenance</span>
+        <span className="font-semibold text-foreground sm:hidden">about 15 s</span>
+        <span className="sm:text-right">Visitors see maintenance</span>
       </figcaption>
     </figure>
   );
