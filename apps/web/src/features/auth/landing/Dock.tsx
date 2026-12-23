@@ -1,5 +1,5 @@
 import { useReducedMotion } from "framer-motion";
-import { Activity, Cloud, Code2, Database, Github, Globe, KeyRound, Shield, UserPlus } from "lucide-react";
+import { Activity, Cloud, Code2, Database, Github, Globe, KeyRound, Rocket, Route, Shield, UserPlus } from "lucide-react";
 import { Scrollspy } from "@/components/vendor/reui/scrollspy";
 
 const ITEMS = [
@@ -10,7 +10,9 @@ const ITEMS = [
   { id: "kill-switch", icon: Code2, label: "Kill switch" },
   { id: "github", icon: Github, label: "GitHub" },
   { id: "attack-paths", icon: Shield, label: "Attack Paths" },
+  { id: "how-it-works", icon: Route, label: "Three steps" },
   { id: "access", icon: KeyRound, label: "Access" },
+  { id: "deployments", icon: Rocket, label: "Deployments" },
   { id: "signup", icon: UserPlus, label: "Sign up" },
 ];
 

@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { BookOpen, Check, Github, Laptop, Smartphone, X } from "lucide-react";
-import { Heading, primaryButton, quietButton, shell } from "./parts";
+import { BookOpen, Check, Github, Laptop, Lock, LockOpen, Smartphone, X } from "lucide-react";
+import { Heading, primaryButton, quietButton, Section } from "./parts";
+import { StageSlot, useStage } from "./stage/Stage";
 import { cn } from "@/lib/utils";
 
 export const REPO = "https://github.com/Servx-lab/ServX";
@@ -14,18 +15,91 @@ const NEW_DEVICE: Record<Answer, { title: string; text: string }> = {
   denied: { title: "Signed out", text: "The main device said no. This device is signed out and told why." },
 };
 
+const TEAMMATES = [
+  { id: "backend_contractor", tag: "DEV", areas: "GitHub, Hosting" },
+  { id: "frontend_intern", tag: "EXT", areas: "GitHub" },
+  { id: "data_analyst", tag: "OPS", areas: "Databases" },
+];
+
+/** Access control from the original landing, with working locks */
+function Teammates() {
+  const [locked, setLocked] = useState<string[]>(["frontend_intern"]);
+  return (
+    <div className="mt-24 grid items-center gap-10 lg:mt-36 lg:grid-cols-12">
+      <Heading className="lg:col-span-5" enter="left" title="Lock out anyone in one click.">
+        Give each teammate only the areas they need, and take them back the moment you have to. Try the locks.
+      </Heading>
+      <div className="rounded-3xl border border-[color:var(--l-line)] bg-[color:var(--l-panel)] p-5 md:p-7 lg:col-span-7">
+        <div className="flex items-center justify-between gap-4 pb-4">
+          <h3 className="font-display text-xl font-bold tracking-tight">People with access</h3>
+          <p aria-live="polite" className="text-sm font-medium text-[color:var(--l-muted)]">
+            {locked.length} of {TEAMMATES.length} locked
+          </p>
+        </div>
+        <ul className="grid gap-3">
+          {TEAMMATES.map(({ id, tag, areas }) => {
+            const out = locked.includes(id);
+            return (
+              <li key={id} className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-2xl border border-[color:var(--l-line)] bg-[color:var(--l-bg)] p-4">
+                <span aria-hidden className={cn("grid h-11 w-11 place-items-center rounded-xl text-xs font-bold text-white transition-colors", out ? "bg-[#b3171f]" : "bg-[#00646d]")}>
+                  {tag}
+                </span>
+                <span className="min-w-0 flex-1 basis-40">
+                  <span className={cn("block truncate font-semibold", out && "line-through")}>{id}</span>
+                  <span className="block text-sm text-[color:var(--l-muted)]">{out ? "Access revoked" : areas}</span>
+                </span>
+                <button
+                  type="button"
+                  aria-label={out ? `Unlock ${id}` : `Lock access for ${id}`}
+                  onClick={() => setLocked((was) => (out ? was.filter((x) => x !== id) : [...was, id]))}
+                  className={cn(out ? quietButton : primaryButton, "h-11 w-[9.5rem] px-4")}
+                >
+                  {out ? <LockOpen aria-hidden className="h-4 w-4" /> : <Lock aria-hidden className="h-4 w-4" />}
+                  {out ? "Unlock" : "Lock access"}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+        <p className="mt-4 text-sm text-[color:var(--l-muted)]">Example data</p>
+      </div>
+    </div>
+  );
+}
+
 /** Device approval, tried out: the visitor answers for the main device */
 export function Access() {
   const [answer, setAnswer] = useState<Answer>("waiting");
   const state = NEW_DEVICE[answer];
+  const stage = useStage();
+
+  // Yes draws the bolts and then swings the vault door; no leaves it shut and turns it red
+  useEffect(() => {
+    const open = answer === "approved";
+    const denied = answer === "denied";
+    stage.set("vault", { heat: denied ? 1 : 0, shake: denied ? 0.8 : 0 });
+    const bolts = () => [1, 2].forEach((group) => stage.setGroup("vault", group, { slide: group === 2 && open ? -0.15 : 0 }));
+    const door = () => [1, 2].forEach((group) => stage.setGroup("vault", group, { twist: open ? -1.2 : 0 }));
+    if (open) bolts();
+    else door();
+    const next = setTimeout(open ? door : bolts, open ? 650 : 500);
+    const calm = setTimeout(() => stage.set("vault", { shake: 0 }), 700);
+    return () => {
+      clearTimeout(next);
+      clearTimeout(calm);
+    };
+  }, [answer, stage]);
+
   const device = "flex min-h-[300px] flex-col rounded-3xl border border-[color:var(--l-line)] bg-[color:var(--l-panel)] p-6 md:p-8";
   return (
-    <section id="access" data-tone="day" className={cn(shell, "py-20 md:py-28 lg:py-36")}>
-      <Heading title="A password alone does not get in.">
-        A new device waits until your main device lets it through, and the people you invite see only the areas you give
-        them. Try it: answer the request.
-      </Heading>
-      <div className="mt-12 grid items-stretch gap-4 md:grid-cols-2 lg:gap-6">
+    <Section id="access" tone="day">
+      <div className="grid items-center gap-4 lg:grid-cols-12">
+        <Heading className="lg:col-span-6" title="A password alone does not get in.">
+          A new device waits until your main device lets it through. Try it: answer the request, and watch the vault.
+        </Heading>
+        <StageSlot id="vault" className="h-[340px] lg:col-span-6 lg:h-[540px]" />
+      </div>
+      <div className="mt-8 grid items-stretch gap-4 md:grid-cols-2 lg:gap-6">
         <div className={device}>
           <p className="flex items-center gap-2 text-sm font-medium text-[color:var(--l-muted)]">
             <Smartphone aria-hidden className="h-4 w-4" /> Your main device
@@ -83,6 +157,8 @@ export function Access() {
         </div>
       </div>
 
+      <Teammates />
+
       <div id="source" className="mt-24 grid gap-10 lg:mt-36 lg:grid-cols-12">
         <div className="lg:col-span-6">
           <Heading title="Read every line.">
@@ -112,6 +188,6 @@ export function Access() {
           ))}
         </dl>
       </div>
-    </section>
+    </Section>
   );
 }
