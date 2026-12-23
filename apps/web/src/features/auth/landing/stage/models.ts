@@ -1,5 +1,5 @@
 /**
- * The nine models, built from code on the visitor's machine: nothing to download, no 3D library.
+ * The twelve models, built from code on the visitor's machine: nothing to download, no 3D library.
  * Each is a list of solid pieces, so any of them can crack, shed a part or pull itself back together.
  */
 
@@ -12,18 +12,26 @@ export type SceneId =
   | "vscode"
   | "github"
   | "attackpath"
+  | "radar"
+  | "vault"
+  | "rocket"
   | "mark";
 
-/** Bytes per vertex: position, normal, piece centre + random (floats), colour + fault, group/light/metal (bytes) */
+/** Bytes per vertex: position, normal, piece centre + random (floats), colour + fault, group/light/metal/act (bytes) */
 export const STRIDE = 48;
 
 type V3 = [number, number, number];
+
+const ROLL = 255;
+const FLAME = 128;
 
 const GRAPHITE: V3 = [0.055, 0.075, 0.12];
 const STEEL: V3 = [0.42, 0.46, 0.53];
 const CHROME: V3 = [0.72, 0.75, 0.8];
 const TEAL: V3 = [0.0, 0.58, 0.64];
 const AMBER: V3 = [1.0, 0.45, 0.06];
+const PAINT: V3 = [0.74, 0.78, 0.83];
+const BRASS: V3 = [0.78, 0.55, 0.24];
 
 const add = (a: V3, b: V3): V3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
@@ -51,6 +59,8 @@ interface Piece {
   /** 0..1: glows in its own colour while its group is on */
   light?: number;
   metal?: number;
+  /** ROLL turns the piece about its own z axis as its group slides; FLAME stretches it down from its centre while its group is on */
+  act?: number;
   /** Pieces with the same bond stay locked together when the model bursts */
   bond?: number;
 }
@@ -59,23 +69,45 @@ class Mesh {
   private data: number[] = [];
   private bytes: number[] = [];
   private rnd = random(5);
+  private turn: ((v: V3) => V3) | null = null;
+  private pivot: V3 = [0, 0, 0];
+
+  /** Everything added by `draw` is turned about `pivot`: axis 0 is x, 1 is y, 2 is z */
+  turned(axis: 0 | 1 | 2, angle: number, pivot: V3, draw: () => void) {
+    const [u, w] = [(axis + 1) % 3, (axis + 2) % 3];
+    const [c, s] = [Math.cos(angle), Math.sin(angle)];
+    this.turn = (v) => {
+      const o: V3 = [...v];
+      o[u] = v[u] * c - v[w] * s;
+      o[w] = v[u] * s + v[w] * c;
+      return o;
+    };
+    this.pivot = pivot;
+    draw();
+    this.turn = null;
+  }
+
+  private place(v: V3): V3 {
+    return this.turn ? add(this.pivot, this.turn(sub(v, this.pivot))) : v;
+  }
 
   /** Everything drawn by `draw` moves as one solid */
   piece(p: Piece, draw: (tri: (a: V3, b: V3, c: V3, na?: V3, nb?: V3, nc?: V3, over?: Partial<Piece>) => void) => void) {
     const r = p.bond === undefined ? this.rnd() : (p.bond * 0.6180339 + 0.21) % 1;
+    const centre = this.place(p.centre);
     draw((a, b, c, na, nb, nc, over) => {
       const flat = na ?? norm(cross(sub(b, a), sub(c, a)));
       const o = { ...p, ...over };
       const color = o.color ?? GRAPHITE;
       [[a, na ?? flat], [b, nb ?? flat], [c, nc ?? flat]].forEach(([v, n]) => {
-        this.data.push(...v, ...n, ...p.centre, r);
+        this.data.push(...this.place(v), ...(this.turn ? this.turn(n) : n), ...centre, r);
         this.bytes.push(
           ...color.map((k) => Math.round(Math.min(1, k) * 255)),
           Math.round((o.hot ?? 1) * 255),
           o.group ?? 0,
           Math.round((o.light ?? 0) * 255),
           Math.round((o.metal ?? 0.85) * 255),
-          0,
+          o.act ?? 0,
         );
       });
     });
@@ -493,6 +525,211 @@ function puzzle(m: Mesh) {
       }
 }
 
+/** Three steps: a tracking dish. The yoke and dish are group 1 and sweep round the pedestal; its petals carry the fault. */
+function radar(m: Mesh) {
+  m.lathe([0, -1.0, 0], [[0, 0.1], [0.6, 0.1], [0.66, 0.06], [0.66, -0.04], [0, -0.04]], 56, { color: GRAPHITE, hot: 0 });
+  m.lathe([0, -0.9, 0], [[0.46, 0.05], [0.5, 0.03], [0.5, 0]], 56, { color: STEEL, hot: 0 });
+  m.lathe([0, -0.6, 0], [[0.17, 0.27], [0.19, 0.2], [0.25, -0.1], [0.36, -0.27]], 48, { color: PAINT, metal: 0.35, hot: 0 });
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2;
+    m.lathe([Math.cos(a) * 0.42, -0.84, Math.sin(a) * 0.42], [[0, 0.03], [0.026, 0.03], [0.03, 0.02], [0.03, 0]], 6, { color: CHROME, hot: 0 });
+  }
+  // Service door, and the lamps that say it is connected
+  m.box([0, -0.62, 0.27], [0.15, 0.24, 0.02], 0.008, { color: STEEL, hot: 0 });
+  for (let i = 0; i < 3; i++) m.sphere([-0.04 + i * 0.04, -0.55, 0.285], 0.012, { color: TEAL, light: 1, metal: 0, group: 2, hot: 0 }, 8);
+
+  const head = { group: 1, hot: 0 };
+  m.lathe([0, -0.29, 0], [[0, 0.06], [0.24, 0.06], [0.27, 0.03], [0.27, -0.03], [0.22, -0.05]], 48, { ...head, color: GRAPHITE });
+  for (const x of [-1, 1]) {
+    m.box([x * 0.2, -0.05, -0.08], [0.07, 0.44, 0.2], 0.025, { ...head, color: PAINT, metal: 0.35 });
+    m.tube([[x * 0.15, 0.1, -0.08], [x * 0.27, 0.1, -0.08]], 0.075, { ...head, color: CHROME }, 28);
+  }
+  m.box([0, 0.02, -0.3], [0.28, 0.2, 0.22], 0.03, { ...head, color: GRAPHITE });
+
+  m.turned(0, -0.42, [0, 0.1, -0.08], () => {
+    // A parabola in panels, so it can come apart the way a real one is put together
+    const base: V3 = [0, 0.1, 0.02];
+    const at = (r: number, a: number, back = 0): V3 => add(base, [Math.cos(a) * r, Math.sin(a) * r, r * r * 0.5 - back]);
+    const petals = 16;
+    const rings = [0.09, 0.32, 0.56, 0.8];
+    for (let ring = 0; ring < 3; ring++)
+      for (let i = 0; i < petals; i++) {
+        const [r0, r1] = [rings[ring] + 0.004, rings[ring + 1] - 0.004];
+        const gap = 0.004 / r1;
+        const [a0, a1] = [(i / petals) * Math.PI * 2 + gap, ((i + 1) / petals) * Math.PI * 2 - gap];
+        const centre = at((r0 + r1) / 2, (a0 + a1) / 2);
+        const normal = (r: number, a: number): V3 => norm([-Math.cos(a) * r, -Math.sin(a) * r, 1]);
+        m.piece({ ...head, centre, color: PAINT, metal: 0.42, hot: 1 }, (tri) => {
+          const N = 4;
+          for (let j = 0; j < N; j++)
+            for (let k = 0; k < N; k++) {
+              const R = [r0 + ((r1 - r0) * j) / N, r0 + ((r1 - r0) * (j + 1)) / N];
+              const A = [a0 + ((a1 - a0) * k) / N, a0 + ((a1 - a0) * (k + 1)) / N];
+              for (const back of [0, 0.022]) {
+                const v = [at(R[0], A[0], back), at(R[1], A[0], back), at(R[1], A[1], back), at(R[0], A[1], back)];
+                const n = [normal(R[0], A[0]), normal(R[1], A[0]), normal(R[1], A[1]), normal(R[0], A[1])].map((q) => (back ? mul(q, -1) : q));
+                tri(v[0], v[1], v[2], n[0], n[1], n[2]);
+                tri(v[0], v[2], v[3], n[0], n[2], n[3]);
+              }
+              if (j === N - 1) {
+                const v = [at(r1, A[0]), at(r1, A[0], 0.022), at(r1, A[1], 0.022), at(r1, A[1])];
+                tri(v[0], v[1], v[2]);
+                tri(v[0], v[2], v[3]);
+              }
+            }
+        });
+      }
+    // Ribs and hub behind, rim lamps, and the feed horn on its three struts
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      m.tube([0.1, 0.3, 0.52, 0.76].map((r) => at(r, a, 0.045)), 0.013, { ...head, color: STEEL }, 8);
+      m.sphere(at(0.805, a + Math.PI / 8, 0.01), 0.016, { ...head, color: TEAL, light: 1, metal: 0 }, 8);
+    }
+    m.lathe(add(base, [0, 0, -0.06]), [[0, 0.08], [0.1, 0.08], [0.15, 0.02], [0.15, -0.08], [0, -0.08]], 36, { ...head, color: GRAPHITE }, "z");
+    const focus = add(base, [0, 0, 0.56]);
+    for (let i = 0; i < 3; i++) m.tube([at(0.6, (i / 3) * Math.PI * 2 + Math.PI / 2, -0.005), focus], 0.011, { ...head, color: CHROME }, 10);
+    m.lathe(focus, [[0, 0.09], [0.035, 0.09], [0.045, 0.06], [0.045, -0.02], [0.085, -0.09], [0, -0.09]], 28, { ...head, color: STEEL }, "z");
+    m.sphere(add(focus, [0, 0, 0.1]), 0.022, { ...head, color: AMBER, light: 1, metal: 0 }, 12);
+  });
+  m.particles(50);
+}
+
+/** Access: a vault. Group 1 is the door on its hinge, group 2 its bolts and wheel, group 3 the light inside. */
+function vault(m: Mesh) {
+  const S = 80;
+  m.lathe([0, 0, 0], [[0.84, -0.2], [1.0, -0.2], [1.0, 0.03], [0.965, 0.07], [0.88, 0.07], [0.84, 0.03], [0.84, -0.2]], S, { color: STEEL, hot: 0.2, metal: 0.95 }, "z");
+  m.lathe([0, 0, 0], [[0.9, 0.071], [0.912, 0.079], [0.924, 0.071]], S, { color: TEAL, light: 0.55, metal: 0.2, hot: 1 }, "z");
+  for (let i = 0; i < 24; i++) {
+    const a = ((i + 0.5) / 24) * Math.PI * 2;
+    m.lathe([Math.cos(a) * 0.948, Math.sin(a) * 0.948, 0.066], [[0, 0.022], [0.016, 0.022], [0.021, 0.012], [0.021, 0]], 6, { color: CHROME, hot: 0 }, "z");
+  }
+  for (const x of [-1, 1]) m.box([x * 0.5, -0.98, -0.07], [0.34, 0.14, 0.34], 0.03, { color: GRAPHITE, hot: 0 });
+  // The room behind: shelves of lit boxes
+  m.lathe([0, 0, -0.5], [[0, 0], [0.8, 0]], S, { color: [0.02, 0.05, 0.07], metal: 0.2, hot: 0 }, "z");
+  m.lathe([0, 0, -0.35], [[0.8, -0.15], [0.84, 0.15]], S, { color: GRAPHITE, hot: 0 }, "z");
+  for (let j = 0; j < 4; j++)
+    for (let i = 0; i < 6; i++) {
+      const [x, y] = [(i - 2.5) * 0.2, (j - 1.5) * 0.26];
+      if (Math.hypot(x, y) > 0.66) continue;
+      m.box([x, y, -0.44], [0.18, 0.23, 0.1], 0.01, { color: STEEL, hot: 0 });
+      m.box([x, y + 0.05, -0.385], [0.11, 0.022, 0.012], 0.004, { color: TEAL, light: 1, metal: 0, group: 3, hot: 0 });
+      m.box([x, y - 0.05, -0.385], [0.04, 0.05, 0.012], 0.004, { color: BRASS, hot: 0 });
+    }
+
+  // Hinge, then the door: a stepped plug, thick enough to show when it swings
+  for (const y of [-0.3, 0.3]) {
+    m.lathe([-0.98, y, 0.12], [[0, 0.12], [0.05, 0.12], [0.06, 0.1], [0.06, -0.1], [0.05, -0.12], [0, -0.12]], 28, { color: CHROME, hot: 0 });
+    m.box([-0.78, y, 0.12], [0.36, 0.13, 0.07], 0.02, { color: STEEL, group: 1, hot: 0 });
+  }
+  const door = { group: 1, bond: 3, centre: [0, 0, 0.05] as V3 };
+  m.lathe([0, 0, 0], [[0, -0.2], [0.72, -0.2], [0.735, -0.18], [0.735, -0.08], [0.8, -0.07], [0.825, -0.04], [0.825, 0.07], [0.8, 0.1], [0.66, 0.1], [0.64, 0.075], [0.3, 0.075], [0.28, 0.12], [0, 0.12]], S, { ...door, color: STEEL, metal: 0.96, hot: 0.75 }, "z");
+  m.lathe([0, 0, 0], [[0.735, -0.155], [0.742, -0.13], [0.735, -0.105]], S, { ...door, color: BRASS, hot: 0.4 }, "z");
+  m.lathe([0, 0, 0], [[0.6, 0.0755], [0.612, 0.083], [0.624, 0.0755]], S, { ...door, color: TEAL, light: 0.7, metal: 0.2 }, "z");
+  // Sixteen rods run from the gear out to the rim
+  for (let i = 0; i < 16; i++)
+    m.turned(2, (i / 16) * Math.PI * 2, [0, 0, 0], () => {
+      m.box([0.44, 0, 0.1], [0.27, 0.036, 0.036], 0.012, { ...door, centre: [0.44, 0, 0.1], bond: undefined, color: CHROME, metal: 1, hot: 0.3 });
+      m.box([0.72, 0, 0.115], [0.07, 0.09, 0.05], 0.014, { ...door, centre: [0.72, 0, 0.1], bond: undefined, color: GRAPHITE, hot: 0.3 });
+    });
+  const lock = { group: 2, hot: 0.3 };
+  for (const y of [-0.24, 0, 0.24]) m.tube([[0.6, y, -0.02], [0.93, y, -0.02]], 0.045, { ...lock, color: CHROME, metal: 1 }, 24);
+  // The wheel turns as the bolts travel
+  const wheel = { ...lock, act: ROLL, bond: 9, centre: [0, 0, 0.27] as V3 };
+  const rim = Array.from({ length: 49 }, (_, i): V3 => [Math.cos((i / 48) * Math.PI * 2) * 0.27, Math.sin((i / 48) * Math.PI * 2) * 0.27, 0.27]);
+  m.tube(rim, 0.026, { ...wheel, color: CHROME, metal: 1 }, 18);
+  m.lathe([0, 0, 0.2], [[0, 0.13], [0.05, 0.13], [0.075, 0.1], [0.075, 0.03], [0.05, 0], [0.05, -0.1]], 36, { ...wheel, color: BRASS }, "z");
+  for (let i = 0; i < 5; i++) {
+    const a = (i / 5) * Math.PI * 2 + 0.3;
+    m.tube([[Math.cos(a) * 0.05, Math.sin(a) * 0.05, 0.27], [Math.cos(a) * 0.36, Math.sin(a) * 0.36, 0.27]], 0.017, { ...wheel, color: CHROME, metal: 1 }, 14);
+    m.sphere([Math.cos(a) * 0.37, Math.sin(a) * 0.37, 0.27], 0.036, { ...wheel, color: GRAPHITE, metal: 0.4 }, 18);
+  }
+}
+
+/** Deployments: a rocket on its pad. Group 0 is the pad and tower, 1 the rocket, 2 its fire, 3 the arms that hold it. */
+function rocket(m: Mesh) {
+  const S = 44;
+  const pad = { group: 0, hot: 0 };
+  m.lathe([0, -1.0, 0], [[0.2, 0.05], [0.74, 0.05], [0.8, 0], [0.8, -0.08], [0, -0.08]], 8, { ...pad, color: GRAPHITE });
+  m.lathe([0, -0.945, 0], [[0.2, 0.012], [0.225, 0.02], [0.25, 0.012]], S, { ...pad, color: AMBER, light: 0.35, metal: 0 });
+  for (let i = 0; i < 8; i++) {
+    const a = ((i + 0.5) / 8) * Math.PI * 2;
+    m.sphere([Math.cos(a) * 0.68, -0.94, Math.sin(a) * 0.68], 0.018, { ...pad, color: TEAL, light: 1, metal: 0 }, 10);
+  }
+  // Lattice tower
+  const [tx, tz, half] = [-0.56, -0.1, 0.09];
+  const corner = (k: number): [number, number] => [tx + (k === 0 || k === 3 ? -half : half), tz + (k < 2 ? -half : half)];
+  for (let k = 0; k < 4; k++) {
+    const [x, z] = corner(k);
+    m.box([x, -0.12, z], [0.026, 1.66, 0.026], 0.006, { ...pad, color: STEEL });
+    const [x1, z1] = corner((k + 1) % 4);
+    for (let j = 0; j <= 7; j++) {
+      const y = -0.92 + j * 0.228;
+      m.tube([[x, y, z], [x1, y, z1]], 0.009, { ...pad, color: STEEL }, 6);
+      if (j < 7) m.tube([[x, y, z], [x1, y + 0.228, z1]], 0.007, { ...pad, color: CHROME }, 6);
+    }
+  }
+  m.box([tx, 0.73, tz], [0.25, 0.03, 0.25], 0.01, { ...pad, color: GRAPHITE });
+  m.tube([[tx, 0.74, tz], [tx, 0.98, tz]], 0.008, { ...pad, color: CHROME }, 8);
+  m.sphere([tx, 0.99, tz], 0.02, { ...pad, color: AMBER, light: 1, metal: 0 }, 10);
+  for (const y of [-0.28, 0.36]) {
+    m.box([-0.33, y, -0.06], [0.3, 0.05, 0.07], 0.012, { group: 3, hot: 0, color: STEEL });
+    m.box([-0.2, y, -0.03], [0.04, 0.08, 0.16], 0.012, { group: 3, hot: 0, color: AMBER, metal: 0.4 });
+  }
+
+  // Each stage is its own solid, so a failed launch breaks at the joints
+  const part = (y: number, profile: [number, number][], p: Partial<Piece> = {}, at: [number, number] = [0, 0]) =>
+    m.lathe([at[0], y, at[1]], profile, S, { group: 1, hot: 1, color: PAINT, metal: 0.38, ...p });
+  const R = 0.17;
+  const tank = (h: number, r = R): [number, number][] => [[0, h / 2], [r - 0.008, h / 2], [r, h / 2 - 0.01], [r, -h / 2 + 0.01], [r - 0.008, -h / 2], [0, -h / 2]];
+  part(-0.62, [[R, 0.1], [R + 0.03, -0.08], [R + 0.02, -0.1], [0, -0.1]], { color: GRAPHITE, metal: 0.7 });
+  part(-0.36, tank(0.32));
+  part(-0.18, tank(0.04, R + 0.004), { color: GRAPHITE, metal: 0.7 });
+  part(0.03, tank(0.38));
+  part(0.24, tank(0.04, R + 0.004), { color: TEAL, light: 0.35, metal: 0.3 });
+  part(0.4, tank(0.28));
+  part(0.72, [[0, 0.36], [0.018, 0.35], [0.05, 0.28], [0.095, 0.16], [0.135, 0.04], [0.16, -0.08], [R, -0.18], [0, -0.18]]);
+  part(1.06, [[0, 0.06], [0.006, 0.05], [0.01, -0.02]], { color: CHROME, metal: 1 });
+  // Windows and a panel stripe
+  for (const y of [0.44, 0.34]) {
+    m.lathe([0, y, R], [[0.028, 0.006], [0.04, 0.01], [0.044, -0.004]], 24, { group: 1, color: CHROME, centre: [0, 0.4, 0] }, "z");
+    m.lathe([0, y, R], [[0, 0.007], [0.028, 0.005]], 24, { group: 1, color: TEAL, light: 1, metal: 0, centre: [0, 0.4, 0] }, "z");
+  }
+  for (let i = 0; i < 4; i++)
+    m.turned(1, (i / 4) * Math.PI * 2 + Math.PI / 4, [0, 0, 0], () => {
+      m.box([R + 0.012, 0.03, 0], [0.018, 0.3, 0.03], 0.006, { group: 1, color: STEEL });
+      // Fin: a swept plate
+      const f: V3[] = [[R, -0.4, 0], [R + 0.19, -0.66, 0], [R + 0.19, -0.8, 0], [R + 0.01, -0.69, 0]];
+      m.piece({ centre: [R + 0.09, -0.62, 0], group: 1, color: TEAL, metal: 0.55, hot: 1 }, (tri) => {
+        const [a, b] = [f.map((v): V3 => [v[0], v[1], 0.014]), f.map((v): V3 => [v[0], v[1], -0.014])];
+        tri(a[0], a[1], a[2]);
+        tri(a[0], a[2], a[3]);
+        tri(b[0], b[2], b[1]);
+        tri(b[0], b[3], b[2]);
+        for (let k = 0; k < 4; k++) {
+          const n = (k + 1) % 4;
+          tri(a[k], b[k], b[n]);
+          tri(a[k], b[n], a[n]);
+        }
+      });
+    });
+  // Strap-on boosters, bells and fire
+  const burn = (x: number, z: number, y: number, r: number, l: number) => {
+    part(y + 0.05, [[r * 0.55, 0.06], [r * 0.7, 0], [r, -0.06]], { color: STEEL, metal: 0.95 }, [x, z]);
+    // White at the bell, orange at the tip
+    const fire = (profile: [number, number][], color: V3) =>
+      m.lathe([x, y, z], profile, 20, { group: 2, act: FLAME, hot: 0, color, light: 1, metal: 0 });
+    fire([[r * 0.75, 0], [r, -l * 0.16], [r * 0.98, -l * 0.3]], [1, 0.62, 0.3]);
+    fire([[r * 0.98, -l * 0.3], [r * 0.86, -l * 0.5]], [0.95, 0.2, 0.02]);
+    fire([[r * 0.86, -l * 0.5], [r * 0.5, -l * 0.78], [0, -l]], [0.62, 0.06, 0.0]);
+  };
+  burn(0, 0, -0.78, 0.095, 0.85);
+  for (const z of [-0.255, 0.255]) {
+    part(-0.4, tank(0.56, 0.078), {}, [0, z]);
+    part(-0.06, [[0, 0.12], [0.02, 0.1], [0.055, 0.02], [0.078, -0.06], [0, -0.06]], { color: TEAL, metal: 0.45 }, [0, z]);
+    burn(0, z, -0.74, 0.055, 0.55);
+  }
+}
+
 /** The ServX mark as a machined ribbon, following the strokes of public/Servx.webp */
 function mark(m: Mesh) {
   const path: [number, number][] = [];
@@ -560,6 +797,9 @@ const BUILD: Record<SceneId, (m: Mesh) => void> = {
   vscode: padlock,
   github: branches,
   attackpath: puzzle,
+  radar,
+  vault,
+  rocket,
   mark,
 };
 

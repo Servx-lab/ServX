@@ -37,6 +37,12 @@ interface SceneConfig {
   turn: number;
   sway?: number;
   slide?: V3;
+  /** What `twist` turns about. The model's own middle unless it has a hinge */
+  pivot?: V3;
+  /** How it arrives and leaves: offset in model sizes, share of its size it keeps, turns about y and z, and how far it bursts */
+  enter?: { x?: number; y?: number; size?: number; spin?: number; roll?: number; burst?: number };
+  /** This group keeps sweeping round */
+  sweep?: number;
   facet?: boolean;
   /** Lit groups keep turning */
   spinLit?: boolean;
@@ -45,12 +51,15 @@ interface SceneConfig {
 const SCENES: Record<SceneId, SceneConfig> = {
   rack: { yaw: -0.58, pitch: 0.2, size: 0.8, turn: 0, sway: 0.1, slide: [0, 0, 1] },
   automedic: { yaw: 0.3, pitch: 0.1, size: 0.72, turn: 0.2, facet: true },
-  database: { yaw: 0.2, pitch: 0.42, size: 0.8, turn: 0.12, spinLit: true },
-  hosting: { yaw: 0.62, pitch: 0.46, size: 0.8, turn: 0.16 },
-  globalops: { yaw: -0.4, pitch: 0.28, size: 0.92, turn: 0.14 },
-  vscode: { yaw: -0.42, pitch: 0.14, size: 0.84, turn: 0, sway: 0.3 },
-  github: { yaw: -0.36, pitch: 0.08, size: 1.12, turn: 0, sway: 0.34 },
-  attackpath: { yaw: 0.66, pitch: 0.48, size: 0.74, turn: 0.1 },
+  database: { yaw: 0.2, pitch: 0.42, size: 0.8, turn: 0.12, spinLit: true, enter: { y: 1.7, spin: 5, burst: 0 } },
+  hosting: { yaw: 0.62, pitch: 0.46, size: 0.8, turn: 0.16, enter: { spin: 2.4, burst: 1.5 } },
+  globalops: { yaw: -0.4, pitch: 0.28, size: 0.92, turn: 0.14, enter: { size: 0.12, spin: -4, burst: 0.35 } },
+  vscode: { yaw: -0.42, pitch: 0.14, size: 0.84, turn: 0, sway: 0.3, enter: { y: 1.9, roll: 0.9, burst: 0 } },
+  github: { yaw: -0.36, pitch: 0.08, size: 1.12, turn: 0, sway: 0.34, enter: { x: -1.4, spin: -3, burst: 0.2 } },
+  attackpath: { yaw: 0.66, pitch: 0.48, size: 0.74, turn: 0.1, enter: { size: 0.3, spin: 4.2, roll: 1.6, burst: 0.5 } },
+  radar: { yaw: -0.5, pitch: 0.16, size: 0.84, turn: 0, sway: 0.12, sweep: 1, enter: { y: -1.2, spin: -2.6, burst: 0.25 } },
+  vault: { yaw: -0.42, pitch: 0.1, size: 0.82, turn: 0, sway: 0.12, slide: [1, 0, 0], pivot: [-0.98, 0, 0.12], enter: { x: 2.4, roll: -2.4, burst: 0 } },
+  rocket: { yaw: 0.42, pitch: 0.12, size: 0.82, turn: 0, sway: 0.14, enter: { y: -2.2, spin: 1.2, burst: 0 } },
   mark: { yaw: -0.3, pitch: 0.08, size: 0.9, turn: 0, sway: 0.3 },
 };
 
@@ -352,6 +361,7 @@ export class StageEngine {
       g[o] += ((i === PARTICLES ? now.particles : q.on) - g[o]) * ease(7);
       g[o + 1] += (q.glow - g[o + 1]) * ease(4);
       if (cfg.spinLit && !this.reduced) s.spun[i] += dt * g[o + 1] * (i % 2 ? -1 : 1) * 1.1;
+      if (cfg.sweep === i && !this.reduced) s.spun[i] += dt * now.spin * 0.7;
       const twist = q.twist + s.spun[i];
       g[o + 2] += (twist - g[o + 2]) * ease(5.5);
       g[o + 3] += (q.slide - g[o + 3]) * ease(5);
@@ -364,12 +374,14 @@ export class StageEngine {
 
   private place(id: SceneId, s: Scene, rect: DOMRect, H: number, W: number) {
     const cfg = SCENES[id];
-    const scale = (Math.min(rect.width, rect.height) / H) * cfg.size;
-    const x = ((rect.left + rect.width / 2 - W / 2) / H) * 2;
-    const y = ((H / 2 - rect.top - rect.height / 2) / H) * 2;
+    const full = (Math.min(rect.width, rect.height) / H) * cfg.size;
+    const { x: ex = 0, y: ey = 0, size = 1, spin = 0, roll = 0 } = cfg.enter ?? {};
+    const scale = full * (1 - (1 - size) * s.apart);
+    const x = ((rect.left + rect.width / 2 - W / 2) / H) * 2 + ex * full * s.apart;
+    const y = ((H / 2 - rect.top - rect.height / 2) / H) * 2 + ey * full * s.apart;
     const t = this.time;
     const sway = cfg.sway ? Math.sin(t * 0.45) * cfg.sway : 0;
-    const yaw = cfg.yaw + s.angle + sway + this.pointer.x * 0.2 + y * 0.12;
+    const yaw = cfg.yaw + spin * s.apart + s.angle + sway + this.pointer.x * 0.2 + y * 0.12;
     const pitch = cfg.pitch + this.pointer.y * 0.12 + (this.reduced ? 0 : Math.sin(t * 0.5) * 0.04) - y * 0.1;
     const shake = this.reduced ? 0 : s.now.shake * scale * 0.05;
     const jitter = () => (Math.random() - 0.5) * shake;
@@ -381,6 +393,14 @@ export class StageEngine {
       sy * scale, -sp * cy * scale, cp * cy * scale, 0,
       x + jitter(), y + jitter() + (this.reduced ? 0 : Math.sin(t * 0.8) * 0.012), jitter(), 1,
     ]);
+    if (roll && s.apart > 0.001) {
+      const [c, z] = [Math.cos(roll * s.apart), Math.sin(roll * s.apart)];
+      for (let k = 0; k < 12; k += 4) {
+        const [a, b] = [s.model[k], s.model[k + 1]];
+        s.model[k] = a * c - b * z;
+        s.model[k + 1] = a * z + b * c;
+      }
+    }
     return scale;
   }
 
@@ -523,9 +543,10 @@ export class StageEngine {
     const gl = this.gl!;
     gl.uniformMatrix4fv(u.uModel, false, s.model);
     gl.uniformMatrix4fv(u.uViewProj, false, viewProj);
-    gl.uniform4f(u.uState, s.now.heat, Math.max(s.now.shatter, s.apart), s.now.heal, s.now.distort);
+    gl.uniform4f(u.uState, s.now.heat, Math.max(s.now.shatter, s.apart * (SCENES[id].enter?.burst ?? 1)), s.now.heal, s.now.distort);
     gl.uniform4fv(u.uGroup, s.groups);
     gl.uniform3f(u.uSlide, ...(SCENES[id].slide ?? ([0, 1, 0] as V3)));
+    gl.uniform3f(u.uPivot, ...(SCENES[id].pivot ?? ([0, 0, 0] as V3)));
     gl.uniform1f(u.uTime, this.time);
     gl.uniform1f(u.uMotion, this.reduced ? 0 : 1);
   }

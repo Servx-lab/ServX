@@ -4,9 +4,9 @@
 
 | File | Lines | Job |
 |---|---|---|
-| `models.ts` | 570 | Builds all nine models from code |
+| `models.ts` | 810 | Builds all twelve models from code |
 | `shaders.ts` | 205 | GLSL for the models, their shadows and the floor |
-| `engine.ts` | 532 | Set-up, animation, placement on the page and drawing |
+| `engine.ts` | 553 | Set-up, animation, placement on the page and drawing |
 | `Stage.tsx` | 59 | React bindings: `<Stage>`, `<StageSlot>` and `useStage()` |
 
 The models themselves are described in [3d-models.md](./3d-models.md).
@@ -71,7 +71,7 @@ Groups 0–6 belong to the model. Group 7 is reserved for the repair particles.
 | `on` | Lamps and surface brightness; 0 is powered off |
 | `glow` | Teal light added to the group |
 | `twist` | Rotation around the model's vertical axis, in radians |
-| `slide` | Movement along the model's slide direction (up, or forwards for the rack) |
+| `slide` | Movement along the model's slide direction (up, forwards for the rack, sideways for the vault's bolts). It is applied before `twist` |
 
 ### Other calls
 
@@ -121,7 +121,7 @@ Each vertex carries the centre of its piece and a random number for that piece.
 | `aNormal` | 3 floats | Normal |
 | `aPiece` | 4 floats | Centre of the piece, random value |
 | `aColor` | 4 bytes | Colour, and how much the piece belongs to the fault |
-| `aMisc` | 4 bytes | Group, light, metal, unused |
+| `aMisc` | 4 bytes | Group, light, metal, act (roll or flame) |
 
 That is 48 bytes a vertex. From the random value the shader derives a direction, a distance and a spin axis, then moves every vertex of the piece together. Nothing is uploaded again when a model breaks: only a few uniforms change.
 

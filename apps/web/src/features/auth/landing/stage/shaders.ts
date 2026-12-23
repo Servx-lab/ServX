@@ -9,11 +9,11 @@ layout(location=0) in vec3 aPos;
 layout(location=1) in vec3 aNormal;
 layout(location=2) in vec4 aPiece; // centre of the piece, random
 layout(location=3) in vec4 aColor; // rgb, share of the fault
-layout(location=4) in vec4 aMisc;  // group / 255, light, metal, -
+layout(location=4) in vec4 aMisc;  // group / 255, light, metal, act (1 rolls with the slide, 0.5 is fire)
 uniform mat4 uModel, uViewProj;
 uniform vec4 uState;     // heat, shatter, heal, distort
 uniform vec4 uGroup[8];  // on, glow, twist, slide. Group 7 is the repair particles
-uniform vec3 uSlide;
+uniform vec3 uSlide, uPivot;
 uniform float uTime, uMotion;
 
 vec3 qrot(vec4 q, vec3 v) { return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w * v); }
@@ -43,9 +43,20 @@ void build(out vec3 wp, out vec3 wn, out float localY) {
     float hot = aColor.a * uState.x;
     k += hot * (0.05 + 0.07 * h.y + 0.012 * sin(uTime * 23.0 + h.z * 40.0) * uMotion) * (1.0 - uState.z);
     vec4 spin = axisAngle(normalize(h - 0.5 + 1e-4), uState.y * (1.0 + 3.0 * h.y) + uState.y * uTime * 0.3 * (h.z - 0.5) * uMotion);
+    float roll = step(0.9, aMisc.w), fire = step(0.4, aMisc.w) - roll;
+    if (roll > 0.0) {
+      vec4 q = axisAngle(vec3(0.0, 0.0, 1.0), g.w * 26.0);
+      p = c + qrot(q, p - c);
+      n = qrot(q, n);
+    }
+    if (fire > 0.0) {
+      float lick = 1.0 + (0.14 * sin(uTime * 47.0 + h.x * 30.0) + 0.09 * sin(uTime * 31.0 + p.y * 9.0)) * uMotion;
+      p = c + (p - c) * vec3(g.x, g.x * lick, g.x);
+    }
     p = c + qrot(spin, p - c) + dir * k;
     n = qrot(spin, n);
-    p = twistY(p, g.z) + uSlide * g.w;
+    p += uSlide * g.w * (1.0 - roll);
+    p = uPivot + twistY(p - uPivot, g.z);
     n = twistY(n, g.z);
   }
   localY = p.y;
@@ -65,7 +76,7 @@ void main() {
   vFx = vec4(aMisc.y * g.x, g.y, aMisc.z, y);
   vColor.rgb *= 0.25 + 0.75 * g.x;
   gl_Position = uViewProj * vec4(vPos, 1.0);
-  vLight = uLightProj * vec4(vPos + vNormal * 0.01, 1.0);
+  vLight = uLightProj * vec4(vPos + vNormal * 0.018, 1.0);
 }`;
 
 export const DEPTH_VS = PIECES + /* glsl */ `
