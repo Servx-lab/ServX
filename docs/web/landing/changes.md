@@ -37,9 +37,9 @@ Commit `2bcf71a` removed from the landing page:
 | File | Purpose |
 |---|---|
 | `stage/models.ts`, `shaders.ts`, `engine.ts`, `Stage.tsx` | 3D engine and models |
-| `showcases/*.tsx`, `showcases/demo.ts` | The seven demos and their helpers |
+| `showcases/*.tsx`, `showcases/demo.ts` | The seven original demos, the deployment demo and their helpers |
 | `DemoFrame.tsx` | Frame around every demo |
-| `Hero.tsx`, `Scenes.tsx`, `Access.tsx`, `Closing.tsx` | Page sections |
+| `Hero.tsx`, `Scenes.tsx`, `Steps.tsx`, `Access.tsx`, `Closing.tsx` | Page sections |
 | `Dock.tsx`, `parts.tsx`, `landing.css` | Navigation, shared parts, colours |
 
 ### Replaced
@@ -55,6 +55,20 @@ Commit `2bcf71a` removed from the landing page:
 | `landing/RevisionCloud.tsx` | Decoration used only by those drawings |
 
 They remain in Git history: `git show cfbf980:apps/web/src/features/auth/landing/Schematic.tsx`.
+
+### Second round: missing sections and entrances
+
+The first version left out three parts of the July 2026 page. They are back, each with its own model:
+
+| July 2026 | Now | Changed |
+|---|---|---|
+| Three Steps to Total Control | `Steps.tsx`, radar dish | Read one step at a time. "Auto-merged by Medic" became "Waiting for your review", because the visitor approves fixes. |
+| Granular Access Control | `Access.tsx`, vault | The locks work. "2/25 blocked" became a count of the people shown. |
+| Zero-Friction Deployments | `DeployShowcase.tsx`, rocket | The log plays, with a failed build first. The service is on Render, because Render is the only host whose logs the console can read. |
+
+Every section also has its own entrance and exit. See [page.md](./page.md#entrances).
+
+`apps/web/src/lib/supabase.ts` was also changed. Without `VITE_SUPABASE_URL` it threw while loading, which left Vercel previews blank. Now the page loads and the console says what is missing.
 
 ### Not touched
 
