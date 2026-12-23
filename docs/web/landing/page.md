@@ -20,7 +20,9 @@ Landing                     sends signed-in visitors to /dashboard
       ├─ GitHubScene    │
       ├─ AttackPathScene┘
       ├─ Steps              connect, defend, heal: read beside a dish that follows along
-      ├─ Access             approve a device, lock out a teammate; source and licence
+      ├─ Access             approve a device
+      ├─ Teammates          lock out a teammate (Access.tsx)
+      ├─ Source             source and licence (Access.tsx)
       ├─ DeployScene        words + model + console demo (Scenes.tsx)
       └─ Closing            sign-up form, ServX mark, footer
 ```
@@ -38,19 +40,33 @@ Landing                     sends signed-in visitors to /dashboard
 
 The canvas ignores the pointer, so it can sit behind text and buttons without blocking them.
 
+## One section, one window
+
+From 1,024 × 600 px, every section is exactly as tall as the window, and scrolling snaps from one to the next. Smaller windows cannot hold a whole section, so they scroll freely.
+
+- **Stops.** Every element with `landing-stop` is a place to rest. Three steps has one for each step, while its heading and dish stay put. There are 16 in all.
+- **Snapping** is CSS: `scroll-snap-type: y mandatory` and `scroll-snap-stop: always`, at the end of `landing.css`. It covers touch, keys and resizing.
+- **Wheel and touchpad** go through `useMagnet()` in `magnet.ts`, because CSS lets a short swipe fall back to where it started. One swipe is one stop, however hard it is.
+- **Demos** are scaled to the height that is left as well as the width, in `DemoFrame.tsx`.
+- **Models** shrink away as their slot leaves the window, so a neighbour's model never hangs into the section being read.
+- The limit is written twice: in `landing.css` and in `useFits()` in `parts.tsx`. Change both.
+- Do not put a transform around a `landing-stop`. It moves the place where the browser snaps.
+
+The sign-up section may grow past the window when its form shows a message. It then scrolls to its edge before the page moves on.
+
 ## Tones
 
 The page has two grounds, and a third for emergencies. The colours are defined in `landing.css` and used as `var(--l-…)`.
 
 | Token | Night | Day | Lockdown |
 |---|---|---|---|
-| `--l-bg` ground | `#060b14` | `#e4ebf1` | `#1a0305` |
-| `--l-glow` light in the background | `#0d2a3a` | `#f8fbfd` | `#6d0d12` |
+| `--l-bg` ground | `#000000` | `#e4ebf1` | `#1a0305` |
+| `--l-glow` light in the background | `#000000` | `#f8fbfd` | `#6d0d12` |
 | `--l-fg` text | `#eef4fa` | `#0a1320` | `#fff1f0` |
-| `--l-muted` secondary text | `#a3b4c8` | `#43536a` | `#f0b4b1` |
-| `--l-line` borders | `#22324a` | `#b9c6d3` | `#6b2226` |
+| `--l-muted` secondary text | `#a9b2bd` | `#43536a` | `#f0b4b1` |
+| `--l-line` borders | `#282d35` | `#b9c6d3` | `#6b2226` |
 | `--l-accent` accent | `#24d5de` | `#00646d` | `#ff8078` |
-| `--l-panel` panels | `#0c1524` | `#f4f8fb` | `#2a070a` |
+| `--l-panel` panels | `#0b0d10` | `#f4f8fb` | `#2a070a` |
 
 **How a tone changes.** Every section has `data-tone="night"` or `"day"`. An `IntersectionObserver` watches a line across the middle of the window. When a section crosses it, its tone goes on the root element, and the 3D lighting follows through `stage.setNight()`.
 
@@ -76,10 +92,10 @@ No two neighbouring sections share a layout, which keeps a long page from feelin
 | Databases | Day | Words 7, model 5; demo full width below |
 | Hosting | Night | Heading on top; demo 8, model 4 |
 | Global Ops | Night | Large globe behind the heading; demo full width |
-| Kill switch | Day | Model 5, words 7; demo full width below |
+| Kill switch | Day | Words over model in 4; demo 8 |
 | GitHub | Day | Wide heading; model 3, demo 9 |
 | Attack Paths | Night | Words over model in 5; demo 7 |
-| Access | Day | Two device panels; source and licence below |
+| Access | Day | Words beside the vault, two device panels below; teammates and source have a window each |
 | Sign up | Night | Words over the mark in 7; form 5 |
 
 ## Motion
@@ -87,9 +103,9 @@ No two neighbouring sections share a layout, which keeps a long page from feelin
 | Movement | Trigger | Detail |
 |---|---|---|
 | Hero words rise in | Page load | 1.1 s, staggered |
-| Rack grows and drifts, words fade | Scrolling the hero | The hero is 150% of the window and sticky |
+| Rack grows and drifts, words fade | Scrolling the hero | Follows the hero out of the window |
 | Heading words tip up | First time in view | 0.8 s each, 45 ms apart |
-| Demo panels make their entrance | Scroll position | One per section, listed below, with a spring |
+| Demo panels make their entrance | Their section arrives; scroll position in small windows | One per section, listed below, 1.1 s |
 | Models arrive | Coming into view | One way per model, listed below |
 | A section sinks away | Its end passes 62% of the window | Tips back 16°, shrinks to 80% and fades |
 | A bar of light crosses the window | A new section reaches the middle | 0.95 s, in the direction of the scroll |
@@ -112,8 +128,8 @@ No two neighbouring sections share a layout, which keeps a long page from feelin
 | Access | None | Tip up, then from the left | Rolls in like a wheel |
 | Deployments | `lift`: from underneath | Drop | Rises with its pad |
 
-- Panel entrances are in `ENTER` in `DemoFrame.tsx`. They follow the scroll, so they play backwards on the way up, and they never hold the page still or take over the scroll.
-- Heading entrances are in `WORDS` in `parts.tsx`. They play once.
+- Panel entrances are in `ENTER` in `DemoFrame.tsx`. Where sections snap, they run to the end once 60% of the panel is in view, and play again on the next visit. In smaller windows they follow the scroll and play backwards on the way up.
+- Heading entrances are in `WORDS` in `parts.tsx`. They play on every visit where sections snap, and once elsewhere.
 - Model entrances are `enter` in `SCENES` in `stage/engine.ts`. They depend on `apart`, which is 0 when the model is in view.
 - `<Section>` in `parts.tsx` does the exit. It moves an inner wrapper, not the section, so links and the dock still find the right place.
 
@@ -148,7 +164,7 @@ Below it, **Lock out anyone in one click** is the access control section of the 
 
 ## Dock
 
-The rail on the left is the idea from the earlier page, rebuilt on the Scrollspy component already in the repository. It opens on hover or keyboard focus, marks the current section and moves focus to the section it scrolls to. It is hidden below 1,024 px.
+The rail on the left is the idea from the earlier page, rebuilt on the Scrollspy component already in the repository. It opens on hover or keyboard focus, marks the current section and moves focus to the section it scrolls to. It is hidden below 1,024 px. On dark ground it has a white outline, which fades out on light ground.
 
 ## Sign-up
 

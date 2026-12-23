@@ -67,8 +67,8 @@ const SCENES: Record<SceneId, SceneConfig> = {
 const REST: SceneTarget = { heat: 0, shatter: 0, heal: 0, distort: 0, shake: 0, spin: 1, particles: 0 };
 const PARTICLES = 7;
 
-/** The opening, in seconds: letters light up one by one, a light crosses them, then they fly into the rack */
-const OPENING = { letter: 0.13, light: 0.34, sweep: 0.75, fly: 1.12, land: 0.55, reveal: 1.6, end: 2.4 };
+/** The opening, in seconds: solid letters rise one by one, a light crosses them, then they crumble into the rack */
+const OPENING = { letter: 0.13, light: 0.34, sweep: 0.75, fly: 1.35, land: 0.74, reveal: 2, end: 2.9 };
 /** Where the bar of light waits when there is none */
 const NO_SWEEP = 99;
 
@@ -151,6 +151,8 @@ export class StageEngine {
   private opening: Opening | null = null;
   private word: { vao: WebGLVertexArrayObject; count: number; model: Mat; show: Float32Array; groups: Float32Array } | null = null;
   reduced = false;
+  /** True while every section fills one window and scrolling snaps */
+  snaps = false;
 
   private scene(id: SceneId) {
     let s = this.scenes.get(id);
@@ -439,7 +441,9 @@ export class StageEngine {
 
   private place(id: SceneId, s: Scene, rect: DOMRect, H: number, W: number) {
     const cfg = SCENES[id];
-    const full = (Math.min(rect.width, rect.height) / H) * cfg.size;
+    // Where sections snap, the neighbours' models stay out of the section being read
+    const inside = this.snaps ? smooth(0, 0.18, Math.min(H - rect.top, rect.bottom) / H) : 1;
+    const full = (Math.min(rect.width, rect.height) / H) * cfg.size * inside;
     const face = s.mirrored ? -1 : 1;
     const { x: ax = 0, y: ey = 0, size = 1, spin: turn = 0, roll: tip = 0 } = cfg.enter ?? {};
     const [ex, spin, roll] = [ax * face, turn * face, tip * face];

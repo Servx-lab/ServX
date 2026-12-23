@@ -51,7 +51,8 @@ export function Hero({ waiting }: { waiting: boolean }) {
           if (!tag) return;
           const box = tag.parentElement!.getBoundingClientRect();
           const at = wide ? stage.project("rack", anchor(unit)) : null;
-          tag.style.transform = at ? `translate(${at[0] - box.left}px, ${at[1] - box.top}px) translateY(-50%)` : "";
+          const x = at ? Math.min(at[0], document.documentElement.clientWidth - tag.offsetWidth - 12) : 0;
+          tag.style.transform = at ? `translate(${x - box.left}px, ${at[1] - box.top}px) translateY(-50%)` : "";
           tag.style.visibility = at ? "visible" : "";
         });
       }),
@@ -59,7 +60,7 @@ export function Hero({ waiting }: { waiting: boolean }) {
   );
 
   // Scrolling pushes in on the rack until it comes apart around the visitor
-  const { scrollYProgress } = useScroll({ target: section, offset: ["start start", "end end"] });
+  const { scrollYProgress } = useScroll({ target: section, offset: ["start start", "end start"] });
   const zoom = useTransform(scrollYProgress, [0, 1], [1, 1.28]);
   const drift = useTransform(scrollYProgress, [0, 1], ["0%", "-10%"]);
   const fade = useTransform(scrollYProgress, [0.1, 0.55], [1, 0]);
@@ -73,8 +74,8 @@ export function Hero({ waiting }: { waiting: boolean }) {
   });
 
   return (
-    <section ref={section} data-tone="night" className="relative lg:h-[150svh]">
-      <div className="lg:sticky lg:top-0 lg:h-svh lg:min-h-[640px] lg:overflow-clip">
+    <section ref={section} id="home" data-tone="night" className="landing-stop relative">
+      <div className="landing-hero lg:h-svh lg:min-h-[640px] lg:overflow-clip">
         {wide && (
           <motion.div
             style={push ? { scale: zoom, x: drift } : undefined}

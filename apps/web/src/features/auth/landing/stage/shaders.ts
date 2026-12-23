@@ -27,20 +27,30 @@ float wobble(vec3 p, float t) {
   return sin(p.x * 3.1 + t * 1.7) * sin(p.y * 2.7 - t * 2.1) + 0.6 * sin(p.z * 4.3 + t * 2.6) * sin(p.x * 2.2 - t * 1.3);
 }
 
-float flown = 0.0; // how far a slab has gone from letter to server
+float flown = 0.0; // how far a piece has gone from letter to server
+float broken = 0.0; // how far its letter has cracked
 
-// A slab leaves its letter, turns once in the air and lands as one sheet of a server
+// A piece breaks out of its solid letter, drops and tumbles, and lands in one sheet of a server
 void fly(int letter, out vec3 wp, out vec3 wn) {
-  vec3 h = hash3(aPiece.w * 7.3 + float(letter) * 1.9 + 0.31), c = aPiece.xyz, l = aPos - c;
-  l *= vec3(1.0, uShow[letter], 1.0) * step(0.002, uShow[letter]);
-  float t = clamp((uFly - float(letter) * 0.07 - h.x * 0.13) / 0.62, 0.0, 1.0);
-  t = t * t * t * (t * (t * 6.0 - 15.0) + 10.0);
+  vec3 h = hash3(aPiece.w * 7.3 + float(letter) * 1.9 + 0.31);
+  vec3 c = vec3(aPiece.xy, 0.0), l = aPos - c, land = vec3(aPiece.z, aGoal.w, 0.0);
+  // The letter grows up from the line it stands on, already whole
+  float up = uShow[letter];
+  c.y = (c.y + 0.2) * up - 0.2;
+  l *= vec3(1.0, up, 1.0) * step(0.002, up);
+  float start = uFly - float(letter) * 0.06;
+  broken = smoothstep(-0.16, 0.04, start);
+  // The whole letter gives way to its pieces
+  l *= (aPiece.w > 1.5) == (broken > 0.0) ? 0.0 : 1.0;
+  float t = clamp((start - h.x * 0.24) / 0.74, 0.0, 1.0);
+  t = t * t * (3.0 - 2.0 * t);
   flown = t;
   float mid = sin(t * 3.14159);
-  vec3 from = (uModel * vec4(c, 1.0)).xyz, to = (uRack * vec4(0.0, aGoal.w, 0.0, 1.0)).xyz;
-  vec3 off = mix(mat3(uModel) * l, mat3(uRack) * (aGoal.xyz - vec3(0.0, aGoal.w, 0.0)), t);
-  vec4 q = axisAngle(normalize(vec3(h.y - 0.5, 1.2, h.z - 0.5)), t * 6.28318 * (h.y > 0.5 ? 1.0 : -1.0));
-  wp = mix(from, to, t) + qrot(q, off) + mid * vec3((h.x - 0.5) * 0.7, (h.y - 0.35) * 0.6, 0.35 + h.z * 0.5);
+  vec3 crack = (h - 0.5) * vec3(0.022, 0.016, 0.03) * broken;
+  vec3 from = (uModel * vec4(c + crack, 1.0)).xyz, to = (uRack * vec4(land, 1.0)).xyz;
+  vec3 off = mix(mat3(uModel) * l, mat3(uRack) * (aGoal.xyz - land), smoothstep(0.25, 1.0, t));
+  vec4 q = axisAngle(normalize(h - 0.5 + vec3(1e-3, 0.2, 0.0)), t * 6.28318 * (h.y > 0.5 ? 1.0 : -1.0));
+  wp = mix(from, to, t) + qrot(q, off) + mid * vec3((h.x - 0.5) * 0.9, -0.12 - h.y * 0.42, 0.1 + h.z * 0.55);
   wn = normalize(qrot(q, mix(mat3(uModel) * aNormal, mat3(uRack) * aNormal, t)));
 }
 
@@ -96,9 +106,12 @@ void main() {
   vec4 g = uGroup[int(aMisc.x * 255.0 + 0.5)];
   vColor = aColor;
   vFx = vec4(aMisc.y * g.x, g.y, aMisc.z, y);
-  // The light inside goes out as a letter comes apart, leaving bare metal
-  float bare = smoothstep(0.0, 0.3, flown);
-  vFx.x *= 1.0 - bare;
+  // The breaks light up as a letter cracks, and go out in the air, leaving bare metal
+  float bare = smoothstep(0.15, 0.6, flown);
+  if (uWord > 0.5 && aMisc.y > 0.0) {
+    vColor.rgb = mix(vColor.rgb, vec3(0.05, 0.75, 0.82), broken);
+    vFx.x *= broken * (1.0 - bare);
+  }
   vFx.z = mix(vFx.z, 0.92, bare);
   vColor.rgb = mix(vColor.rgb, vec3(0.4, 0.45, 0.53), bare);
   vColor.rgb *= 0.25 + 0.75 * g.x;

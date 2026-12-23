@@ -23,7 +23,7 @@ const Deploy = lazy(() => import("./showcases/DeployShowcase").then((m) => ({ de
 
 export function AutoMedicScene() {
   return (
-    <Section id="auto-medic" tone="night">
+    <Section id="auto-medic" tone="night" inner="landing-rows">
       <Heading title="Auto-Medic finds the fault and drafts the fix.">
         When a service breaks, Auto-Medic reads the logs, works out what failed and prepares a repair. You decide when it
         ships.
@@ -46,7 +46,7 @@ export function AutoMedicScene() {
 
 export function DatabaseScene() {
   return (
-    <Section id="databases" tone="day">
+    <Section id="databases" tone="day" inner="landing-rows landing-head">
       <div className="landing-swap grid items-center gap-4 lg:grid-cols-12">
         <Heading enter="left" className="lg:col-span-7" title="Connect a database and search it straight away.">
           Paste a connection string, give it a name, and look through its tables. PostgreSQL, MySQL, MongoDB, Supabase,
@@ -69,7 +69,7 @@ export function DatabaseScene() {
 
 export function HostingScene() {
   return (
-    <Section id="hosting" tone="night" inner="landing-swap grid gap-x-8 gap-y-8 lg:grid-cols-12">
+    <Section id="hosting" tone="night" inner="landing-two landing-swap grid gap-x-8 gap-y-8 lg:grid-cols-12">
       <Heading enter="deep" className="lg:col-span-9" title="One API key brings your hosting together.">
         Create a key with your host, paste it once, and its services, deployments and failures land on the same page.
         Works with Render, Vercel, Railway, Fly.io and DigitalOcean.
@@ -91,7 +91,7 @@ export function HostingScene() {
 export function GlobalOpsScene({ onLockdown }: { onLockdown: (on: boolean) => void }) {
   const left = isMirrored("global-ops");
   return (
-    <Section id="global-ops" tone="night" inner="landing-swap relative">
+    <Section id="global-ops" tone="night" inner="landing-rows landing-horizon landing-swap relative">
       <StageSlot
         id="globalops"
         className={cn("mx-auto -mb-4 h-[340px] lg:absolute lg:-top-20 lg:mb-0 lg:h-[640px] lg:w-[50%]", left ? "lg:-left-4" : "lg:-right-4")}
@@ -115,7 +115,7 @@ export function GlobalOpsScene({ onLockdown }: { onLockdown: (on: boolean) => vo
 
 export function KillSwitchScene() {
   return (
-    <Section id="kill-switch" tone="day">
+    <Section id="kill-switch" tone="day" inner="landing-beside landing-swap">
       <div className="landing-swap grid items-center gap-4 lg:grid-cols-12">
         <StageSlot id="vscode" className="order-last h-[320px] lg:order-none lg:col-span-5 lg:h-[460px]" />
         <Heading enter="right" className="lg:col-span-7" title="Wire the kill switch into your repo.">
@@ -138,7 +138,7 @@ export function KillSwitchScene() {
 
 export function GitHubScene() {
   return (
-    <Section id="github" tone="day" className="lg:pt-16" inner="landing-swap grid gap-x-8 gap-y-8 lg:grid-cols-12">
+    <Section id="github" tone="day" className="lg:pt-16" inner="landing-two landing-swap grid gap-x-8 gap-y-8 lg:grid-cols-12">
       <Heading enter="left" className="lg:col-span-12 lg:max-w-[52rem]" title="Read your repositories at a glance.">
         Languages, commits, contributors and deployments for every repository you connect, and a switch beside each
         person who has access.
@@ -159,7 +159,7 @@ export function GitHubScene() {
 
 export function AttackPathScene() {
   return (
-    <Section id="attack-paths" tone="night" inner="landing-swap grid gap-x-10 gap-y-8 lg:grid-cols-12">
+    <Section id="attack-paths" tone="night" inner="landing-one landing-swap grid gap-x-10 gap-y-8 lg:grid-cols-12">
       <div className="flex flex-col lg:col-span-5">
         <Heading enter="deep" title="Find the way in before someone else does.">
           Queue a deep scan of a repository. Gitleaks, Semgrep, Trivy and Syft look for leaked secrets, unsafe code and
@@ -182,7 +182,7 @@ export function AttackPathScene() {
 
 export function DeployScene() {
   return (
-    <Section id="deployments" tone="night" inner="landing-swap grid gap-x-8 gap-y-8 lg:grid-cols-12">
+    <Section id="deployments" tone="night" inner="landing-two landing-swap grid gap-x-8 gap-y-8 lg:grid-cols-12">
       <Heading enter="drop" className="lg:col-span-9" title="Follow every deploy until it is live.">
         Deployments from your hosts arrive with their status, and Render services bring their logs, so a failed build
         shows you why. Push the fix and watch it go up.
