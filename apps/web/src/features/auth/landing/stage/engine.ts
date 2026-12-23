@@ -1,0 +1,532 @@
+import { buildModel, STRIDE, type SceneId } from "./models";
+import { DEPTH_FS, DEPTH_VS, FLOOR_FS, FLOOR_VS, MODEL_FS, MODEL_VS } from "./shaders";
+
+type V3 = [number, number, number];
+type Mat = Float32Array;
+
+/** What a section can ask of its model. Everything eases towards the value it is given. */
+export interface SceneTarget {
+  /** 0..1 failing: red, pieces pushed out of place */
+  heat: number;
+  /** 0..1 burst apart */
+  shatter: number;
+  /** 0..1 the healing front, bottom to top */
+  heal: number;
+  /** 0..1 skin buckling */
+  distort: number;
+  /** 0..1 whole model trembling */
+  shake: number;
+  /** Turn speed, 1 is the idle drift */
+  spin: number;
+  /** 0..1 repair particles */
+  particles: number;
+}
+
+export interface GroupTarget {
+  on: number;
+  glow: number;
+  twist: number;
+  slide: number;
+}
+
+interface SceneConfig {
+  yaw: number;
+  pitch: number;
+  size: number;
+  /** Idle turn in radians a second; `sway` scenes rock around their best angle instead */
+  turn: number;
+  sway?: number;
+  slide?: V3;
+  facet?: boolean;
+  /** Lit groups keep turning */
+  spinLit?: boolean;
+}
+
+const SCENES: Record<SceneId, SceneConfig> = {
+  rack: { yaw: -0.58, pitch: 0.2, size: 0.8, turn: 0, sway: 0.1, slide: [0, 0, 1] },
+  automedic: { yaw: 0.3, pitch: 0.1, size: 0.72, turn: 0.2, facet: true },
+  database: { yaw: 0.2, pitch: 0.42, size: 0.8, turn: 0.12, spinLit: true },
+  hosting: { yaw: 0.62, pitch: 0.46, size: 0.8, turn: 0.16 },
+  globalops: { yaw: -0.4, pitch: 0.28, size: 0.92, turn: 0.14 },
+  vscode: { yaw: -0.42, pitch: 0.14, size: 0.84, turn: 0, sway: 0.3 },
+  github: { yaw: -0.36, pitch: 0.08, size: 1.12, turn: 0, sway: 0.34 },
+  attackpath: { yaw: 0.66, pitch: 0.48, size: 0.74, turn: 0.1 },
+  mark: { yaw: -0.3, pitch: 0.08, size: 0.9, turn: 0, sway: 0.3 },
+};
+
+const REST: SceneTarget = { heat: 0, shatter: 0, heal: 0, distort: 0, shake: 0, spin: 1, particles: 0 };
+const PARTICLES = 7;
+
+class Scene {
+  target = { ...REST };
+  now = { ...REST };
+  groupTarget: GroupTarget[] = Array.from({ length: 8 }, (_, i) => ({ on: i === PARTICLES ? 0 : 1, glow: 0, twist: 0, slide: 0 }));
+  groups = new Float32Array(32).map((_, i) => (i % 4 === 0 && i < PARTICLES * 4 ? 1 : 0));
+  spun = new Float32Array(8);
+  angle = 0;
+  /** Pieces fly in the first time the model is seen, and whenever it scrolls away */
+  apart = 1;
+  slot: HTMLElement | null = null;
+  vao: WebGLVertexArrayObject | null = null;
+  count = 0;
+  model: Mat = new Float32Array(16);
+  visible = false;
+}
+
+const smooth = (a: number, b: number, x: number) => {
+  const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
+
+function multiply(a: Mat, b: Mat): Mat {
+  const o = new Float32Array(16);
+  for (let c = 0; c < 4; c++)
+    for (let r = 0; r < 4; r++) {
+      let s = 0;
+      for (let k = 0; k < 4; k++) s += a[k * 4 + r] * b[c * 4 + k];
+      o[c * 4 + r] = s;
+    }
+  return o;
+}
+
+const EYE_FOV = (26 * Math.PI) / 180;
+/** The camera sits where the plane z = 0 is exactly two units tall: one unit is half the window */
+const EYE_Z = 1 / Math.tan(EYE_FOV / 2);
+const KEY: V3 = (() => {
+  const v = [-0.42, 0.82, 0.6];
+  const l = Math.hypot(...v);
+  return v.map((x) => x / l) as V3;
+})();
+
+export class StageEngine {
+  private scenes = new Map<SceneId, Scene>();
+  private listeners = new Set<() => void>();
+  private canvas: HTMLCanvasElement | null = null;
+  private gl: WebGL2RenderingContext | null = null;
+  private programs: Record<string, { p: WebGLProgram; u: Record<string, WebGLUniformLocation | null> }> = {};
+  private quad: WebGLVertexArrayObject | null = null;
+  private shadowTex: WebGLTexture | null = null;
+  private shadowFbo: WebGLFramebuffer | null = null;
+  private shadowSize = 1024;
+  private raf = 0;
+  private last = 0;
+  private time = 0;
+  private night = 1;
+  private nightTarget = 1;
+  private alarm = 0;
+  private pointer = { x: 0, y: 0, tx: 0, ty: 0 };
+  private quality = 1;
+  private slowFrames = 0;
+  private wakeUntil = 0;
+  private painted = false;
+  private viewProj: Mat = new Float32Array(16);
+  private cleanup: (() => void)[] = [];
+  reduced = false;
+
+  private scene(id: SceneId) {
+    let s = this.scenes.get(id);
+    if (!s) this.scenes.set(id, (s = new Scene()));
+    return s;
+  }
+
+  setSlot(id: SceneId, el: HTMLElement | null) {
+    this.scene(id).slot = el;
+    this.wake();
+  }
+
+  set(id: SceneId, target: Partial<SceneTarget>) {
+    Object.assign(this.scene(id).target, target);
+    this.wake();
+  }
+
+  setGroup(id: SceneId, group: number, target: Partial<GroupTarget>) {
+    Object.assign(this.scene(id).groupTarget[group], target);
+    this.wake();
+  }
+
+  setNight(night: boolean) {
+    this.nightTarget = night ? 1 : 0;
+    this.wake();
+  }
+
+  /** Called after every drawn frame, for DOM labels that follow a model */
+  onFrame(fn: () => void) {
+    this.listeners.add(fn);
+    return () => void this.listeners.delete(fn);
+  }
+
+  /** Where a point of a model is on screen, in CSS pixels */
+  project(id: SceneId, p: V3): [number, number] | null {
+    const s = this.scenes.get(id);
+    if (!s?.visible) return null;
+    const m = multiply(this.viewProj, s.model);
+    const at = (r: number) => m[r] * p[0] + m[4 + r] * p[1] + m[8 + r] * p[2] + m[12 + r];
+    const w = at(3);
+    return [((at(0) / w) * 0.5 + 0.5) * window.innerWidth, (0.5 - (at(1) / w) * 0.5) * this.height()];
+  }
+
+  private height() {
+    return this.canvas?.clientHeight || window.innerHeight;
+  }
+
+  private wake() {
+    this.wakeUntil = performance.now() + 1600;
+  }
+
+  /** Starts drawing. Returns false when the browser has no WebGL2, and the page then lays out without models. */
+  attach(canvas: HTMLCanvasElement): boolean {
+    const gl = canvas.getContext("webgl2", { alpha: true, antialias: true, premultipliedAlpha: true, powerPreference: "high-performance" });
+    if (!gl) return false;
+    this.canvas = canvas;
+    this.gl = gl;
+    const small = Math.min(window.innerWidth, window.innerHeight) < 700;
+    this.shadowSize = small ? 512 : 1024;
+    try {
+      this.setup();
+    } catch (error) {
+      console.warn("Landing models are off:", error);
+      this.gl = null;
+      return false;
+    }
+
+    const on = <K extends keyof WindowEventMap>(type: K, fn: (e: WindowEventMap[K]) => void) => {
+      window.addEventListener(type, fn, { passive: true });
+      this.cleanup.push(() => window.removeEventListener(type, fn));
+    };
+    on("scroll", () => this.wake());
+    on("resize", () => this.wake());
+    on("pointermove", (e) => {
+      if (e.pointerType !== "mouse") return;
+      this.pointer.tx = (e.clientX / window.innerWidth) * 2 - 1;
+      this.pointer.ty = (e.clientY / window.innerHeight) * 2 - 1;
+    });
+    const lost = (e: Event) => {
+      e.preventDefault();
+      cancelAnimationFrame(this.raf);
+      this.scenes.forEach((s) => (s.vao = null));
+    };
+    const restored = () => {
+      this.setup();
+      this.start();
+    };
+    const visibility = () => (document.hidden ? cancelAnimationFrame(this.raf) : this.start());
+    canvas.addEventListener("webglcontextlost", lost);
+    canvas.addEventListener("webglcontextrestored", restored);
+    document.addEventListener("visibilitychange", visibility);
+    this.cleanup.push(() => {
+      canvas.removeEventListener("webglcontextlost", lost);
+      canvas.removeEventListener("webglcontextrestored", restored);
+      document.removeEventListener("visibilitychange", visibility);
+    });
+    this.wake();
+    this.start();
+    return true;
+  }
+
+  detach() {
+    cancelAnimationFrame(this.raf);
+    this.cleanup.forEach((fn) => fn());
+    this.cleanup = [];
+    this.scenes.forEach((s) => (s.vao = null));
+    this.gl = null;
+    this.canvas = null;
+  }
+
+  private start() {
+    cancelAnimationFrame(this.raf);
+    this.last = 0;
+    this.raf = requestAnimationFrame(this.frame);
+  }
+
+  /* ------------------------------------------------------------ set-up */
+
+  private program(name: string, vs: string, fs: string) {
+    const gl = this.gl!;
+    const p = gl.createProgram()!;
+    for (const [type, src] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]] as const) {
+      const s = gl.createShader(type)!;
+      gl.shaderSource(s, src);
+      gl.compileShader(s);
+      gl.attachShader(p, s);
+    }
+    gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
+      const logs = gl.getAttachedShaders(p)!.map((s) => gl.getShaderInfoLog(s)).join("\n");
+      throw new Error(`${name}: ${gl.getProgramInfoLog(p)}\n${logs}`);
+    }
+    const u: Record<string, WebGLUniformLocation | null> = {};
+    const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
+    for (let i = 0; i < n; i++) {
+      const key = gl.getActiveUniform(p, i)!.name.replace("[0]", "");
+      u[key] = gl.getUniformLocation(p, key);
+    }
+    this.programs[name] = { p, u };
+  }
+
+  private setup() {
+    const gl = this.gl!;
+    this.program("model", MODEL_VS, MODEL_FS);
+    this.program("depth", DEPTH_VS, DEPTH_FS);
+    this.program("floor", FLOOR_VS, FLOOR_FS);
+
+    this.quad = gl.createVertexArray();
+    gl.bindVertexArray(this.quad);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    gl.bindVertexArray(null);
+
+    this.shadowTex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, this.shadowTex);
+    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, this.shadowSize, this.shadowSize);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    this.shadowFbo = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.shadowFbo);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, this.shadowTex, 0);
+    gl.drawBuffers([gl.NONE]);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.enable(gl.DEPTH_TEST);
+  }
+
+  private load(id: SceneId, s: Scene) {
+    const gl = this.gl!;
+    const { buffer, count } = buildModel(id);
+    s.vao = gl.createVertexArray();
+    s.count = count;
+    gl.bindVertexArray(s.vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER, buffer, gl.STATIC_DRAW);
+    ([[3, gl.FLOAT, 0], [3, gl.FLOAT, 12], [4, gl.FLOAT, 24], [4, gl.UNSIGNED_BYTE, 40], [4, gl.UNSIGNED_BYTE, 44]] as const).forEach(
+      ([size, type, offset], i) => {
+        gl.enableVertexAttribArray(i);
+        gl.vertexAttribPointer(i, size, type, type === gl.UNSIGNED_BYTE, STRIDE, offset);
+      },
+    );
+    gl.bindVertexArray(null);
+  }
+
+  /* ------------------------------------------------------------- frames */
+
+  private frame = (t: number) => {
+    this.raf = requestAnimationFrame(this.frame);
+    const gap = this.last ? t - this.last : 16;
+    this.last = t;
+    // Without motion there is nothing to redraw until something changes
+    if (this.reduced && t > this.wakeUntil && this.painted) return;
+    this.watchSpeed(gap);
+    this.draw(Math.min(gap / 1000, 0.1));
+  };
+
+  /** Drops resolution before it drops frames */
+  private watchSpeed(gap: number) {
+    if (gap > 26 && gap < 400) this.slowFrames++;
+    else this.slowFrames = Math.max(0, this.slowFrames - 0.5);
+    if (this.slowFrames > 30 && this.quality > 0.5) {
+      this.quality = Math.max(0.5, this.quality - 0.2);
+      this.slowFrames = 0;
+    }
+  }
+
+  private step(id: SceneId, s: Scene, dt: number, offset: number) {
+    const cfg = SCENES[id];
+    const ease = (rate: number) => 1 - Math.exp(-dt * rate);
+    const { now, target } = s;
+    now.heat += (target.heat - now.heat) * ease(target.heat > now.heat ? 6 : 2.2);
+    now.shatter += (target.shatter - now.shatter) * ease(target.shatter > now.shatter ? 5 : 2.6);
+    now.distort += (target.distort - now.distort) * ease(3);
+    now.shake += (target.shake - now.shake) * ease(6);
+    now.spin += (target.spin - now.spin) * ease(3);
+    now.particles += (target.particles - now.particles) * ease(3);
+    // The front climbs at a steady pace, and only resets once the colour it leaves behind has faded
+    if (target.heal > now.heal) now.heal = Math.min(target.heal, now.heal + dt / 1.7);
+    else if (target.heat > 0.5 || now.heat < 0.03) now.heal = target.heal;
+
+    const g = s.groups;
+    s.groupTarget.forEach((q, i) => {
+      const o = i * 4;
+      g[o] += ((i === PARTICLES ? now.particles : q.on) - g[o]) * ease(7);
+      g[o + 1] += (q.glow - g[o + 1]) * ease(4);
+      if (cfg.spinLit && !this.reduced) s.spun[i] += dt * g[o + 1] * (i % 2 ? -1 : 1) * 1.1;
+      const twist = q.twist + s.spun[i];
+      g[o + 2] += (twist - g[o + 2]) * ease(5.5);
+      g[o + 3] += (q.slide - g[o + 3]) * ease(5);
+    });
+
+    const away = this.reduced ? 0 : smooth(0.42, 0.78, Math.abs(offset)) * 0.8;
+    s.apart += (away - s.apart) * (this.reduced ? 1 : ease(away > s.apart ? 9 : 2.4));
+    if (!this.reduced) s.angle += dt * cfg.turn * now.spin;
+  }
+
+  private place(id: SceneId, s: Scene, rect: DOMRect, H: number, W: number) {
+    const cfg = SCENES[id];
+    const scale = (Math.min(rect.width, rect.height) / H) * cfg.size;
+    const x = ((rect.left + rect.width / 2 - W / 2) / H) * 2;
+    const y = ((H / 2 - rect.top - rect.height / 2) / H) * 2;
+    const t = this.time;
+    const sway = cfg.sway ? Math.sin(t * 0.45) * cfg.sway : 0;
+    const yaw = cfg.yaw + s.angle + sway + this.pointer.x * 0.2 + y * 0.12;
+    const pitch = cfg.pitch + this.pointer.y * 0.12 + (this.reduced ? 0 : Math.sin(t * 0.5) * 0.04) - y * 0.1;
+    const shake = this.reduced ? 0 : s.now.shake * scale * 0.05;
+    const jitter = () => (Math.random() - 0.5) * shake;
+    const [cy, sy, cp, sp] = [Math.cos(yaw), Math.sin(yaw), Math.cos(pitch), Math.sin(pitch)];
+    // prettier-ignore
+    s.model.set([
+      cy * scale, sp * sy * scale, -cp * sy * scale, 0,
+      0, cp * scale, sp * scale, 0,
+      sy * scale, -sp * cy * scale, cp * cy * scale, 0,
+      x + jitter(), y + jitter() + (this.reduced ? 0 : Math.sin(t * 0.8) * 0.012), jitter(), 1,
+    ]);
+    return scale;
+  }
+
+  private light(s: Scene, scale: number): Mat {
+    const r = scale * 2.7;
+    const side: V3 = (() => {
+      const l = Math.hypot(KEY[2], KEY[0]);
+      return [KEY[2] / l, 0, -KEY[0] / l];
+    })();
+    const up: V3 = [KEY[1] * side[2] - KEY[2] * side[1], KEY[2] * side[0] - KEY[0] * side[2], KEY[0] * side[1] - KEY[1] * side[0]];
+    const c = [s.model[12], s.model[13], s.model[14]];
+    const d = (v: V3) => v[0] * c[0] + v[1] * c[1] + v[2] * c[2];
+    // prettier-ignore
+    return new Float32Array([
+      side[0] / r, up[0] / r, -KEY[0] / r, 0,
+      side[1] / r, up[1] / r, -KEY[1] / r, 0,
+      side[2] / r, up[2] / r, -KEY[2] / r, 0,
+      -d(side) / r, -d(up) / r, d(KEY) / r, 1,
+    ]);
+  }
+
+  private draw(dt: number) {
+    const gl = this.gl;
+    const canvas = this.canvas;
+    if (!gl || !canvas) return;
+    const W = canvas.clientWidth;
+    const H = canvas.clientHeight;
+    const cap = W < 800 ? 1.5 : 1.75;
+    const dpr = Math.max(0.6, Math.min(window.devicePixelRatio || 1, cap) * this.quality);
+    const [bw, bh] = [Math.round(W * dpr), Math.round(H * dpr)];
+    if (canvas.width !== bw || canvas.height !== bh) {
+      canvas.width = bw;
+      canvas.height = bh;
+    }
+
+    if (!this.reduced) this.time += dt;
+    const ease = 1 - Math.exp(-dt * 5);
+    this.night += (this.nightTarget - this.night) * ease;
+    this.pointer.x += ((this.reduced ? 0 : this.pointer.tx) - this.pointer.x) * ease * 0.6;
+    this.pointer.y += ((this.reduced ? 0 : this.pointer.ty) - this.pointer.y) * ease * 0.6;
+
+    const near = 0.5;
+    const far = 14;
+    const f = EYE_Z;
+    // prettier-ignore
+    this.viewProj = new Float32Array([
+      f / (W / H), 0, 0, 0,  0, f, 0, 0,  0, 0, (far + near) / (near - far), -1,
+      0, 0, (2 * far * near) / (near - far) + EYE_Z * (-(far + near) / (near - far)), EYE_Z,
+    ]);
+
+    const seen: { id: SceneId; s: Scene; rect: DOMRect }[] = [];
+    let waiting: [SceneId, Scene] | null = null;
+    this.scenes.forEach((s, id) => {
+      s.visible = false;
+      if (!s.slot) return;
+      const rect = s.slot.getBoundingClientRect();
+      if (rect.width < 2) return;
+      const distance = Math.max(rect.top - H, -rect.bottom);
+      const show = distance < H * 0.12;
+      if (!s.vao) {
+        if (show) this.load(id, s);
+        else if (distance < H * 1.5) waiting ??= [id, s];
+      }
+      if (!show) {
+        s.apart = this.reduced ? 0 : 1;
+        return;
+      }
+      s.visible = true;
+      seen.push({ id, s, rect });
+    });
+    // Build the next model ahead of time, one a frame
+    if (waiting && this.painted) this.load(waiting[0], waiting[1]);
+
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, bw, bh);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+
+    for (const { id, s, rect } of seen) {
+      this.step(id, s, dt, (rect.top + rect.height / 2) / H - 0.5);
+      const scale = this.place(id, s, rect, H, W);
+      const alarm = s.now.heat * (1 - s.now.heal);
+      const lightProj = this.light(s, scale);
+
+      gl.bindVertexArray(s.vao);
+      gl.disable(gl.BLEND);
+      gl.depthMask(true);
+
+      const depth = this.programs.depth;
+      gl.useProgram(depth.p);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.shadowFbo);
+      gl.viewport(0, 0, this.shadowSize, this.shadowSize);
+      gl.clear(gl.DEPTH_BUFFER_BIT);
+      this.pieces(depth.u, id, s, lightProj);
+      gl.drawArrays(gl.TRIANGLES, 0, s.count);
+
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.viewport(0, 0, bw, bh);
+      const model = this.programs.model;
+      gl.useProgram(model.p);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, this.shadowTex);
+      this.pieces(model.u, id, s, this.viewProj);
+      gl.uniformMatrix4fv(model.u.uLightProj, false, lightProj);
+      gl.uniform1i(model.u.uShadow, 0);
+      gl.uniform3f(model.u.uEye, 0, 0, EYE_Z);
+      gl.uniform3f(model.u.uKey, ...KEY);
+      gl.uniform1f(model.u.uNight, this.night);
+      gl.uniform1f(model.u.uAlarm, alarm);
+      gl.uniform1f(model.u.uTexel, 1 / this.shadowSize);
+      gl.uniform1f(model.u.uFacet, SCENES[id].facet ? 1 : 0);
+      gl.drawArrays(gl.TRIANGLES, 0, s.count);
+
+      const floorY = s.model[13] - scale * 1.34;
+      const strength = smooth(0.02, 0.3, -floorY) * (1 - Math.min(1, s.apart));
+      if (strength > 0.01) {
+        const floor = this.programs.floor;
+        gl.useProgram(floor.p);
+        gl.bindVertexArray(this.quad);
+        gl.enable(gl.BLEND);
+        gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+        gl.depthMask(false);
+        gl.uniformMatrix4fv(floor.u.uViewProj, false, this.viewProj);
+        gl.uniformMatrix4fv(floor.u.uLightProj, false, lightProj);
+        gl.uniform4f(floor.u.uFloor, s.model[12] + scale * 0.4, floorY, -scale * 0.4, scale * 2.1);
+        gl.uniform1i(floor.u.uShadow, 0);
+        gl.uniform1f(floor.u.uNight, this.night);
+        gl.uniform1f(floor.u.uAlarm, alarm);
+        gl.uniform1f(floor.u.uStrength, strength);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        gl.depthMask(true);
+      }
+    }
+    gl.bindVertexArray(null);
+    this.painted = true;
+    this.listeners.forEach((fn) => fn());
+  }
+
+  private pieces(u: Record<string, WebGLUniformLocation | null>, id: SceneId, s: Scene, viewProj: Mat) {
+    const gl = this.gl!;
+    gl.uniformMatrix4fv(u.uModel, false, s.model);
+    gl.uniformMatrix4fv(u.uViewProj, false, viewProj);
+    gl.uniform4f(u.uState, s.now.heat, Math.max(s.now.shatter, s.apart), s.now.heal, s.now.distort);
+    gl.uniform4fv(u.uGroup, s.groups);
+    gl.uniform3f(u.uSlide, ...(SCENES[id].slide ?? ([0, 1, 0] as V3)));
+    gl.uniform1f(u.uTime, this.time);
+    gl.uniform1f(u.uMotion, this.reduced ? 0 : 1);
+  }
+}
