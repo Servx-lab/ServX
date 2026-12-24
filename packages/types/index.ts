@@ -148,26 +148,36 @@ export interface HostingService {
 	id: string;
 	name: string;
 	type: string;
+	/** One small vocabulary for all providers: live, deploying, failed, crashed, suspended, stopped, … */
 	status: string;
 	url?: string | null;
-	updatedAt?: number | string;
+	/** Its page at the provider. */
+	consoleUrl?: string | null;
+	updatedAt?: number;
 }
 
 export interface HostingDeployment {
 	id: string;
+	serviceId?: string;
 	name?: string;
 	url?: string | null;
+	consoleUrl?: string | null;
+	/** READY, ERROR, BUILDING, QUEUED or CANCELED; other words are the provider's own. */
 	state: string;
-	created?: number | string;
+	created?: number;
 	commit?: string | null;
 	branch?: string | null;
+	/** Why it failed, in one line. */
+	error?: string | null;
 }
 
-/** One row from Vercel or Render env APIs (values only when provider returns them). */
+/** One environment variable of a service. */
 export interface HostingEnvVariable {
 	key: string;
 	value: string;
 	target?: string;
+	/** Why there is no value: some are never shown again by the provider. */
+	hidden?: string;
 }
 
 export interface HostingCreds {
@@ -186,11 +196,14 @@ export interface Project {
 export interface HostingAccountStatus {
 	connectionId: string;
 	alias: string;
+	avatarUrl?: string | null;
 	createdAt: string;
 	user?: HostingUser | null;
 	services: HostingService[];
 	deployments: HostingDeployment[];
 	error?: string;
+	/** What this key could not read, when the rest was. */
+	notice?: string;
 }
 
 export type HostingStatusResponse =

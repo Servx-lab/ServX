@@ -1,0 +1,145 @@
+import type { HostingService } from '@servx/types';
+
+import { firstLine, graphql, KEY_REFUSED, logLine, optional, time, type HostingProvider } from './http';
+
+// https://docs.railway.com/integrations/api. Free accounts get 100 requests an hour, so few and larger ones.
+
+const MAX_PAGES = 5;
+const ask = (token: string, query: string, variables = {}) =>
+  graphql('Railway', 'https://backboard.railway.com/graphql/v2', `Bearer ${token}`, query, variables);
+
+export const queries = {
+  me: `query { me { name email avatar workspaces { id name } } }`,
+  workspaces: `query { apiToken { workspaces { id name } } }`,
+  projects: `query ($workspaceId: String, $after: String) {
+    projects(workspaceId: $workspaceId, first: 50, after: $after) {
+      pageInfo { hasNextPage endCursor }
+      edges { node { id name environments { edges { node { id name isEphemeral serviceInstances { edges { node {
+        serviceId serviceName updatedAt
+        domains { customDomains { domain } serviceDomains { domain } }
+        activeDeployments { status }
+        latestDeployment { status }
+      } } } } } } } }
+    }
+  }`,
+  /** The latest deployments of several projects in one request. */
+  deployments: (count: number) => `query (${Array.from({ length: count }, (_, i) => `$p${i}: String!`).join(', ')}) {
+    ${Array.from({ length: count }, (_, i) => `p${i}: deployments(first: 10, input: { projectId: $p${i} }) {
+      edges { node { id status createdAt staticUrl serviceId environmentId projectId meta } }
+    }`).join('\n')}
+  }`,
+  latest: `query ($input: DeploymentListInput!) { deployments(first: 1, input: $input) { edges { node { id } } } }`,
+  serviceLogs: `query ($id: String!) { lines: deploymentLogs(deploymentId: $id, limit: 100) { timestamp message } }`,
+  buildLogs: `query ($id: String!) { lines: buildLogs(deploymentId: $id, limit: 500) { timestamp message } }`,
+  variables: `query ($projectId: String!, $environmentId: String!, $serviceId: String!) {
+    variables(projectId: $projectId, environmentId: $environmentId, serviceId: $serviceId)
+  }`,
+};
+
+const nodes = (connection: any): any[] => (connection?.edges ?? []).map((e: any) => e.node);
+
+const SERVICE_STATES: Record<string, string> = {
+  SUCCESS: 'live', SLEEPING: 'sleeping', CRASHED: 'crashed', FAILED: 'failed', NEEDS_APPROVAL: 'needs approval',
+  BUILDING: 'deploying', DEPLOYING: 'deploying', INITIALIZING: 'deploying', QUEUED: 'deploying', WAITING: 'deploying',
+  REMOVED: 'stopped', REMOVING: 'stopped', SKIPPED: 'stopped',
+};
+const DEPLOY_STATES: Record<string, string> = {
+  SUCCESS: 'READY', SLEEPING: 'READY', REMOVED: 'READY', REMOVING: 'READY', CRASHED: 'ERROR', FAILED: 'ERROR',
+  BUILDING: 'BUILDING', DEPLOYING: 'BUILDING', INITIALIZING: 'BUILDING', QUEUED: 'QUEUED', WAITING: 'QUEUED', NEEDS_APPROVAL: 'QUEUED',
+  SKIPPED: 'CANCELED',
+};
+
+/** A service runs once per environment, and every later request needs all three ids. */
+const serviceKey = (projectId: string, environmentId: string, serviceId: string) => [projectId, environmentId, serviceId].join(':');
+const parseKey = (key: string) => {
+  const [projectId, environmentId, serviceId] = key.split(':');
+  return { projectId, environmentId, serviceId };
+};
+
+export const railway: HostingProvider = {
+  async overview(token) {
+    // Keys made for one workspace have no user behind them
+    const me = await ask(token, queries.me).then((d) => d.me).catch((err) => {
+      if (err?.code === KEY_REFUSED) return null;
+      throw err;
+    });
+    const workspaces: any[] = me?.workspaces ?? (await ask(token, queries.workspaces)).apiToken?.workspaces ?? [];
+
+    const projects = new Map<string, any>();
+    for (const workspaceId of workspaces.length ? workspaces.map((w) => w.id) : [undefined]) {
+      let after: string | undefined;
+      for (let page = 0; page < MAX_PAGES; page++) {
+        const { projects: answer } = await ask(token, queries.projects, { workspaceId, after });
+        nodes(answer).forEach((p) => projects.set(p.id, p));
+        after = answer?.pageInfo?.endCursor;
+        if (!answer?.pageInfo?.hasNextPage || !after) break;
+      }
+    }
+
+    const services = new Map<string, HostingService>();
+    for (const project of projects.values()) {
+      for (const env of nodes(project.environments).filter((e) => !e.isEphemeral)) {
+        for (const s of nodes(env.serviceInstances)) {
+          const id = serviceKey(project.id, env.id, s.serviceId);
+          const domain = s.domains?.customDomains?.[0]?.domain ?? s.domains?.serviceDomains?.[0]?.domain;
+          // A failed deployment leaves the version before it running
+          const status = s.activeDeployments?.[0]?.status ?? s.latestDeployment?.status;
+          services.set(id, {
+            id,
+            name: s.serviceName,
+            type: `${project.name} · ${env.name}`,
+            status: status ? SERVICE_STATES[status] ?? 'unknown' : 'not deployed',
+            url: domain ? `https://${domain}` : null,
+            consoleUrl: `https://railway.com/project/${project.id}/service/${s.serviceId}?environmentId=${env.id}`,
+            updatedAt: time(s.updatedAt),
+          });
+        }
+      }
+    }
+
+    // shortcut: deployments of the first 20 projects; ask in groups if users need more
+    const ids = [...projects.keys()].slice(0, 20);
+    const answer = ids.length ? await ask(token, queries.deployments(ids.length), Object.fromEntries(ids.map((id, i) => [`p${i}`, id]))).catch(optional) : null;
+    const deployments = Object.values(answer ?? {}).flatMap(nodes).map((d) => {
+      const serviceId = serviceKey(d.projectId, d.environmentId, d.serviceId);
+      const state = DEPLOY_STATES[d.status] ?? d.status;
+      return {
+        id: d.id,
+        serviceId,
+        name: services.get(serviceId)?.name ?? d.meta?.repo ?? projects.get(d.projectId)?.name,
+        url: d.staticUrl && d.status === 'SUCCESS' ? `https://${d.staticUrl}` : null,
+        consoleUrl: `https://railway.com/project/${d.projectId}/service/${d.serviceId}?environmentId=${d.environmentId}&id=${d.id}`,
+        state,
+        created: time(d.createdAt),
+        commit: firstLine(d.meta?.commitMessage),
+        branch: d.meta?.branch ?? null,
+        error: d.status === 'CRASHED' ? 'The service crashed after it started' : state === 'ERROR' ? 'The build or start failed' : null,
+      };
+    });
+
+    const name = me?.name || workspaces[0]?.name;
+    return {
+      user: name ? { username: name, name, email: me?.email ?? '', avatar: me?.avatar ?? undefined } : null,
+      services: [...services.values()],
+      deployments,
+    };
+  },
+
+  async serviceLogs(token, key) {
+    const { deployments } = await ask(token, queries.latest, { input: { ...parseKey(key), status: { in: ['SUCCESS', 'CRASHED', 'SLEEPING'] } } });
+    const [latest] = nodes(deployments);
+    if (!latest) return ['[system] This service is not running.'];
+    const { lines } = await ask(token, queries.serviceLogs, { id: latest.id });
+    return lines?.length ? lines.map((l: any) => logLine(l.timestamp, l.message)) : ['[system] This service has not written any logs.'];
+  },
+
+  async buildLogs(token, id) {
+    const { lines } = await ask(token, queries.buildLogs, { id });
+    return (lines ?? []).map((l: any) => logLine(l.timestamp, l.message));
+  },
+
+  async variables(token, key) {
+    const { variables } = await ask(token, queries.variables, parseKey(key));
+    return Object.entries(variables ?? {}).map(([name, value]) => ({ key: name, value: String(value ?? '') }));
+  },
+};

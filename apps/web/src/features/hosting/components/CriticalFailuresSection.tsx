@@ -11,8 +11,6 @@ import {
   RailwayLogoSVG,
   DOLogoSVG,
   FlyLogoSVG,
-  CoolifyLogoSVG,
-  AWSLogo
 } from '../constants/providerLogos';
 
 // Failed deployments are stored with the path "<provider> - <service>"; API errors with the request path
@@ -43,8 +41,6 @@ export const CriticalFailuresSection: React.FC<CriticalFailuresSectionProps> = (
       case 'digitalocean': return <DOLogoSVG className="w-3.5 h-3.5" />;
       case 'fly':
       case 'fly.io': return <FlyLogoSVG className="w-3.5 h-3.5" />;
-      case 'coolify': return <CoolifyLogoSVG className="w-3.5 h-3.5" />;
-      case 'aws': return <AWSLogo className="w-3.5 h-3.5" />;
       default: return <Activity className="h-3.5 w-3.5 text-muted-foreground" />;
     }
   };
@@ -52,7 +48,7 @@ export const CriticalFailuresSection: React.FC<CriticalFailuresSectionProps> = (
   return (
     <Panel
       title="Incident Records"
-      description="Failed deployments and API errors across your hosting accounts"
+      description="Latest failed deployments across all your hosting accounts"
       bodyClassName="p-0"
       actions={
         <Status tone={failures.length > 0 ? 'redline' : 'neutral'} dot={false}>

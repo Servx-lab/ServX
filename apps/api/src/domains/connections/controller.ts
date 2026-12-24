@@ -1,6 +1,6 @@
 import type { Request, Response, NextFunction } from 'express';
 
-import { ValidationError, NotFoundError } from '@servx/errors';
+import { ConflictError, ValidationError, NotFoundError } from '@servx/errors';
 import { HOSTING_PROVIDERS } from '@servx/config';
 import type { UserConnectionProvider } from '@servx/types';
 
@@ -183,12 +183,6 @@ export async function getHostingStatus(
     const connectionId = getSingleParam(req.query.connectionId as string | string[] | undefined);
     const ownerUid = await resolveConnectionOwner(req.user.uid, connectionId, 'hosting');
     const result = await svc.getHostingProviderStatus(ownerUid, providerKey, forceRefresh, connectionId);
-    // svc.getHostingProviderStatus handles cache internal to service, 
-    // but we can infer MISS if the service logs a fetch. 
-    // For now, we mark as HIT if it returns promptly and contains data, 
-    // but better would be the service returning the status.
-    // However, since service already logs hits/misses, we add a generic header.
-    res.setHeader('X-Cache-Status', 'BYPASS_OR_HIT'); // Hosting status is multi-layered
     res.json(result);
   } catch (err) {
     next(err);
@@ -210,6 +204,7 @@ export async function getHostingEnvForService(
       throw new ForbiddenError('Only the owner of this account can see its environment variables.');
     }
     const variables = await svc.getHostingEnvironmentVariables(req.user.uid, providerKey, serviceId, connectionId);
+    res.setHeader('Cache-Control', 'no-store');
     res.json({ variables });
   } catch (err) {
     next(err);
@@ -228,6 +223,24 @@ export async function getHostingServiceLogs(
     const connectionId = getSingleParam(req.query.connectionId as string | string[] | undefined);
     const ownerUid = await resolveConnectionOwner(req.user.uid, connectionId, 'hosting');
     const logs = await svc.getHostingLogs(ownerUid, providerKey, serviceId, connectionId);
+    res.json({ logs });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// GET /api/connections/hosting/:provider/deployments/:deploymentId/logs
+export async function getHostingDeploymentLogs(req: any, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const connectionId = getSingleParam(req.query.connectionId);
+    const ownerUid = await resolveConnectionOwner(req.user.uid, connectionId, 'hosting');
+    const logs = await svc.getDeploymentLogs(
+      ownerUid,
+      getSingleParam(req.params.provider).toLowerCase(),
+      getSingleParam(req.params.deploymentId),
+      getSingleParam(req.query.serviceId),
+      connectionId
+    );
     res.json({ logs });
   } catch (err) {
     next(err);
@@ -254,23 +267,18 @@ export async function saveHostingConnection(
     };
     const providerLabel = HOSTING_PROVIDERS[providerKey].label;
 
-    if (!token) {
+    if (typeof token !== 'string' || !token.trim()) {
       throw new ValidationError(`${providerLabel} API key is required.`);
     }
 
-    const connectionName = name || providerLabel;
-    const connectionAlias = alias ? alias.trim() : 'Default';
-
     try {
-      const result = await svc.saveHostingToken(req.user.uid, req.user.email, providerKey, connectionName, connectionAlias, token, {
-        edgeConfigId,
-      });
-      const statusCode = result.message.includes('updated') ? 200 : 201;
-      res.status(statusCode).json(result);
+      const result = await svc.saveHostingToken(
+        req.user.uid, req.user.email, providerKey, name || providerLabel, alias?.trim() || undefined, token.trim(), { edgeConfigId }
+      );
+      res.status(201).json(result);
     } catch (dbErr: any) {
-      if (dbErr.code === '23505') { // Postgres duplicate key error
-        throw new ValidationError(`An account with the name '${connectionAlias}' already exists. Please rename your existing key in the sidebar first.`);
-      }
+      // Two requests at once: the database lets only one of them have the name
+      if (dbErr.code === '23505') throw new ConflictError('You already have an account with this name. Choose another one.');
       throw dbErr;
     }
   } catch (err) {

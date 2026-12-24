@@ -7,7 +7,7 @@ import { PageLayout } from "@/components/layout/PageLayout";
 import { EmptySheet, Panel, Status, toneFor } from "@/components/drawing";
 import { Button } from "@/components/ui/button";
 import { useConnections } from "@/features/databases/hooks";
-import { isHostingProvider } from "@/features/hosting/providers";
+import { hostingKey, isHostingProvider } from "@/features/hosting/providers";
 import { useGlobalFailures } from "@/features/hosting/hooks";
 import { getHostingStatus } from "@/features/hosting/api";
 
@@ -27,7 +27,7 @@ const when = (iso: string) =>
 function ConnectedSystems() {
   const { connections, loading, failed } = useConnections();
   // Hosting rows carry no status of their own: ask each provider, as the hosting page does (same cache key)
-  const providers = [...new Set(connections.filter((c) => isHostingProvider(c.provider)).map((c) => c.provider.toLowerCase()))];
+  const providers = [...new Set(connections.flatMap((c) => hostingKey(c.provider) ?? []))];
   const statuses = useQueries({
     queries: providers.map((p) => ({ queryKey: ["hosting", "status", p], queryFn: () => getHostingStatus(p), staleTime: 30_000 })),
   });

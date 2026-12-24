@@ -30,7 +30,16 @@ export async function getConnections(): Promise<ConnectionListItem[]> {
   return res.data;
 }
 
-/** Load env vars for a Vercel project or Render service (server uses stored encrypted API token). */
+/** What happened while a deployment was built and started. */
+export async function getDeploymentLogs(provider: string, deploymentId: string, serviceId: string, connectionId: string): Promise<string[]> {
+  const res = await apiClient.get<{ logs: string[] }>(
+    `/connections/hosting/${provider}/deployments/${encodeURIComponent(deploymentId)}/logs`,
+    { params: { serviceId, connectionId } },
+  );
+  return res.data.logs ?? [];
+}
+
+/** Environment variables of one service, read with the stored key of the account. */
 export async function fetchHostingEnvVariables(
   provider: string,
   serviceId: string,

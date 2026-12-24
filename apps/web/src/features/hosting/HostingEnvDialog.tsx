@@ -13,7 +13,7 @@ import {
 import { Label } from '@/components/ui/label';
 
 import { fetchHostingEnvVariables } from './api';
-import type { HostingEnvVariable } from './types';
+import type { HostingEnvVariable, ProviderConfig } from './types';
 import { CopyButton } from "@/components/vendor/arc/copy-button";
 
 function maskValue(v: string): string {
@@ -22,40 +22,21 @@ function maskValue(v: string): string {
   return `${v.slice(0, 2)}${'•'.repeat(Math.min(12, v.length - 4))}${v.slice(-2)}`;
 }
 
-function formatEnvFile(vars: HostingEnvVariable[]): string {
-  return vars
-    .filter((x) => x.key)
-    .map((x) => {
-      const val = x.value ?? '';
-      if (/[\r\n]/.test(val)) {
-        return `${x.key}="${val.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
-      }
-      if (/[#\s"'=]/.test(val)) {
-        return `${x.key}="${val.replace(/"/g, '\\"')}"`;
-      }
-      return `${x.key}=${val}`;
-    })
-    .join('\n');
-}
-
-function formatLine(v: HostingEnvVariable): string {
-  const val = v.value ?? '';
-  if (/[\r\n]/.test(val)) {
-    return `${v.key}="${val.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
-  }
-  if (/[#\s"'=]/.test(val)) {
-    return `${v.key}="${val.replace(/"/g, '\\"')}"`;
-  }
-  return `${v.key}=${val}`;
+/** One line of a .env file. */
+export function formatLine({ key, value, hidden }: HostingEnvVariable): string {
+  if (hidden) return `# ${key}: ${hidden}`;
+  if (!/[\s#"'=\\$`]/.test(value)) return `${key}=${value}`;
+  if (!/['\r\n]/.test(value)) return `${key}='${value}'`; // taken as it is
+  return `${key}="${value.replace(/["\\$`]/g, '\\$&').replace(/\r?\n/g, '\\n')}"`;
 }
 
 export function HostingEnvDialog({
-  providerKey,
+  provider,
   serviceId,
   serviceName,
   connectionId,
 }: {
-  providerKey: string;
+  provider: ProviderConfig;
   connectionId: string;
   serviceId: string;
   serviceName: string;
@@ -70,7 +51,7 @@ export function HostingEnvDialog({
     setLoading(true);
     setError(null);
     try {
-      const rows = await fetchHostingEnvVariables(providerKey, serviceId, connectionId);
+      const rows = await fetchHostingEnvVariables(provider.key, serviceId, connectionId);
       setVariables(rows);
     } catch (e: unknown) {
       const ax = e as { response?: { data?: { message?: string } } };
@@ -80,7 +61,7 @@ export function HostingEnvDialog({
     } finally {
       setLoading(false);
     }
-  }, [providerKey, serviceId, connectionId]);
+  }, [provider.key, serviceId, connectionId]);
 
   useEffect(() => {
     if (open) {
@@ -107,7 +88,7 @@ export function HostingEnvDialog({
           <DialogTitle className="text-left">Environment variables</DialogTitle>
           <DialogDescription className="text-left font-mono text-[12px]">
             {serviceName}
-            <span> · {providerKey}</span>
+            <span> · {provider.label}</span>
           </DialogDescription>
         </DialogHeader>
 
@@ -123,7 +104,7 @@ export function HostingEnvDialog({
             </Label>
           </div>
           <CopyButton
-            value={formatEnvFile(variables)}
+            value={variables.map(formatLine).join('\n')}
             label="Copy all"
             className="ml-auto"
             disabled={loading || variables.length === 0}
@@ -143,7 +124,7 @@ export function HostingEnvDialog({
           )}
           {!loading && error && <p className="py-4 text-sm text-redline" role="alert">{error}</p>}
           {!loading && !error && variables.length === 0 && (
-            <p className="py-8 text-center text-sm text-muted-foreground">No variables returned by the provider.</p>
+            <p className="py-8 text-center text-sm text-muted-foreground">This service has no environment variables.</p>
           )}
           {!loading && !error && variables.length > 0 && (
             <ul className="rounded-sm border font-mono text-[12px]">
@@ -156,10 +137,10 @@ export function HostingEnvDialog({
                     <div className="break-all font-semibold">{v.key}</div>
                     {v.target ? <div className="mt-0.5 text-[11px] text-muted-foreground">{v.target}</div> : null}
                     <div className="mt-1 whitespace-pre-wrap break-all text-muted-foreground">
-                      {showValues ? v.value || '—' : maskValue(v.value)}
+                      {v.hidden ?? (showValues ? v.value || '—' : maskValue(v.value))}
                     </div>
                   </div>
-                  <CopyButton value={formatLine(v)} label={`Copy ${v.key}`} iconOnly variant="plain" className="shrink-0" />
+                  {!v.hidden && <CopyButton value={formatLine(v)} label={`Copy ${v.key}`} iconOnly variant="plain" className="shrink-0" />}
                 </li>
               ))}
             </ul>

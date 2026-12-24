@@ -1,6 +1,4 @@
 import type { Request, Response, NextFunction } from 'express';
-import { supabaseAdmin } from '../../utils/supabaseAdmin';
-import { auditEmitter } from '../operations/auditEmitter';
 import { syncDeploymentIncidents } from '../connections/service';
 import { findSigningConnection, isSignedByVercel } from './providerWebhooks';
 
@@ -52,26 +50,12 @@ export async function handleVercelDeployWebhook(
       commit: null,
     };
 
-    // Sync to incidents table
+    // Stores it and tells the owner
     await syncDeploymentIncidents(
       matchedConnection.user_id,
       matchedConnection.id,
       'vercel',
       [failedDeployment]
-    );
-
-    // Emit real-time SSE notification
-    const { data: profile } = await supabaseAdmin
-      .from('user_profiles')
-      .select('email')
-      .eq('id', matchedConnection.user_id)
-      .single();
-
-    const userEmail = profile?.email || 'system@servx.dev';
-    auditEmitter.log(
-      userEmail,
-      'incident',
-      `🚨 Vercel deployment failed: ${projectName} (${deployId.substring(0, 8)})`
     );
 
     console.log(`[Webhook:Vercel] Processed deploy failure for ${projectName} (connection: ${matchedConnection.id})`);

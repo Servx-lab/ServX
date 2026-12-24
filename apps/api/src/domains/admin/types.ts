@@ -58,7 +58,6 @@ export interface ServerResource {
   id: string;
   name: string;
   provider: string;
-  repo_full_name?: string;
 }
 
 export interface AdminResource {

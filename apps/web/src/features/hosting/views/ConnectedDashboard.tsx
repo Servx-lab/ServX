@@ -3,7 +3,7 @@ import { HoldToConfirm } from '@/components/vendor/arc/hold-to-confirm';
 import { Button } from '@/components/ui/button';
 import { Figure, Panel, Status } from '@/components/drawing';
 import { cn } from '@/lib/utils';
-import { ProviderConfig, ProviderUser, ServiceItem, DeploymentItem } from '../types';
+import type { HostingDeployment, HostingService, HostingUser, ProviderConfig } from '../types';
 import { HostingCharts, type StateTone } from '../components/HostingCharts';
 import { ServicesTable } from '../components/ServicesTable';
 import { DeploymentsTable } from '../components/DeploymentsTable';
@@ -11,18 +11,20 @@ import { CriticalFailuresSection } from '../components/CriticalFailuresSection';
 
 interface ConnectedDashboardProps {
   config: ProviderConfig;
-  providerUser: ProviderUser | null;
-  services: ServiceItem[];
-  deployments: DeploymentItem[];
+  providerUser: HostingUser | null;
+  services: HostingService[];
+  deployments: HostingDeployment[];
   refreshing: boolean;
   disconnecting: boolean;
   onRefresh: () => void;
   onDisconnect: () => void;
-  timeAgo: (ts: number) => string;
+  timeAgo: (ts?: number) => string;
   getStateTone: (state: string) => StateTone;
   accounts?: any[];
   selectedAccountId?: string;
   activeAccountError?: string | null;
+  /** What this key could not read, when the rest was. */
+  notice?: string;
 }
 
 export const ConnectedDashboard: React.FC<ConnectedDashboardProps> = ({
@@ -39,9 +41,10 @@ export const ConnectedDashboard: React.FC<ConnectedDashboardProps> = ({
   accounts,
   selectedAccountId,
   activeAccountError,
+  notice,
 }) => {
-  const isReady = (s: string) => ['READY', 'ACTIVE', 'RUNNING', 'LIVE', 'DEPLOYED'].includes(s) || s.includes('SUCC');
-  const isFailed = (s: string) => ['ERROR', 'FAILED', 'CRASHED'].includes(s) || s.includes('FAIL') || s.includes('ERR');
+  const isReady = (s: string) => getStateTone(s) === 'approved';
+  const isFailed = (s: string) => getStateTone(s) === 'redline';
   // Services and deploys are counted apart, so no figure adds two different things together
   const serviceStates = services.map((s) => (s.status || '').toUpperCase());
   const deployStates = deployments.map((d) => (d.state || '').toUpperCase());
@@ -58,7 +61,7 @@ export const ConnectedDashboard: React.FC<ConnectedDashboardProps> = ({
     d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
     return d.getTime();
   };
-  const deployTimes = deployments.map((d) => new Date(d.created).getTime()).filter(Number.isFinite);
+  const deployTimes = deployments.flatMap((d) => d.created ?? []);
   const thisWeek = weekStart(Date.now());
   const weeksBack = (t: number) => Math.round((thisWeek - weekStart(t)) / WEEK);
   // shortcut: older deploys fold into the first of 26 weeks; switch to monthly buckets if that ever matters
@@ -157,12 +160,12 @@ export const ConnectedDashboard: React.FC<ConnectedDashboardProps> = ({
       </Panel>
 
       {activeAccountError ? (
-        <Panel title="Connection failed" description={`We couldn't fetch data from ${config.label}. The provider returned the following error:`}>
+        <Panel title="Connection failed" description={`ServX could not read this ${config.label} account.`}>
           <div role="alert" className="rounded-sm border border-redline/50 bg-redline/10 p-3 font-mono text-[12px] text-redline break-words">
             {activeAccountError}
           </div>
           <p className="mt-3 text-[13px] text-muted-foreground">
-            Try forcing a refresh or check your API key permissions. If the API key is expired, please disconnect and reconnect.
+            If the key was deleted or replaced, disconnect this account and connect it again with a new one.
           </p>
         </Panel>
       ) : (
@@ -180,6 +183,8 @@ export const ConnectedDashboard: React.FC<ConnectedDashboardProps> = ({
             ))}
           </div>
 
+          {notice && <p className="text-[13px] text-hold" role="status">{notice}</p>}
+
           <HostingCharts 
             deploymentTimeline={deploymentTimeline}
             serviceStatusData={serviceStatusData}
@@ -190,15 +195,17 @@ export const ConnectedDashboard: React.FC<ConnectedDashboardProps> = ({
 
           <ServicesTable 
               services={services}
-              providerKey={config.key}
+              provider={config}
               connectionId={selectedAccountId || ''}
-              supportsEnvManager={['vercel', 'render'].includes(config.key)}
+              shared={!!activeAccount?.shared}
               timeAgo={timeAgo}
               getStateTone={getStateTone}
           />
 
           <DeploymentsTable 
               deployments={deployments}
+              provider={config}
+              connectionId={selectedAccountId || ''}
               timeAgo={timeAgo}
               getStateTone={getStateTone}
           />
@@ -208,7 +215,7 @@ export const ConnectedDashboard: React.FC<ConnectedDashboardProps> = ({
       )}
 
       <p className="flex items-center gap-1.5 text-[12px] text-muted-foreground">
-        <Clock className="h-3 w-3" /> Can be up to 5 minutes old. The refresh button fetches the latest.
+        <Clock className="h-3 w-3" /> Updates by itself, at most 5 minutes behind. The refresh button fetches the latest.
       </p>
     </div>
   );

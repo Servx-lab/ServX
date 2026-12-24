@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Globe, Key, Loader2, Shield, AlertCircle, ChevronRight, ArrowLeft, Eye, EyeOff, ExternalLink } from 'lucide-react';
+import { Key, Loader2, Shield, AlertCircle, ChevronRight, ArrowLeft, Eye, EyeOff, ExternalLink } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -12,8 +12,6 @@ interface ConnectionFormProps {
   config: ProviderConfig;
   tokenInput: string;
   setTokenInput: (val: string) => void;
-  urlInput: string;
-  setUrlInput: (val: string) => void;
   aliasInput: string;
   setAliasInput: (val: string) => void;
   showToken: boolean;
@@ -28,8 +26,6 @@ export const ConnectionForm: React.FC<ConnectionFormProps> = ({
   config,
   tokenInput,
   setTokenInput,
-  urlInput,
-  setUrlInput,
   aliasInput,
   setAliasInput,
   showToken,
@@ -147,24 +143,6 @@ export const ConnectionForm: React.FC<ConnectionFormProps> = ({
             </div>
 
             <form onSubmit={handleFormSubmit} className="space-y-4">
-              {config.key === 'coolify' && (
-                <div className="space-y-2">
-                  <Label htmlFor="hosting-instance-url">Instance URL</Label>
-                  <div className="relative">
-                    <Globe className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                    <Input
-                      id="hosting-instance-url"
-                      type="url"
-                      placeholder="https://app.coolify.io"
-                      value={urlInput}
-                      onChange={(e) => setUrlInput(e.target.value)}
-                      className="pl-9 font-mono text-[13px]"
-                      required
-                    />
-                  </div>
-                </div>
-              )}
-
               <div className="space-y-2">
                 <Label htmlFor="hosting-token">{config.tokenLabel}</Label>
                 <div className="relative">
@@ -188,6 +166,18 @@ export const ConnectionForm: React.FC<ConnectionFormProps> = ({
                     {showToken ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                   </button>
                 </div>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="hosting-alias">Account name (optional)</Label>
+                <Input
+                  id="hosting-alias"
+                  placeholder={`Taken from ${config.label} when left empty`}
+                  value={aliasInput}
+                  onChange={(e) => setAliasInput(e.target.value)}
+                  maxLength={60}
+                  autoComplete="off"
+                />
               </div>
 
               {errorMsg && status === 'error' && (
@@ -215,7 +205,7 @@ export const ConnectionForm: React.FC<ConnectionFormProps> = ({
                   {status === 'connecting' ? (
                     <>
                       <Loader2 className="animate-spin" />
-                      Saving Token...
+                      Checking the key…
                     </>
                   ) : (
                     <>

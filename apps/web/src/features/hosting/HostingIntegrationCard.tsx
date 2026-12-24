@@ -10,17 +10,14 @@ import { Button } from '@/components/ui/button';
 import { EmptySheet, Panel } from '@/components/drawing';
 import type { StateTone } from './components/HostingCharts';
 
-import { 
-  ServiceItem, 
-  DeploymentItem, 
-  ProviderUser 
-} from './types';
+import type { HostingDeployment, HostingService, HostingUser } from './types';
 import { PROVIDER_CONFIGS } from './constants/providerConfigs';
 import { ConnectionForm } from './views/ConnectionForm';
 import { ConnectedDashboard } from './views/ConnectedDashboard';
 
 interface HostingIntegrationCardProps {
-  provider?: 'Render' | 'Vercel' | 'AWS' | 'Railway' | 'DigitalOcean' | 'Fly.io' | 'Coolify';
+  /** A key of PROVIDER_CONFIGS */
+  provider?: string;
   connectionId?: string;
 }
 
@@ -30,16 +27,16 @@ const HostingIntegrationCard: React.FC<HostingIntegrationCardProps> = ({
 }) => {
   const [status, setStatus] = useState<'idle' | 'loading' | 'connecting' | 'connected' | 'error' | 'unreachable'>('loading');
   const [tokenInput, setTokenInput] = useState('');
-  const [urlInput, setUrlInput] = useState('');
   const [aliasInput, setAliasInput] = useState('');
   const [showToken, setShowToken] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
-  const [providerUser, setProviderUser] = useState<ProviderUser | null>(null);
-  const [services, setServices] = useState<ServiceItem[]>([]);
-  const [deployments, setDeployments] = useState<DeploymentItem[]>([]);
+  const [providerUser, setProviderUser] = useState<HostingUser | null>(null);
+  const [services, setServices] = useState<HostingService[]>([]);
+  const [deployments, setDeployments] = useState<HostingDeployment[]>([]);
   const [accounts, setAccounts] = useState<any[]>([]);
   const [selectedAccountId, setSelectedAccountId] = useState<string>('');
   const [activeAccountError, setActiveAccountError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | undefined>();
   const [disconnecting, setDisconnecting] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   
@@ -78,6 +75,7 @@ const HostingIntegrationCard: React.FC<HostingIntegrationCardProps> = ({
     setServices(account.services || []);
     setDeployments(account.deployments || []);
     setActiveAccountError(account.error || null);
+    setNotice(account.notice);
   };
 
   const cachedStatuses = useRef(cachedData?.hostingStatuses);
@@ -146,23 +144,26 @@ const HostingIntegrationCard: React.FC<HostingIntegrationCardProps> = ({
     return () => void latestFetch.current++;
   }, [fetchData]);
 
+  // The server keeps its copy fresh, so asking again is cheap. A hidden tab does not ask.
+  useEffect(() => {
+    if (status !== 'connected') return;
+    const timer = setInterval(() => {
+      if (!document.hidden) void fetchData();
+    }, 30_000);
+    return () => clearInterval(timer);
+  }, [status, fetchData]);
+
   const handleConnect = async () => {
     if (!tokenInput.trim()) return;
     setStatus('connecting');
     setErrorMsg('');
 
     try {
-      // For Coolify, we might need to send the instance URL
-      const payload: any = { provider: config.key, token: tokenInput, name: config.label, alias: aliasInput };
-      if (config.key === 'coolify' && urlInput) {
-          payload.instanceUrl = urlInput;
-      }
-
-      const res = await apiClient.post(`/connections/hosting/${config.key}`, payload);
+      const res = await apiClient.post(`/connections/hosting/${config.key}`, { token: tokenInput.trim(), name: config.label, alias: aliasInput.trim() });
 
       if (res.data.message.includes('successfully')) {
         setTokenInput('');
-        setUrlInput('');
+        setAliasInput('');
         
         // Refresh the sidebar immediately
         await refetchGlobalConnections();
@@ -205,7 +206,8 @@ const HostingIntegrationCard: React.FC<HostingIntegrationCardProps> = ({
     await fetchData(true);
   };
 
-  const timeAgo = (timestamp: number) => {
+  const timeAgo = (timestamp?: number) => {
+    if (!timestamp) return '-';
     const seconds = Math.floor((Date.now() - timestamp) / 1000);
     if (seconds < 60) return 'Just now';
     const minutes = Math.floor(seconds / 60);
@@ -217,9 +219,9 @@ const HostingIntegrationCard: React.FC<HostingIntegrationCardProps> = ({
 
   const getStateTone = (state: string): StateTone => {
     const s = (state || '').toUpperCase();
-    if (['READY', 'ACTIVE', 'RUNNING', 'LIVE', 'DEPLOYED', 'HEALTHY', 'SUCCESS'].includes(s) || s.includes('SUCC')) return 'approved';
-    if (['BUILDING', 'INITIALIZING', 'CONNECTING', 'WAITING', 'PENDING'].includes(s) || s.includes('PROG')) return 'hold';
-    if (['ERROR', 'FAILED', 'CRASHED', 'DOWN', 'UNHEALTHY'].includes(s) || s.includes('FAIL') || s.includes('ERR')) return 'redline';
+    if (['READY', 'RUNNING', 'LIVE'].includes(s)) return 'approved';
+    if (['BUILDING', 'QUEUED', 'DEPLOYING', 'NEEDS APPROVAL'].includes(s)) return 'hold';
+    if (['ERROR', 'FAILED', 'CRASHED', 'BLOCKED'].includes(s)) return 'redline';
     return 'neutral';
   };
 
@@ -271,6 +273,7 @@ const HostingIntegrationCard: React.FC<HostingIntegrationCardProps> = ({
             accounts={accountsWithAvatars}
             selectedAccountId={selectedAccountId}
             activeAccountError={activeAccountError}
+            notice={notice}
             refreshing={refreshing}
             disconnecting={disconnecting}
             onRefresh={handleRefresh}
@@ -305,8 +308,6 @@ const HostingIntegrationCard: React.FC<HostingIntegrationCardProps> = ({
         config={config}
         tokenInput={tokenInput}
         setTokenInput={setTokenInput}
-        urlInput={urlInput}
-        setUrlInput={setUrlInput}
         aliasInput={aliasInput}
         setAliasInput={setAliasInput}
         showToken={showToken}

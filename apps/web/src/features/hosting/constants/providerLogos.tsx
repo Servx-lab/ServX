@@ -1,6 +1,5 @@
 import React from 'react';
 // Logos are decorative: the page or form around each one names the provider
-import { Server } from 'lucide-react';
 
 export const VercelLogoSVG = ({ className = "w-7 h-7" }: { className?: string }) => (
   <svg aria-hidden="true" viewBox="0 0 1155 1000" fill="none" xmlns="http://www.w3.org/2000/svg" className={`${className} fill-foreground`}>
@@ -34,15 +33,4 @@ export const FlyLogoSVG = ({ className = "w-7 h-7" }: { className?: string }) =>
     <path d="M2 17L12 22L22 17" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
     <path d="M2 12L12 17L22 12" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
   </svg>
-);
-
-export const CoolifyLogoSVG = ({ className = "w-7 h-7" }: { className?: string }) => (
-  <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" className={className}>
-    <path d="M12 2L2 7L12 12L2 17L12 22L22 17L12 12L22 7L12 2Z" fill="#6B16ED" fillOpacity="0.8" />
-    <circle cx="12" cy="12" r="3" fill="#6B16ED" />
-  </svg>
-);
-
-export const AWSLogo = ({ className = "w-7 h-7" }: { className?: string }) => (
-  <Server className={`${className} text-[#FF9900]`} />
 );

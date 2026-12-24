@@ -1,20 +1,25 @@
 import React, { useState } from 'react';
-import { ArrowRight, GitBranch, Activity } from 'lucide-react';
+import { ArrowRight, ExternalLink, GitBranch, Activity } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { Panel, Status } from '@/components/drawing';
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { DeploymentItem } from '../types';
+import type { HostingDeployment, ProviderConfig } from '../types';
+import { BuildLogDialog } from './BuildLogDialog';
 import type { StateTone } from './HostingCharts';
 
 interface DeploymentsTableProps {
-  deployments: DeploymentItem[];
-  timeAgo: (ts: number) => string;
+  deployments: HostingDeployment[];
+  provider: ProviderConfig;
+  connectionId: string;
+  timeAgo: (ts?: number) => string;
   getStateTone: (state: string) => StateTone;
 }
 
 export const DeploymentsTable: React.FC<DeploymentsTableProps> = ({
   deployments,
+  provider,
+  connectionId,
   timeAgo,
   getStateTone
 }) => {
@@ -53,18 +58,22 @@ export const DeploymentsTable: React.FC<DeploymentsTableProps> = ({
               <TableRow key={dep.id}>
                 <TableCell className="px-4">
                   <span className="block max-w-[200px] truncate font-medium">{dep.name}</span>
+                  {dep.error && <span className="block max-w-[260px] truncate text-[12px] text-redline" title={dep.error}>{dep.error}</span>}
                 </TableCell>
                 <TableCell className="font-mono text-[12px] text-muted-foreground">
                   {dep.commit ? (
                     <span className="flex max-w-[140px] items-center gap-1">
                       <GitBranch className="h-3 w-3 shrink-0" aria-hidden />
-                      <span className="truncate">{dep.commit}</span>
+                      <span className="truncate" title={[dep.branch, dep.commit].filter(Boolean).join(': ')}>{dep.commit}</span>
                     </span>
                   ) : '-'}
                 </TableCell>
                 <TableCell className="whitespace-nowrap font-mono text-[12px] text-muted-foreground">{timeAgo(dep.created)}</TableCell>
                 <TableCell className="px-4">
                   <div className="flex items-center justify-end gap-2">
+                    {provider.supports.includes('buildLogs') && (
+                      <BuildLogDialog deployment={dep} provider={provider} connectionId={connectionId} />
+                    )}
                     {tone === 'redline' && (
                       <Button
                         variant="outline"
@@ -78,15 +87,16 @@ export const DeploymentsTable: React.FC<DeploymentsTableProps> = ({
                       </Button>
                     )}
                     <Status tone={tone}>{dep.state}</Status>
-                    {dep.url ? (
+                    {dep.url || dep.consoleUrl ? (
                       <a
-                        href={dep.url}
+                        href={dep.url || dep.consoleUrl!}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="grid h-7 w-7 place-items-center rounded-sm text-muted-foreground transition-colors duration-150 hover:bg-accent hover:text-foreground"
-                        aria-label={`Open ${dep.name} deployment`}
+                        title={dep.url ? 'Open this version' : `Open in ${provider.label}`}
+                        aria-label={dep.url ? `Open ${dep.name} deployment` : `Open ${dep.name} deployment in ${provider.label}`}
                       >
-                        <ArrowRight size={14} />
+                        {dep.url ? <ArrowRight size={14} /> : <ExternalLink size={14} />}
                       </a>
                     ) : (
                       <span className="w-7" />
