@@ -8,7 +8,7 @@
 /*
  * ServX drawing set.
  * Whiteprint (light): cool drafting film, blue-black ink.
- * Blueprint (dark): night cyanotype, white linework.
+ * Slate (dark): neutral grey sheets, white linework.
  * Markup colours carry status: redline = act / at risk, hold = amber, approved = green, note = blue.
  */
 @layer base {
@@ -79,61 +79,61 @@
   }
 
   .dark {
-    --background: 213 62% 16%;
-    --foreground: 213 59% 94%;
+    --background: 220 4% 17%;
+    --foreground: 210 20% 96%;
 
-    --card: 213 58% 20%;
-    --card-foreground: 213 59% 94%;
+    --card: 220 4% 21%;
+    --card-foreground: 210 20% 96%;
 
-    --popover: 213 55% 23%;
-    --popover-foreground: 213 59% 94%;
+    --popover: 220 4% 24%;
+    --popover-foreground: 210 20% 96%;
 
     --primary: 183 74% 51%;
     --primary-foreground: 191 69% 6%;
 
-    --secondary: 213 48% 25%;
-    --secondary-foreground: 213 59% 94%;
+    --secondary: 220 4% 26%;
+    --secondary-foreground: 210 20% 96%;
 
-    --muted: 213 48% 25%;
-    --muted-foreground: 213 32% 76%;
+    --muted: 220 4% 26%;
+    --muted-foreground: 215 8% 78%;
 
-    --accent: 213 46% 26%;
-    --accent-foreground: 213 59% 94%;
+    --accent: 220 4% 27%;
+    --accent-foreground: 210 20% 96%;
 
-    --destructive: 5 92% 71%;
-    --destructive-foreground: 213 62% 16%;
+    --destructive: 5 94% 76%;
+    --destructive-foreground: 220 4% 12%;
 
-    --border: 214 44% 31%;
-    --input: 214 40% 39%;
+    --border: 220 4% 35%;
+    --input: 220 4% 51%;
     --ring: 0 0% 100%;
 
-    --line-strong: 214 36% 50%;
-    --grid: 210 90% 92% / 0.07;
-    --grid-major: 210 90% 92% / 0.13;
-    --redline: 5 92% 71%;
+    --line-strong: 220 4% 58%;
+    --grid: 0 0% 100% / 0.05;
+    --grid-major: 0 0% 100% / 0.09;
+    --redline: 5 94% 76%;
     --hold: 39 88% 60%;
     --hold-mark: 39 88% 60%;
-    --approved: 151 50% 53%;
+    --approved: 151 50% 57%;
     --note: 214 96% 75%;
     --highlight: 52 96% 62%;
 
-    --sidebar-background: 213 64% 14%;
-    --sidebar-foreground: 213 59% 94%;
-    --sidebar-primary: 213 59% 94%;
-    --sidebar-primary-foreground: 213 62% 16%;
-    --sidebar-accent: 213 48% 23%;
-    --sidebar-accent-foreground: 213 59% 94%;
-    --sidebar-border: 214 44% 27%;
+    --sidebar-background: 0 0% 0%;
+    --sidebar-foreground: 210 20% 96%;
+    --sidebar-primary: 183 74% 51%;
+    --sidebar-primary-foreground: 191 69% 6%;
+    --sidebar-accent: 217 14% 14%;
+    --sidebar-accent-foreground: 210 20% 96%;
+    --sidebar-border: 217 14% 18%;
     --sidebar-ring: 0 0% 100%;
 
-    --chart-1: 5 92% 71%;
+    --chart-1: 5 94% 76%;
     --chart-2: 39 88% 60%;
     --chart-3: 214 96% 75%;
-    --chart-4: 151 50% 53%;
-    --chart-5: 214 36% 52%;
+    --chart-4: 151 50% 57%;
+    --chart-5: 220 4% 58%;
 
-    --shadow-float: 0 16px 40px -18px hsl(212 90% 3% / 0.8), 0 2px 8px -2px hsl(212 90% 3% / 0.45);
-    --scrim: 212 90% 3% / 0.7;
+    --shadow-float: 0 16px 40px -18px hsl(0 0% 0% / 0.7), 0 2px 8px -2px hsl(0 0% 0% / 0.4);
+    --scrim: 0 0% 0% / 0.65;
     color-scheme: dark;
   }
 }

@@ -18,14 +18,14 @@ colors:
   note: "hsl(221 68% 45%)"
   highlighter: "hsl(52 96% 52%)"
   index-rail: "hsl(0 0% 0%)"
-  night-ground: "hsl(213 62% 16%)"
-  night-sheet: "hsl(213 58% 20%)"
-  night-ink: "hsl(213 59% 94%)"
-  night-graphite: "hsl(213 32% 76%)"
-  night-hairline: "hsl(214 44% 31%)"
-  night-redline: "hsl(5 92% 71%)"
+  night-ground: "hsl(220 4% 17%)"
+  night-sheet: "hsl(220 4% 21%)"
+  night-ink: "hsl(210 20% 96%)"
+  night-graphite: "hsl(215 8% 78%)"
+  night-hairline: "hsl(220 4% 35%)"
+  night-redline: "hsl(5 94% 76%)"
   night-hold: "hsl(39 88% 60%)"
-  night-approved: "hsl(151 50% 53%)"
+  night-approved: "hsl(151 50% 57%)"
   night-note: "hsl(214 96% 75%)"
   cyanotype-ground: "hsl(213 72% 25%)"
   cyanotype-sheet: "hsl(213 66% 29%)"
@@ -193,7 +193,7 @@ The world refuses the category default: no near-black page, no neon gradient glo
 **The landing page is the exception.** Since 2026-12-23 it has its own world: night and day grounds, floating console showcases and 3D models that fail and repair themselves. Its colours live in `src/features/auth/landing/landing.css`, and its parts are described in `docs/web/auth/landing.md`. Where this document describes landing sheets, the hero title block or the sheet index, it describes the earlier version. The console and the auth screens still follow this document.
 
 **Key Characteristics:**
-- Three sheets share one token set: whiteprint (`:root`, `[data-sheet="white"]`), night blueprint (`.dark`) and cyanotype (`[data-sheet="blue"]`, landing only).
+- Three sheets share one token set: whiteprint (`:root`, `[data-sheet="white"]`), night slate, a neutral grey (`.dark`) and cyanotype (`[data-sheet="blue"]`, landing only).
 - Status tones are the only chromatic colour; ink is the only emphasis colour.
 - Archivo Variable is set across its width axis: expanded black for headlines, condensed mono caps for keys.
 - Drawn-not-decorated furniture: drafting grid, double sheet rules, title blocks, circled callouts, 45-degree hatch and revision clouds.
@@ -205,7 +205,7 @@ The world refuses the category default: no near-black page, no neon gradient glo
 The palette is one blue-black ink on cool film, plus four markup tones that carry status and nothing else.
 
 ### Primary
-- **Drafting Ink** (`ink`): Text, primary buttons, checked switches and checkboxes, the active-tab rule, the focus ring and live schematic lines. In the night blueprint and cyanotype sheets, the same role inverts to near-white linework (`night-ink`, `cyanotype-linework`), and primary buttons become white with dark-blue text.
+- **Drafting Ink** (`ink`): Text, primary buttons, checked switches and checkboxes, the active-tab rule, the focus ring and live schematic lines. In the night slate and cyanotype sheets, the same role inverts to near-white linework (`night-ink`, `cyanotype-linework`), and primary buttons become white with dark-blue text.
 
 ### Secondary (markup tones)
 - **Redline** (`redline`): Act now, at risk, failed, critical/high, open switch, destructive. It also colours the text caret in inputs and revision clouds around risk.
@@ -225,7 +225,7 @@ Each tone has a night value (`night-redline`, `night-hold`, `night-approved`, `n
 - **Field Rule** (`field-rule`): Input borders.
 - **Line Strong** (`line-strong`): Heavy rules (table head, page-title rule, outline buttons), empty-state dashes, scrollbars and de-energised schematic lines.
 - **Index Rail** (`index-rail`): The sidebar ground, black in both themes.
-- **Night Ground / Night Sheet / Night Hairline**: The night blueprint versions of film, sheet and hairline.
+- **Night Ground / Night Sheet / Night Hairline**: The dark-mode versions of film, sheet and hairline: neutral grey, not blue.
 - **Cyanotype Ground / Sheet / Rule**: The landing cyanotype versions.
 
 The drafting grid uses ink at 5.5% (fine) and 9% (major) alpha in whiteprint. In blue sheets it uses near-white at 7% and 13%.
@@ -275,8 +275,8 @@ Auth screens centre one framed sheet (1.5px ink border, max 420-512px) on the dr
 The system is flat. Depth comes from line weight, not shadow. A frame is a 1px hairline; a sheet edge is a 1.5px ink border; a sheet title closes with a double rule; nested emphasis uses an inset hairline 4-5px inside a heavier frame. Hatching and dashes do the remaining depth work. Panels and cards carry no shadow.
 
 ### Shadow Vocabulary
-- **Float** (`--shadow-float`, whiteprint: `0 12px 32px -16px hsl(214 70% 15% / 0.35), 0 2px 6px -2px hsl(214 70% 15% / 0.12)`; night: `0 16px 40px -18px hsl(212 90% 3% / 0.8), 0 2px 8px -2px hsl(212 90% 3% / 0.45)`): Use only for things that truly sit above the sheet: dialogs, toasts, popovers.
-- **Scrim**: An ink overlay at 42% under dialogs and sheets (night: `hsl(212 90% 3% / 0.7)`).
+- **Float** (`--shadow-float`, whiteprint: `0 12px 32px -16px hsl(214 70% 15% / 0.35), 0 2px 6px -2px hsl(214 70% 15% / 0.12)`; night: `0 16px 40px -18px hsl(0 0% 0% / 0.7), 0 2px 8px -2px hsl(0 0% 0% / 0.4)`): Use only for things that truly sit above the sheet: dialogs, toasts, popovers.
+- **Scrim**: An ink overlay at 42% under dialogs and sheets (night: `hsl(0 0% 0% / 0.65)`).
 
 ### Named Rules
 **The Line-Weight Rule.** Show importance with a heavier or doubled line, not a lift. If something seems to need a shadow and does not float over the page, it needs a stronger border.
