@@ -478,7 +478,8 @@ export async function syncDeploymentIncidents(
 
     const { data: upsertData, error: syncError } = await supabaseAdmin
       .from('incidents')
-      .upsert(incidentRecords, { onConflict: 'id' })
+      // Known failures stay as they are: Automedic adds its diagnosis to the same row
+      .upsert(incidentRecords, { onConflict: 'id', ignoreDuplicates: true })
       .select('id');
 
     if (syncError) {
