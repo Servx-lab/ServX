@@ -1,19 +1,12 @@
 import type { Response, NextFunction } from 'express';
 
-import { ValidationError } from '@servx/errors';
-
 import {
   runScan,
   getExposureSummary,
   getFindings,
   getAssets,
-  addManualAsset,
-  type ExposureAssetType,
+  removeDomain,
 } from './service';
-
-// Basic domain validation to prevent scanning arbitrary/malformed input.
-const DOMAIN_RE = /^(?!-)[A-Za-z0-9-]{1,63}(?<!-)(\.[A-Za-z0-9-]{1,63})+$/;
-const VALID_ASSET_TYPES: ExposureAssetType[] = ['DOMAIN', 'SUBDOMAIN', 'IP', 'BUCKET'];
 
 // GET /api/exposure/summary
 export async function getSummary(req: any, res: Response, next: NextFunction): Promise<void> {
@@ -49,31 +42,18 @@ export async function listAssets(req: any, res: Response, next: NextFunction): P
 // POST /api/exposure/scan  { domain }
 export async function startScan(req: any, res: Response, next: NextFunction): Promise<void> {
   try {
-    const domain = String(req.body?.domain ?? '').trim().toLowerCase();
-    if (!domain || !DOMAIN_RE.test(domain)) {
-      throw new ValidationError('A valid root domain is required (e.g. "company.com").');
-    }
-    // Fire-and-forget: return immediately, stream progress via SSE audit feed.
-    const result = await runScan(req.user.uid, req.user.email, domain);
-    res.status(202).json({ message: 'Scan complete', ...result });
+    const result = await runScan(req.user.uid, req.user.email, req.body?.domain);
+    res.status(200).json({ message: 'Scan complete', ...result });
   } catch (err) {
     next(err);
   }
 }
 
-// POST /api/exposure/assets  { assetType, value }
-export async function createAsset(req: any, res: Response, next: NextFunction): Promise<void> {
+// DELETE /api/exposure/domains/:domain
+export async function deleteDomain(req: any, res: Response, next: NextFunction): Promise<void> {
   try {
-    const assetType = String(req.body?.assetType ?? '').toUpperCase() as ExposureAssetType;
-    const value = String(req.body?.value ?? '').trim();
-    if (!VALID_ASSET_TYPES.includes(assetType)) {
-      throw new ValidationError(`assetType must be one of: ${VALID_ASSET_TYPES.join(', ')}`);
-    }
-    if (!value) {
-      throw new ValidationError('Asset value is required.');
-    }
-    const asset = await addManualAsset(req.user.uid, assetType, value);
-    res.status(201).json({ asset });
+    await removeDomain(req.user.uid, req.params.domain);
+    res.status(204).end();
   } catch (err) {
     next(err);
   }

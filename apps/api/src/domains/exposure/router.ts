@@ -2,7 +2,7 @@ import { Router } from 'express';
 
 import requireAuth from '../../core/middleware/requireAuth';
 
-import { getSummary, listFindings, listAssets, startScan, createAsset } from './controller';
+import { getSummary, listFindings, listAssets, startScan, deleteDomain } from './controller';
 
 const router = Router();
 
@@ -10,7 +10,7 @@ const router = Router();
 router.get('/summary', requireAuth, getSummary);
 router.get('/findings', requireAuth, listFindings);
 router.get('/assets', requireAuth, listAssets);
-router.post('/assets', requireAuth, createAsset);
+router.delete('/domains/:domain', requireAuth, deleteDomain);
 router.post('/scan', requireAuth, startScan);
 
 export default router;

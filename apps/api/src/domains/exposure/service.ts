@@ -1,186 +1,67 @@
-import { promises as dns } from 'dns';
-
 import axios from 'axios';
+import { getDomain, parse } from 'tldts';
+import { domainToASCII } from 'url';
 
 import { decrypt } from '@servx/crypto';
-import { ValidationError } from '@servx/errors';
-import { HOSTING_PROVIDERS, HOSTING_DB_NAME_TO_KEY } from '@servx/config';
-import type { HostingProviderKey } from '@servx/config';
+import { AppError, ConflictError, ValidationError } from '@servx/errors';
+import { HOSTING_DB_NAME_TO_KEY } from '@servx/config';
 
 import { supabaseAdmin } from '../../utils/supabaseAdmin';
 import { auditEmitter } from '../operations/auditEmitter';
 
-// ─── Types ────────────────────────────────────────────────────────────────────
-
-export type ExposureSeverity = 'CRITICAL' | 'HIGH' | 'MEDIUM' | 'LOW' | 'INFO';
-export type ExposureCategory = 'network' | 'cloud_storage' | 'dns' | 'iam' | 'web_headers';
-export type ExposureAssetType = 'DOMAIN' | 'SUBDOMAIN' | 'IP' | 'BUCKET';
-
-export interface DiscoveredAsset {
-  asset_type: ExposureAssetType;
-  value: string;
-  source: string;
-  parent_domain?: string;
-  metadata?: Record<string, unknown>;
-}
-
-export interface Finding {
-  asset_value: string;
-  category: ExposureCategory;
-  severity: ExposureSeverity;
-  title: string;
-  description?: string;
-  remediation?: string;
-  dedupe_key: string;
-  metadata?: Record<string, unknown>;
-}
+import { discoverHosts, mapWithConcurrency, type Host } from './discovery';
+import { checkDomainDns, checkTakeover } from './dns';
+import { isPublicAddress } from './net';
+import { checkOwnServer, lookUpPorts } from './ports';
+import { computeExposureScore, type CheckedAsset, type ExposureScore } from './scoring';
+import type { CheckName, CheckResult, DiscoveredAsset, ExposureCategory, Finding } from './types';
+import { checkBucket, findBuckets, inspectWeb, type Bucket } from './web';
 
 const HTTP_TIMEOUT = 8000;
-const DNS_TIMEOUT = 5000;
-const SCAN_CONCURRENCY = 5;
-const SHODAN_API_KEY = process.env.SHODAN_API_KEY;
+const SCAN_CONCURRENCY = 10;
+// Keeps one scan to a couple of minutes and a few hundred requests
+const MAX_HOSTS = 60;
+const MAX_BUCKETS = 20;
+const SCANS_PER_HOUR = 20;
 
-/**
- * Races a promise against a timeout so a single slow/hanging DNS lookup
- * (Node's default DNS timeout can exceed 30s) cannot stall the whole scan.
- */
-function withTimeout<T>(promise: Promise<T>, ms: number, fallback: T): Promise<T> {
-  let timer: NodeJS.Timeout;
-  return Promise.race([
-    promise,
-    new Promise<T>((resolve) => {
-      timer = setTimeout(() => resolve(fallback), ms);
-    }),
-  ]).finally(() => clearTimeout(timer));
-}
-
-/**
- * Runs an async mapper over `items` with a bounded number of in-flight
- * requests at a time, to avoid opening dozens of concurrent outbound
- * connections when a user has many domains/IPs to scan.
- */
-async function mapWithConcurrency<T, R>(
-  items: T[],
-  limit: number,
-  mapper: (item: T) => Promise<R>
-): Promise<R[]> {
-  const results: R[] = new Array(items.length);
-  let index = 0;
-
-  async function worker(): Promise<void> {
-    while (index < items.length) {
-      const current = index++;
-      results[current] = await mapper(items[current]);
-    }
-  }
-
-  const workers = Array.from({ length: Math.min(limit, items.length) }, () => worker());
-  await Promise.all(workers);
-  return results;
-}
-
-// Weight each severity contributes to the deducted score.
-const SEVERITY_WEIGHT: Record<ExposureSeverity, number> = {
-  CRITICAL: 30,
-  HIGH: 18,
-  MEDIUM: 8,
-  LOW: 3,
-  INFO: 0,
+const CHECK_CATEGORY: Record<CheckName, ExposureCategory> = {
+  header: 'web_headers',
+  dns: 'dns',
+  takeover: 'dns',
+  bucket: 'cloud_storage',
+  port: 'network',
 };
-
-// Common subdomains probed during passive enumeration.
-const COMMON_SUBDOMAINS = [
-  'www', 'api', 'app', 'staging', 'dev', 'test', 'admin', 'mail',
-  'vpn', 'db', 'database', 'gateway', 'auth', 'dashboard', 'internal',
-];
-
-// Security headers we expect on a hardened endpoint.
-const REQUIRED_HEADERS: { header: string; label: string; severity: ExposureSeverity }[] = [
-  { header: 'strict-transport-security', label: 'Strict-Transport-Security (HSTS)', severity: 'HIGH' },
-  { header: 'content-security-policy', label: 'Content-Security-Policy (CSP)', severity: 'MEDIUM' },
-  { header: 'x-frame-options', label: 'X-Frame-Options', severity: 'MEDIUM' },
-  { header: 'x-content-type-options', label: 'X-Content-Type-Options', severity: 'LOW' },
-  { header: 'referrer-policy', label: 'Referrer-Policy', severity: 'LOW' },
-];
 
 // ─── Asset discovery ───────────────────────────────────────────────────────────
 
-/**
- * Enumerates DNS records and probes common subdomains for a root domain.
- * Uses only passive DNS resolution (no intrusive scanning).
- */
-export async function enumerateDns(domain: string): Promise<DiscoveredAsset[]> {
-  const assets: DiscoveredAsset[] = [];
-  const seen = new Set<string>();
-
-  const push = (asset: DiscoveredAsset) => {
-    const key = `${asset.asset_type}:${asset.value}`;
-    if (seen.has(key)) return;
-    seen.add(key);
-    assets.push(asset);
-  };
-
-  // Root domain A/AAAA
-  try {
-    const addresses = await withTimeout(dns.resolve(domain, 'A').catch(() => [] as string[]), DNS_TIMEOUT, [] as string[]);
-    push({ asset_type: 'DOMAIN', value: domain, source: 'dns', parent_domain: domain });
-    for (const ip of addresses) {
-      push({ asset_type: 'IP', value: ip, source: 'dns', parent_domain: domain, metadata: { record: 'A' } });
-    }
-  } catch (err: any) {
-    console.warn(`[Exposure] DNS resolve failed for ${domain}:`, err.message);
+/** The domain in the form DNS knows it, or an error the user can act on. */
+export function normalizeDomain(input: unknown): string {
+  const domain = domainToASCII(String(input ?? '').trim().toLowerCase().replace(/\.$/, ''));
+  const parsed = parse(domain, { allowPrivateDomains: true });
+  // The last part keeps out addresses, single words, and shared endings such as co.uk or github.io
+  if (!domain || parsed.hostname !== domain || parsed.isIp || !parsed.domain || !(parsed.isIcann || parsed.isPrivate)) {
+    throw new ValidationError('Enter a domain you own, such as "company.com".');
   }
-
-  // MX / TXT / NS records (informational surface)
-  const [mx, txt, ns, ipv6] = await Promise.all([
-    withTimeout(dns.resolveMx(domain).catch(() => []), DNS_TIMEOUT, []),
-    withTimeout(dns.resolveTxt(domain).catch(() => []), DNS_TIMEOUT, []),
-    withTimeout(dns.resolveNs(domain).catch(() => []), DNS_TIMEOUT, []),
-    withTimeout(dns.resolve6(domain).catch(() => []), DNS_TIMEOUT, []),
-  ]);
-  if (mx.length) push({ asset_type: 'DOMAIN', value: domain, source: 'dns', metadata: { mx } });
-
-  // Probe common subdomains (bounded concurrency + per-lookup timeout so a
-  // single hanging resolver request cannot stall discovery for minutes).
-  await mapWithConcurrency(COMMON_SUBDOMAINS, SCAN_CONCURRENCY, async (sub) => {
-    const fqdn = `${sub}.${domain}`;
-    try {
-      const addrs = await withTimeout(dns.resolve(fqdn, 'A'), DNS_TIMEOUT, [] as string[]);
-      if (addrs.length > 0) {
-        push({ asset_type: 'SUBDOMAIN', value: fqdn, source: 'dns', parent_domain: domain });
-        for (const ip of addrs) {
-          push({ asset_type: 'IP', value: ip, source: 'dns', parent_domain: domain, metadata: { subdomain: fqdn } });
-        }
-      }
-    } catch {
-      // NXDOMAIN — subdomain does not exist, skip silently
-    }
-  });
-
-  // No records at all: there is nothing to scan, and "no findings" would score a perfect 100
-  const resolved = assets.some((a) => a.asset_type === 'IP') || [mx, txt, ns, ipv6].some((r) => r.length > 0);
-  if (!resolved) {
-    throw new ValidationError(`No DNS records found for "${domain}". Check the spelling and try again.`);
-  }
-
-  return assets;
+  return domain;
 }
 
 /**
  * Discovers cloud-hosted assets by reusing the user's encrypted hosting_vault tokens.
  * Currently supports Vercel domains and DigitalOcean droplet IPs.
+ * `complete` is false when an account did not answer, so its servers must not be taken for deleted ones.
  */
-export async function discoverCloudAssets(userId: string): Promise<DiscoveredAsset[]> {
+export async function discoverCloudAssets(userId: string): Promise<{ assets: DiscoveredAsset[]; complete: boolean }> {
   const assets: DiscoveredAsset[] = [];
+  let complete = true;
 
   const { data: connections, error } = await supabaseAdmin
     .from('hosting_vault')
     .select('id, provider, encrypted_config, iv')
     .eq('user_id', userId);
 
-  if (error || !connections?.length) return assets;
+  if (error) return { assets, complete: false };
 
-  for (const conn of connections) {
+  for (const conn of connections ?? []) {
     try {
       let rawConfig = conn.encrypted_config;
       if (conn.iv && conn.iv !== '') {
@@ -193,23 +74,19 @@ export async function discoverCloudAssets(userId: string): Promise<DiscoveredAss
       const providerKey = HOSTING_DB_NAME_TO_KEY[String(conn.provider)];
 
       if (providerKey === 'vercel') {
-        const res = await axios
-          .get('https://api.vercel.com/v5/domains?limit=50', {
-            headers: { Authorization: `Bearer ${token}` },
-            timeout: HTTP_TIMEOUT,
-          })
-          .catch(() => null);
-        for (const d of res?.data?.domains ?? []) {
+        const res = await axios.get('https://api.vercel.com/v5/domains?limit=50', {
+          headers: { Authorization: `Bearer ${token}` },
+          timeout: HTTP_TIMEOUT,
+        });
+        for (const d of res.data?.domains ?? []) {
           if (d?.name) assets.push({ asset_type: 'DOMAIN', value: d.name, source: 'vercel', parent_domain: d.name });
         }
       } else if (providerKey === 'digitalocean') {
-        const res = await axios
-          .get('https://api.digitalocean.com/v2/droplets?per_page=100', {
-            headers: { Authorization: `Bearer ${token}` },
-            timeout: HTTP_TIMEOUT,
-          })
-          .catch(() => null);
-        for (const droplet of res?.data?.droplets ?? []) {
+        const res = await axios.get('https://api.digitalocean.com/v2/droplets?per_page=100', {
+          headers: { Authorization: `Bearer ${token}` },
+          timeout: HTTP_TIMEOUT,
+        });
+        for (const droplet of res.data?.droplets ?? []) {
           const v4 = droplet?.networks?.v4 ?? [];
           for (const net of v4) {
             if (net?.type === 'public' && net?.ip_address) {
@@ -224,150 +101,26 @@ export async function discoverCloudAssets(userId: string): Promise<DiscoveredAss
         }
       }
     } catch (err: any) {
+      complete = false;
       console.warn(`[Exposure] Cloud discovery failed for connection ${conn.id}:`, err.message);
     }
   }
 
-  return assets;
-}
-
-// ─── Passive scanning ───────────────────────────────────────────────────────────
-
-/**
- * Checks a domain/subdomain for missing security headers (free, no API key).
- * Returns null when the host could not be reached, which is not the same as "nothing wrong".
- */
-export async function checkSecurityHeaders(host: string): Promise<Finding[] | null> {
-  const findings: Finding[] = [];
-  const url = host.startsWith('http') ? host : `https://${host}`;
-
-  const headers: Record<string, string> = {};
-  try {
-    const res = await fetch(url, { method: 'GET', redirect: 'follow', signal: AbortSignal.timeout(HTTP_TIMEOUT) });
-    res.headers.forEach((value, key) => {
-      headers[key.toLowerCase()] = value;
-    });
-  } catch (err: any) {
-    console.warn(`[Exposure] Header check failed for ${url}:`, err.message);
-    return null;
-  }
-
-  for (const { header, label, severity } of REQUIRED_HEADERS) {
-    if (!headers[header]) {
-      findings.push({
-        asset_value: host,
-        category: 'web_headers',
-        severity,
-        title: `Missing ${label} header`,
-        description: `${host} does not return the ${label} response header, weakening browser-side protections.`,
-        remediation: `Add the ${label} header at the edge (hosting provider config or reverse proxy).`,
-        dedupe_key: `header:${host}:${header}`,
-      });
-    }
-  }
-
-  return findings;
-}
-
-/**
- * Queries the Shodan REST API for open ports on an IP.
- * Requires SHODAN_API_KEY. Returns null when the lookup did not run or failed.
- */
-export async function scanPortsShodan(ip: string): Promise<Finding[] | null> {
-  if (!SHODAN_API_KEY) return null;
-
-  const findings: Finding[] = [];
-  try {
-    const res = await axios.get(`https://api.shodan.io/shodan/host/${ip}`, {
-      params: { key: SHODAN_API_KEY },
-      timeout: HTTP_TIMEOUT,
-    });
-
-    const ports: number[] = res.data?.ports ?? [];
-    const services: any[] = res.data?.data ?? [];
-
-    for (const port of ports) {
-      const svc = services.find((s) => s.port === port);
-      const product = svc?.product || svc?._shodan?.module || 'service';
-      const sensitive = SENSITIVE_PORTS[port];
-      findings.push({
-        asset_value: ip,
-        category: 'network',
-        severity: sensitive ? 'CRITICAL' : 'MEDIUM',
-        title: sensitive
-          ? `Port ${port} (${sensitive}) exposed to 0.0.0.0/0`
-          : `Open port ${port} (${product})`,
-        description: `Shodan reports port ${port} publicly reachable on ${ip}.`,
-        remediation: sensitive
-          ? `Restrict port ${port} to a private network / VPC or firewall it to trusted IPs.`
-          : `Confirm port ${port} must be public; otherwise firewall it.`,
-        dedupe_key: `port:${ip}:${port}`,
-        metadata: { product },
-      });
-    }
-  } catch (err: any) {
-    // 404 => host not in Shodan (no data); anything else is a soft failure
-    if (err.response?.status !== 404) {
-      console.warn(`[Exposure] Shodan lookup failed for ${ip}:`, err.message);
-      return null;
-    }
-  }
-
-  return findings;
-}
-
-const SENSITIVE_PORTS: Record<number, string> = {
-  22: 'SSH',
-  23: 'Telnet',
-  3306: 'MySQL',
-  5432: 'PostgreSQL',
-  6379: 'Redis',
-  27017: 'MongoDB',
-  9200: 'Elasticsearch',
-  5900: 'VNC',
-  3389: 'RDP',
-};
-
-// ─── Scoring ─────────────────────────────────────────────────────────────────
-
-export interface ExposureScore {
-  score: number;
-  grade: string;
-  status: string;
-  breakdown: Record<ExposureCategory, number>;
-}
-
-/**
- * Computes a 0-100 exposure score, letter grade, and per-category health (higher = safer).
- */
-export function computeExposureScore(findings: Finding[]): ExposureScore {
-  const categories: ExposureCategory[] = ['network', 'cloud_storage', 'dns', 'iam', 'web_headers'];
-  const breakdown: Record<ExposureCategory, number> = {
-    network: 100, cloud_storage: 100, dns: 100, iam: 100, web_headers: 100,
-  };
-
-  let totalPenalty = 0;
-  for (const f of findings) {
-    if (f.severity === 'INFO') continue;
-    const weight = SEVERITY_WEIGHT[f.severity];
-    totalPenalty += weight;
-    // The scanner service can store categories this score has no bar for
-    if (f.category in breakdown) breakdown[f.category] = Math.max(0, breakdown[f.category] - weight);
-  }
-
-  const score = Math.max(0, Math.min(100, 100 - totalPenalty));
-  const grade = score >= 90 ? 'A' : score >= 80 ? 'B' : score >= 70 ? 'C' : score >= 55 ? 'D' : 'F';
-  const status =
-    score >= 90 ? 'Secure' : score >= 70 ? 'Elevated Risk' : score >= 55 ? 'High Risk' : 'Critical Exposure';
-
-  categories.forEach((c) => { breakdown[c] = Math.round(breakdown[c]); });
-  return { score, grade, status, breakdown };
+  return { assets, complete };
 }
 
 // ─── Persistence ─────────────────────────────────────────────────────────────
 
+/** Long lists go in parts: they travel in the address of the request, which has a maximum length. */
+async function inParts<T>(items: T[], run: (part: T[]) => PromiseLike<{ error: unknown }>): Promise<void> {
+  for (let i = 0; i < items.length; i += 100) {
+    const { error } = await run(items.slice(i, i + 100));
+    if (error) throw error;
+  }
+}
+
 async function persistAssets(userId: string, assets: DiscoveredAsset[]): Promise<void> {
-  if (!assets.length) return;
+  const now = new Date().toISOString();
   const rows = assets.map((a) => ({
     user_id: userId,
     asset_type: a.asset_type,
@@ -375,16 +128,12 @@ async function persistAssets(userId: string, assets: DiscoveredAsset[]): Promise
     source: a.source,
     parent_domain: a.parent_domain ?? null,
     metadata: a.metadata ?? {},
-    last_scanned_at: new Date().toISOString(),
+    last_scanned_at: now,
   }));
-  const { error } = await supabaseAdmin
-    .from('exposure_assets')
-    .upsert(rows, { onConflict: 'user_id,asset_type,value' });
-  if (error) console.error('[Exposure] Failed to persist assets:', error.message);
+  await inParts(rows, (part) => supabaseAdmin.from('exposure_assets').upsert(part, { onConflict: 'user_id,asset_type,value' }));
 }
 
-async function persistFindings(userId: string, findings: Finding[]): Promise<number> {
-  if (!findings.length) return 0;
+async function persistFindings(userId: string, findings: Finding[]): Promise<void> {
   const rows = findings.map((f) => ({
     user_id: userId,
     asset_value: f.asset_value,
@@ -397,96 +146,176 @@ async function persistFindings(userId: string, findings: Finding[]): Promise<num
     metadata: f.metadata ?? {},
     resolved: false,
   }));
-  const { data, error } = await supabaseAdmin
-    .from('exposure_findings')
-    .upsert(rows, { onConflict: 'user_id,dedupe_key' })
-    .select('id');
-  if (error) {
-    console.error('[Exposure] Failed to persist findings:', error.message);
-    return 0;
-  }
-  return data?.length ?? 0;
+  await inParts(rows, (part) => supabaseAdmin.from('exposure_findings').upsert(part, { onConflict: 'user_id,dedupe_key' }));
 }
 
 /**
- * Marks findings as resolved when their target was checked again and the problem is gone.
- * Targets whose check failed must not be passed in: "could not check" is not "fixed".
+ * Marks findings as resolved when their target was checked again and the problem is gone, or the target itself is.
+ * A check that could not run leaves its findings open: "could not check" is not "fixed".
  */
-async function resolveFixedFindings(
-  userId: string,
-  keyPrefix: 'header' | 'port',
-  targets: string[],
-  results: (Finding[] | null)[]
-): Promise<void> {
-  const checked = targets.filter((_, i) => results[i] !== null);
-  if (!checked.length) return;
+async function resolveFixedFindings(userId: string, results: CheckResult[], gone: string[]): Promise<void> {
+  const checked = new Set(results.filter((r) => r.findings).map((r) => `${r.check}:${r.target}`));
+  const stillThere = new Set(results.flatMap((r) => r.findings ?? []).map((f) => f.dedupe_key));
+  const goneNames = new Set(gone);
+  const targets = [...new Set([...results.map((r) => r.target), ...gone])];
+  const fixed: string[] = [];
 
-  const { data: open, error } = await supabaseAdmin
-    .from('exposure_findings')
-    .select('id, dedupe_key')
-    .eq('user_id', userId)
-    .eq('resolved', false)
-    .like('dedupe_key', `${keyPrefix}:%`)
-    .in('asset_value', checked);
-  if (error) {
-    console.error('[Exposure] Failed to read open findings:', error.message);
-    return;
-  }
-
-  const stillThere = new Set(results.flatMap((r) => r ?? []).map((f) => f.dedupe_key));
-  const fixed = (open || []).filter((f: any) => !stillThere.has(f.dedupe_key)).map((f: any) => f.id);
-  if (!fixed.length) return;
-
-  const { error: updateError } = await supabaseAdmin
-    .from('exposure_findings')
-    .update({ resolved: true })
-    .eq('user_id', userId)
-    .in('id', fixed);
-  if (updateError) console.error('[Exposure] Failed to resolve fixed findings:', updateError.message);
+  await inParts(targets, async (part) => {
+    const { data, error } = await supabaseAdmin
+      .from('exposure_findings')
+      .select('id, dedupe_key, asset_value')
+      .eq('user_id', userId)
+      .eq('resolved', false)
+      .in('asset_value', part);
+    for (const f of data ?? []) {
+      const wasChecked = checked.has(`${String(f.dedupe_key).split(':')[0]}:${f.asset_value}`);
+      if (goneNames.has(f.asset_value) || (wasChecked && !stillThere.has(f.dedupe_key))) fixed.push(f.id);
+    }
+    return { error };
+  });
+  await inParts(fixed, (part) =>
+    supabaseAdmin.from('exposure_findings').update({ resolved: true }).eq('user_id', userId).in('id', part));
 }
 
 // ─── Orchestration ─────────────────────────────────────────────────────────────
 
 export interface ScanResult {
-  assets: number;
+  domain: string;
+  /** Hosts that were looked at, and how many of them answered. */
+  hosts: number;
+  reachable: number;
+  /** Hosts found but left out, because one scan looks at 60 at most. */
+  skipped: number;
   findings: number;
   score: ExposureScore;
 }
 
-/**
- * Runs a full perimeter scan for a user against a root domain:
- * DNS enumeration + cloud discovery -> header checks + Shodan port scan -> persist + score.
- */
-export async function runScan(userId: string, userEmail: string, domain: string): Promise<ScanResult> {
+// shortcut: kept in memory, which is right for one API server; with several, move both to Redis.
+const running = new Map<string, string>();
+const recent = new Map<string, number[]>();
+
+/** One scan at a time, and a limit per hour: every scan sends requests to servers on the internet. */
+function claimScan(userId: string, domain: string): void {
+  const active = running.get(userId);
+  if (active) throw new ConflictError(`A scan of ${active} is still running. Wait until it has finished.`);
+  const hourAgo = Date.now() - 3_600_000;
+  const starts = (recent.get(userId) ?? []).filter((t) => t > hourAgo);
+  if (starts.length >= SCANS_PER_HOUR) {
+    throw new AppError(`You can run ${SCANS_PER_HOUR} scans an hour. Try again later.`, 429, 'SCAN_LIMIT');
+  }
+  recent.set(userId, [...starts, Date.now()]);
+  running.set(userId, domain);
+}
+
+/** Everything about one host: its web page, whether its name can be taken over, and the buckets it uses. */
+async function scanHost({ name, answer }: Host) {
+  const web = await inspectWeb(name);
+  const results: CheckResult[] = [
+    { check: 'header', target: name, findings: web?.findings ?? null },
+    { check: 'takeover', target: name, findings: checkTakeover(name, answer, web?.page ?? null) },
+  ];
+  return { results, buckets: findBuckets(`${answer.aliases.join(' ')} ${web?.page.body ?? ''}`), answered: Boolean(web) };
+}
+
+/** Finds what a domain shows to the internet, checks it, and stores what is wrong. */
+export async function runScan(userId: string, userEmail: string, input: string): Promise<ScanResult> {
+  const domain = normalizeDomain(input);
+  claimScan(userId, domain);
+  try {
+    return await scan(userId, userEmail, domain);
+  } finally {
+    running.delete(userId);
+  }
+}
+
+async function scan(userId: string, userEmail: string, domain: string): Promise<ScanResult> {
   console.log(`[Exposure] Scan started for ${userId} on ${domain}`);
   auditEmitter.log(userEmail, 'security', `🛰️ Exposure scan started for ${domain}`);
 
-  // Phase 2: discovery
-  const [dnsAssets, cloudAssets] = await Promise.all([
-    enumerateDns(domain),
+  const { data: earlier, error } = await supabaseAdmin
+    .from('exposure_assets')
+    .select('asset_type, value, source, parent_domain, metadata')
+    .eq('user_id', userId);
+  if (error) throw error;
+  const earlierHere = (type: string): any[] =>
+    (earlier ?? []).filter((a: any) => a.asset_type === type && a.parent_domain === domain && a.source !== 'digitalocean');
+
+  const [found, cloud] = await Promise.all([
+    discoverHosts(domain, earlierHere('SUBDOMAIN').map((a) => a.value)),
     discoverCloudAssets(userId),
   ]);
-  // A domain on Vercel shows up in both lists, and Postgres rejects an upsert that hits the same row twice
-  const assets = [...new Map([...cloudAssets, ...dnsAssets].map((a) => [`${a.asset_type}:${a.value}`, a])).values()];
-  await persistAssets(userId, assets);
+  if (found.hosts[0].answer.missing) {
+    throw new ValidationError(`"${domain}" does not exist. Check the spelling and try again.`);
+  }
 
-  // Phase 3: passive scanning
-  const hostTargets = assets
-    .filter((a) => a.asset_type === 'DOMAIN' || a.asset_type === 'SUBDOMAIN')
-    .map((a) => a.value);
-  const ipTargets = assets.filter((a) => a.asset_type === 'IP').map((a) => a.value);
+  const hosts = found.hosts.slice(0, MAX_HOSTS);
+  const cloudIps = new Set(cloud.assets.filter((a) => a.asset_type === 'IP').map((a) => a.value));
+  const ips = [...new Set([...cloudIps, ...hosts.flatMap((h) => h.answer.records)])].filter(isPublicAddress);
+  const shodanKey = process.env.SHODAN_API_KEY;
 
-  // Bounded concurrency prevents opening dozens of simultaneous outbound
-  // connections when a user has many domains/IPs registered.
-  const headerResults = await mapWithConcurrency(hostTargets, SCAN_CONCURRENCY, (h) => checkSecurityHeaders(h));
-  const portResults = await mapWithConcurrency(ipTargets, SCAN_CONCURRENCY, (ip) => scanPortsShodan(ip));
-  const findings = [...headerResults, ...portResults].flatMap((r) => r ?? []);
+  const [scanned, dnsFindings, portResults] = await Promise.all([
+    mapWithConcurrency(hosts, SCAN_CONCURRENCY, scanHost),
+    checkDomainDns(domain).catch((err) => {
+      console.warn('[Exposure] DNS check skipped:', err.message);
+      return null;
+    }),
+    mapWithConcurrency(ips, 3, async (ip): Promise<CheckResult> => ({
+      check: 'port',
+      target: ip,
+      findings: cloudIps.has(ip) ? await checkOwnServer(ip) : shodanKey ? await lookUpPorts(ip, shodanKey) : null,
+    })),
+  ]);
+  // Buckets seen before are asked again even when no page names them any more: they may still be open
+  const known: Bucket[] = earlierHere('BUCKET')
+    .filter((a) => a.metadata?.listUrl)
+    .map((a) => ({ name: a.value, listUrl: a.metadata.listUrl }));
+  const buckets = [...new Map([...known, ...scanned.flatMap((s) => s.buckets)].map((b) => [b.name, b])).values()].slice(0, MAX_BUCKETS);
+  const bucketResults = await mapWithConcurrency(buckets, 5, async (bucket): Promise<CheckResult> => ({
+    check: 'bucket',
+    target: bucket.name,
+    findings: await checkBucket(bucket),
+  }));
+  const results: CheckResult[] = [
+    ...scanned.flatMap((s) => s.results),
+    { check: 'dns', target: domain, findings: dnsFindings },
+    ...portResults,
+    ...bucketResults,
+  ];
 
-  const newFindings = await persistFindings(userId, findings);
-  await resolveFixedFindings(userId, 'header', hostTargets, headerResults);
-  await resolveFixedFindings(userId, 'port', ipTargets, portResults);
-  const score = computeExposureScore(findings);
+  // Stored with the asset, so that only what was looked at counts as healthy
+  const checksOf = (value: string) => [
+    ...new Set(results.filter((r) => r.target === value && r.findings).map((r) => CHECK_CATEGORY[r.check])),
+  ];
+  const assets: DiscoveredAsset[] = [
+    ...hosts.map(({ name }): DiscoveredAsset => ({
+      asset_type: name === domain ? 'DOMAIN' : 'SUBDOMAIN', value: name, source: 'dns', parent_domain: domain,
+    })),
+    ...ips.filter((ip) => !cloudIps.has(ip)).map((ip): DiscoveredAsset => ({
+      asset_type: 'IP', value: ip, source: 'dns', parent_domain: domain,
+    })),
+    ...buckets.map(({ name, listUrl }): DiscoveredAsset => ({
+      asset_type: 'BUCKET', value: name, source: 'web', parent_domain: domain, metadata: { listUrl },
+    })),
+    ...cloud.assets.filter((a) => a.asset_type === 'IP'),
+  ].map((a) => ({ ...a, metadata: { ...a.metadata, checks: checksOf(a.value) } }));
 
+  // Domains in the hosting account that were never scanned: listed, so that they can be chosen
+  const listed = new Set([domain, ...(earlier ?? []).map((a: any) => a.value)]);
+  const offered = cloud.assets.filter((a) => a.asset_type === 'DOMAIN' && !listed.has(a.value));
+  // Addresses that no name and no server of the user leads to any more
+  const goneIps = [
+    ...earlierHere('IP'),
+    ...(cloud.complete ? (earlier ?? []).filter((a: any) => a.source === 'digitalocean') : []),
+  ].map((a) => a.value).filter((ip) => !ips.includes(ip));
+
+  const findings = results.flatMap((r) => r.findings ?? []);
+  await persistAssets(userId, [...assets, ...offered]);
+  await persistFindings(userId, findings);
+  await resolveFixedFindings(userId, results, [...found.gone, ...goneIps]);
+  await inParts([...found.gone, ...goneIps], (part) =>
+    supabaseAdmin.from('exposure_assets').delete().eq('user_id', userId).in('value', part));
+
+  const score = computeExposureScore(findings, assets.map(toChecked));
   auditEmitter.log(
     userEmail,
     'security',
@@ -494,25 +323,37 @@ export async function runScan(userId: string, userEmail: string, domain: string)
   );
   console.log(`[Exposure] Scan complete for ${domain}: ${assets.length} assets, ${findings.length} findings`);
 
-  return { assets: assets.length, findings: newFindings, score };
+  return {
+    domain,
+    hosts: hosts.length,
+    reachable: scanned.filter((s) => s.answered).length,
+    skipped: found.hosts.length - hosts.length,
+    findings: findings.length,
+    score,
+  };
 }
 
-/**
- * Returns the aggregated exposure summary (score + counts) for the dashboard overview cards.
- */
+// ─── Reading ─────────────────────────────────────────────────────────────────
+
+const toChecked = (asset: { value: string; metadata?: any }): CheckedAsset => ({
+  value: asset.value,
+  checks: asset.metadata?.checks ?? [],
+});
+
 function countBy(findings: Finding[], key: 'severity' | 'category'): Record<string, number> {
   const counts: Record<string, number> = {};
   for (const finding of findings) counts[finding[key]] = (counts[finding[key]] || 0) + 1;
   return counts;
 }
 
+/** Returns the aggregated exposure summary (score + counts) for the dashboard overview cards. */
 export async function getExposureSummary(userId: string) {
   const [
     { data: assets, error: assetsError },
     { data: findings, error: findingsError },
     { data: resolved, count: resolvedFindings, error: resolvedError },
   ] = await Promise.all([
-    supabaseAdmin.from('exposure_assets').select('asset_type').eq('user_id', userId),
+    supabaseAdmin.from('exposure_assets').select('asset_type, value, metadata').eq('user_id', userId),
     supabaseAdmin.from('exposure_findings').select('*').eq('user_id', userId).eq('resolved', false),
     supabaseAdmin
       .from('exposure_findings')
@@ -533,8 +374,9 @@ export async function getExposureSummary(userId: string) {
     dedupe_key: f.dedupe_key,
   }));
 
-  const score = computeExposureScore(findingsList);
   const assetList = assets || [];
+  const checkedAssets = assetList.map(toChecked);
+  const score = computeExposureScore(findingsList, checkedAssets);
 
   const criticalFindings = (findings || []).filter(
     (f: any) => f.severity === 'CRITICAL' || f.severity === 'HIGH'
@@ -555,11 +397,10 @@ export async function getExposureSummary(userId: string) {
       byCategory: countBy(findingsList, 'category'),
     },
     resolvedFindings: resolvedFindings ?? 0,
-    // Scans only look at web headers and, with a Shodan key, open ports. Every other category
-    // scores 100 because nothing looked, so the UI must not show it as healthy.
-    checkedCategories: [
-      ...new Set([...(SHODAN_API_KEY ? ['network'] : []), 'web_headers', ...findingsList.map((f) => f.category)]),
-    ],
+    // A category nothing looked at scores 100, so the UI must not show it as healthy
+    checkedCategories: [...new Set([...checkedAssets.flatMap((a) => a.checks), ...findingsList.map((f) => f.category)])],
+    /** The domain being scanned right now, so the page still says so after a reload. */
+    scanning: running.get(userId) ?? null,
     // shortcut: one open/close pair per finding, so a finding that came back loses its earlier gap;
     // add a score snapshot table if exact history is needed.
     history: [
@@ -577,7 +418,7 @@ export async function getFindings(userId: string, category?: string) {
     .eq('resolved', false)
     .order('severity', { ascending: true })
     .order('created_at', { ascending: false })
-    .limit(100);
+    .limit(1000);
 
   if (category && category !== 'all') {
     if (category === 'open_ports') query = query.eq('category', 'network');
@@ -603,15 +444,23 @@ export async function getAssets(userId: string) {
   return data || [];
 }
 
-export async function addManualAsset(userId: string, assetType: ExposureAssetType, value: string) {
+/** Stops watching a domain: its hosts and everything found on them. */
+export async function removeDomain(userId: string, input: string): Promise<void> {
+  const domain = normalizeDomain(input);
+  if (running.get(userId) === domain) throw new ConflictError(`Wait until the scan of ${domain} has finished.`);
   const { data, error } = await supabaseAdmin
     .from('exposure_assets')
-    .upsert(
-      { user_id: userId, asset_type: assetType, value, source: 'manual', metadata: {} },
-      { onConflict: 'user_id,asset_type,value' }
-    )
-    .select()
-    .single();
+    .select('value')
+    .eq('user_id', userId)
+    .eq('parent_domain', domain);
   if (error) throw error;
-  return data;
+  // Findings first: if the second step fails, the domain is still listed and can be removed again
+  await inParts([...new Set([domain, ...(data ?? []).map((a: any) => a.value)])], (part) =>
+    supabaseAdmin.from('exposure_findings').delete().eq('user_id', userId).in('asset_value', part));
+  const { error: removeError } = await supabaseAdmin
+    .from('exposure_assets')
+    .delete()
+    .eq('user_id', userId)
+    .eq('parent_domain', domain);
+  if (removeError) throw removeError;
 }

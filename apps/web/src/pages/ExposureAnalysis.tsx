@@ -21,6 +21,7 @@ import {
   Cloud,
   ChevronDown,
   Lock,
+  X,
   KeyRound,
   Wallet,
   RefreshCw,
@@ -41,7 +42,17 @@ interface ExposureSummary {
   criticalFindings: number;
   openFindings: { total: number; bySeverity: Partial<Record<ExposureSeverity, number>> };
   checkedCategories: ExposureCategory[];
+  /** The domain a scan is running on right now. */
+  scanning?: string | null;
   history: FindingSpan[];
+}
+
+/** Real shape returned by POST /api/exposure/scan */
+interface ScanResult {
+  hosts: number;
+  reachable: number;
+  skipped: number;
+  findings: number;
 }
 
 /** Real shape returned by GET /api/exposure/findings (rows of exposure_findings) */
@@ -68,10 +79,10 @@ const RANGE_MS: Record<TimeRange, number> = {
 };
 const TIME_RANGES = Object.keys(RANGE_MS) as TimeRange[];
 
-// Mirrors the server-side SEVERITY_WEIGHT scale in apps/api/.../exposure/service.ts
+// Mirrors the server-side SEVERITY_WEIGHT scale in apps/api/.../exposure/scoring.ts
 // so the "Score Impact" column reflects the same weights actually used to compute the score.
 const SEVERITY_WEIGHT: Record<ExposureSeverity, number> = {
-  CRITICAL: 30, HIGH: 18, MEDIUM: 8, LOW: 3, INFO: 0,
+  CRITICAL: 40, HIGH: 20, MEDIUM: 10, LOW: 5, INFO: 0,
 };
 
 const CATEGORY_ICON: Record<ExposureCategory, React.ElementType> = {
@@ -85,7 +96,7 @@ const CATEGORY_ICON: Record<ExposureCategory, React.ElementType> = {
 const CATEGORY_LABEL: Record<ExposureCategory, string> = {
   network: 'Network',
   cloud_storage: 'Cloud Storage',
-  dns: 'DNS',
+  dns: 'DNS & email',
   iam: 'IAM',
   web_headers: 'Web Headers',
 };
@@ -116,7 +127,7 @@ const STATUS_STYLES: Record<AssetStatus, { tone: 'redline' | 'hold' | 'note'; la
 const FILTERS: ('all' | AssetStatus)[] = ['all', 'critical', 'warning', 'info'];
 const TOP_N = 8;
 
-const weightTone = (weight: number) => (weight >= 18 ? 'text-redline' : weight >= 8 ? 'text-hold' : 'text-approved');
+const weightTone = (weight: number) => (weight >= 20 ? 'text-redline' : weight >= 10 ? 'text-hold' : 'text-approved');
 
 // ─── Open findings over time ─────────────────────────────────────────────────
 
@@ -210,7 +221,7 @@ const ExposureAnalysis = () => {
   const [summary, setSummary] = useState<ExposureSummary | null>(null);
   const [findings, setFindings] = useState<FindingRow[]>([]);
   const [loading, setLoading] = useState(true);
-  const [scanning, setScanning] = useState(false);
+  const [startingScan, setStartingScan] = useState(false);
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
 
@@ -243,16 +254,43 @@ const ExposureAnalysis = () => {
     return () => clearInterval(interval);
   }, [fetchLiveData]);
 
+  // Also true when the scan was started before a reload or in another tab
+  const scanning = startingScan || Boolean(summary?.scanning);
+
+  // A scan started elsewhere has no answer to wait for here, so ask more often until it is done
+  useEffect(() => {
+    if (startingScan || !summary?.scanning) return;
+    const timer = setTimeout(() => fetchLiveData(true), 5000);
+    return () => clearTimeout(timer);
+  }, [startingScan, summary, fetchLiveData]);
+
   const handleRunScan = async () => {
-    setScanning(true);
+    setStartingScan(true);
     try {
-      await apiClient.post('/exposure/scan', { domain: selectedTarget });
+      const { data } = await apiClient.post<ScanResult>('/exposure/scan', { domain: selectedTarget });
       await fetchLiveData(true);
+      const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+      toast.success(`Scan of ${selectedTarget} finished`, {
+        description:
+          `${plural(data.hosts, 'host')} found, ${data.reachable} answered, ${plural(data.findings, 'finding')}.` +
+          (data.skipped ? ` ${data.skipped} more were not checked.` : ''),
+      });
     } catch (err: any) {
       console.error('[ExposureAnalysis] Scan failed:', err);
       toast.error(err.response?.data?.message || 'Scan failed. Please try again.');
     } finally {
-      setScanning(false);
+      setStartingScan(false);
+    }
+  };
+
+  const handleRemoveDomain = async (domain: string) => {
+    if (!window.confirm(`Stop watching ${domain}? Its findings are deleted.`)) return;
+    try {
+      await apiClient.delete(`/exposure/domains/${encodeURIComponent(domain)}`);
+      setSelectedTarget((current) => (current === domain ? '' : current));
+      await fetchLiveData(true);
+    } catch (err: any) {
+      toast.error(err.response?.data?.message || `Could not remove ${domain}. Please try again.`);
     }
   };
 
@@ -288,7 +326,7 @@ const ExposureAnalysis = () => {
   );
   const visibleFindings = showAll ? filtered : filtered.slice(0, TOP_N);
 
-  const healthRows = (['network', 'cloud_storage', 'web_headers'] as ExposureCategory[]).map((cat) => {
+  const healthRows = (['web_headers', 'dns', 'cloud_storage', 'network'] as ExposureCategory[]).map((cat) => {
     const val = summary?.score.breakdown[cat] ?? 0;
     const checked = Boolean(scanned && summary?.checkedCategories.includes(cat));
     const tone = val >= 80 ? 'approved' : val >= 50 ? 'hold' : 'redline';
@@ -402,7 +440,7 @@ const ExposureAnalysis = () => {
           </Panel>
 
           <div className="space-y-5">
-            <Panel title="Manual scan" description="Checks web headers, and open ports when a Shodan key is set.">
+            <Panel title="Manual scan" description="Checks web pages, certificates, DNS, email protection and storage buckets.">
               <div className="space-y-3">
                 <div>
                   <Caps>Target</Caps>
@@ -422,21 +460,30 @@ const ExposureAnalysis = () => {
                           <p className="px-2 py-2 text-[13px] text-muted-foreground">No monitored domains yet. Add one below.</p>
                         )}
                         {domains.map((domain) => (
-                          <button
-                            key={domain}
-                            type="button"
-                            aria-current={domain === selectedTarget || undefined}
-                            onClick={() => {
-                              setSelectedTarget(domain);
-                              setTargetOpen(false);
-                            }}
-                            className={cn(
-                              'block w-full truncate rounded-sm px-2 py-1.5 text-left font-mono text-[12px] transition-colors duration-150 hover:bg-accent',
-                              domain === selectedTarget && 'bg-accent',
-                            )}
-                          >
-                            {domain}
-                          </button>
+                          <div key={domain} className="flex items-center gap-1">
+                            <button
+                              type="button"
+                              aria-current={domain === selectedTarget || undefined}
+                              onClick={() => {
+                                setSelectedTarget(domain);
+                                setTargetOpen(false);
+                              }}
+                              className={cn(
+                                'block min-w-0 flex-1 truncate rounded-sm px-2 py-1.5 text-left font-mono text-[12px] transition-colors duration-150 hover:bg-accent',
+                                domain === selectedTarget && 'bg-accent',
+                              )}
+                            >
+                              {domain}
+                            </button>
+                            <button
+                              type="button"
+                              aria-label={`Stop watching ${domain}`}
+                              onClick={() => handleRemoveDomain(domain)}
+                              className="grid h-7 w-7 shrink-0 place-items-center rounded-sm text-muted-foreground transition-colors duration-150 hover:bg-accent hover:text-foreground"
+                            >
+                              <X className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
                         ))}
                       </div>
                       <form onSubmit={handleAddDomain} className="mt-1.5 flex gap-1.5 border-t pt-1.5">
@@ -499,7 +546,7 @@ const ExposureAnalysis = () => {
         {/* ─── Exposed assets: ruled schedule ────────────────────────────── */}
         <Panel
           title="Top exposed assets"
-          description="Open findings, worst first. Score impact is what each one takes off the score."
+          description="Open findings, worst first. Score impact is what each one takes off the score of its asset."
           bodyClassName="p-0"
         >
           <Tabs
