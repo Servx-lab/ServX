@@ -466,7 +466,7 @@ const ExposureAnalysis = () => {
             {/* Category health (live, from the real score breakdown) */}
             <Panel
               title="Attack surface health"
-              description={scanned ? `${summary?.score.score}% overall` : 'Not scanned yet'}
+              description={scanned ? `${summary?.score.score}% overall` : summary ? 'Not scanned yet' : loadFailed ? 'Could not load.' : 'Loading…'}
               bodyClassName="p-0"
             >
               <ul>

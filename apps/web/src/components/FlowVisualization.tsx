@@ -36,7 +36,8 @@ const line = "hsl(var(--line-strong))";
 const FlowVisualization = () => {
   const [hovered, setHovered] = useState<string | null>(null);
   const reduce = useReducedMotion();
-  const { data } = useExposureSummary();
+  const { data, isError } = useExposureSummary();
+  const noScore = data ? "Not scanned yet" : isError ? "Could not load" : "Loading";
   const scanned = Boolean(data?.assets.total);
   const open = scanned ? data!.openFindings : undefined;
   const checked = new Set(data?.checkedCategories ?? []);
@@ -47,7 +48,7 @@ const FlowVisualization = () => {
     reduce ? {} : { initial: { pathLength: 0 }, animate: { pathLength: 1 }, transition: { duration: 0.9, delay: 0.1 + i * 0.06, ease: [0.16, 1, 0.3, 1] as const } };
 
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="h-full w-full" role="img" aria-label={open ? `${open.total} open findings across scanned categories` : "Nothing scanned yet"}>
+    <svg viewBox={`0 0 ${W} ${H}`} className="h-full w-full" role="img" aria-label={open ? `${open.total} open findings across scanned categories` : noScore}>
       {/* Source terminals and their routes into the junction */}
       {allSources.map((s, i) => {
         const y = srcY(i);
@@ -84,7 +85,7 @@ const FlowVisualization = () => {
         {open ? open.total : "–"}
       </text>
       <text x={CX} y={CY + 36} textAnchor="middle" fontSize={12} letterSpacing="0.08em" fill={muted} fontFamily="Martian Mono Variable, monospace">
-        {open ? "OPEN FINDINGS" : "NOT SCANNED YET"}
+        {open ? "OPEN FINDINGS" : noScore.toUpperCase()}
       </text>
 
       {/* Severity buses: line weight is the share of open findings */}
@@ -125,7 +126,8 @@ const FlowVisualization = () => {
  * Unchecked categories and empty severities stay dashed, as on the drawing.
  */
 export const FlowList = ({ className }: { className?: string }) => {
-  const { data } = useExposureSummary();
+  const { data, isError } = useExposureSummary();
+  const noScore = data ? "Not scanned yet" : isError ? "Could not load" : "Loading";
   const scanned = Boolean(data?.assets.total);
   const open = scanned ? data!.openFindings : undefined;
   const checked = new Set(data?.checkedCategories ?? []);
@@ -135,7 +137,7 @@ export const FlowList = ({ className }: { className?: string }) => {
     <div className={cn("space-y-4", className)}>
       <div className="flex items-baseline gap-2 border-b pb-3">
         <span className="font-display text-3xl font-extrabold tabular-nums">{open ? open.total : "–"}</span>
-        <span className="label-caps text-muted-foreground">{open ? "Open findings" : "Not scanned yet"}</span>
+        <span className="label-caps text-muted-foreground">{open ? "Open findings" : noScore}</span>
       </div>
       <section aria-label="Open findings by scan category">
         <h3 className="label-caps mb-2 text-muted-foreground">By category</h3>
