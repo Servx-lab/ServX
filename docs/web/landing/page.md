@@ -165,7 +165,7 @@ The rail on the left is the idea from the earlier page, rebuilt on the Scrollspy
 
 ## Sign-up
 
-`SignUpBlock.tsx` is unchanged and shared with `/auth`. It sits in a `data-sheet="white"` card, which gives it the console's light tokens on a dark page.
+`SignUpBlock.tsx` is shared with `/auth`. Both set it on `data-sheet="night"` (in `index.css`), which gives the form the page's night colours: black, white and teal.
 
 ## Claims
 

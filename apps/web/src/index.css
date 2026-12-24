@@ -211,6 +211,35 @@
     --highlight: 52 96% 62%;
     color-scheme: dark;
   }
+  /* The landing page's night colours (landing.css), for the forms that sign people in */
+  [data-sheet="night"] {
+    --background: 0 0% 0%;
+    --foreground: 210 55% 96%;
+    --card: 216 19% 5%;
+    --card-foreground: 210 55% 96%;
+    --primary: 210 55% 96%;
+    --primary-foreground: 0 0% 0%;
+    --muted: 217 14% 14%;
+    --muted-foreground: 213 13% 70%;
+    --accent: 217 14% 14%;
+    --accent-foreground: 210 55% 96%;
+    --border: 217 14% 18%;
+    /* Edges of fields and buttons, at least 3:1 on the card */
+    --input: 215 10% 42%;
+    --line-strong: 215 10% 42%;
+    --ring: 183 74% 51%;
+    --redline: 5 92% 71%;
+    --radius: 0.625rem;
+    color-scheme: dark;
+  }
+  /* A browser paints a saved email or password its own colour otherwise */
+  [data-sheet="night"] input:-webkit-autofill {
+    -webkit-text-fill-color: hsl(var(--foreground));
+    box-shadow: inset 0 0 0 3rem hsl(var(--card));
+    caret-color: hsl(var(--ring));
+  }
+  [data-sheet="night"] input { caret-color: hsl(var(--ring)); }
+  [data-sheet="night"] ::selection { background: hsl(var(--ring)); color: #000; }
   [data-sheet] {
     background-color: hsl(var(--background));
     color: hsl(var(--foreground));

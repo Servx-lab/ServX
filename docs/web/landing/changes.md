@@ -78,7 +78,7 @@ From 23 to 24 December 2026 the page opened with the name "ServX" crumbling into
 ### Not touched
 
 - Every console page, `DashboardLayout` and the shared components
-- `/auth` and `SignUpBlock.tsx`
+- What `/auth` and `SignUpBlock.tsx` do. Their colours follow the landing page since 24 December 2026.
 - `package.json`: nothing was added or removed
 - The API, worker, SDK and CLI
 

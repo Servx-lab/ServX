@@ -16,8 +16,8 @@
         var dark = t === "dark" || (t !== "light" && window.matchMedia("(prefers-color-scheme: dark)").matches);
         if (dark) document.documentElement.classList.add("dark");
       } catch (e) {}
-      // The landing page opens in the dark: no pale window while its script loads.
-      if (location.pathname === "/") document.documentElement.style.background = "#000000";
+      // The landing and sign in pages open in the dark: no pale window while its script loads.
+      if (location.pathname === "/" || location.pathname === "/auth") document.documentElement.style.background = "#000000";
     </script>
   </head>
   <body>
