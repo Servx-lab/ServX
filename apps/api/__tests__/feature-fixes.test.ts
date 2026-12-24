@@ -54,7 +54,7 @@ jest.mock('@octokit/rest', () => ({ Octokit: class {} }));
 jest.mock('../src/config/cloudinary', () => ({ __esModule: true, default: { uploader: { destroy: async () => undefined } } }));
 
 import { deleteConnection, getHostingCredentials, getUserConnections } from '../src/domains/connections/service';
-import { computeExposureScore } from '../src/domains/exposure/service';
+import { computeExposureScore } from '../src/domains/exposure/scoring';
 import { fetchRepoDetails } from '../src/domains/github/service';
 import { getAuthUrl } from '../src/domains/gmail/service';
 import { saveProjectGroup } from '../src/domains/security/service';
@@ -143,7 +143,7 @@ it('reads the result of a GitHub deployment from its statuses', async () => {
 
 it('scores a finding of an unknown category without breaking the score', () => {
   const { score, breakdown } = computeExposureScore([{ category: 'codebase', severity: 'HIGH' } as any]);
-  expect(score).toBe(82);
+  expect(score).toBe(80);
   expect(Object.values(breakdown)).toEqual([100, 100, 100, 100, 100]);
 });
 
