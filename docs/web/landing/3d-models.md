@@ -12,14 +12,13 @@ The page is built on one idea, set by the original Auto-Medic section: a solid o
 | Faceted solid | Auto-Medic | The original model | Turns red, buckles and splits, then heals upwards |
 | Four discs | Databases | Disk platters, and the usual symbol for a database | A disc lights and spins for each connection |
 | Cube of shards | Hosting | Services scattered over several hosts | Bursts while disconnected, assembles when the key connects |
-| Armoured globe | Global Ops | A system spread around the world | Plates lift off a red core during lockdown |
 | Padlock | Kill switch | A repository that is or is not secured | Sprung open and red, then snaps shut |
 | Branch graph | GitHub | A Git history | One contributor's branch turns red and breaks off |
 | Puzzle cube | Attack Paths | Finding a route through layers | Layers turn as steps finish; the route glows red |
 | Radar dish | Three steps | Watching everything from one place | Panels turn red and come apart, then heal as you read the third step |
 | Bank vault | Access | A way in that someone has to open | Approve draws the bolts and swings the door; Deny turns it red |
 | Rocket | Deployments | A deploy is a launch | A failed build splits it at the joints; a good one lights the engines and it flies |
-| ServX mark | Sign up | The logo | Assembles as it scrolls in |
+| ServX mark, in white | Sign up | The logo | Assembles as it scrolls in |
 
 ## Measurements
 
@@ -31,7 +30,6 @@ Counted from the built geometry. Build time is the median of five runs in Node.j
 | Faceted solid | 1,040 | 146 KB | 91 | 6 ms |
 | Four discs | 15,408 | 2,167 KB | 55 | 42 ms |
 | Cube of shards | 1,956 | 275 KB | 124 | 29 ms |
-| Armoured globe | 9,984 | 1,404 KB | 1,281 | 36 ms |
 | Padlock | 3,856 | 542 KB | 52 | 13 ms |
 | Branch graph | 16,704 | 2,349 KB | 14 | 65 ms |
 | Puzzle cube | 8,748 | 1,230 KB | 27 | 25 ms |
@@ -39,7 +37,7 @@ Counted from the built geometry. Build time is the median of five runs in Node.j
 | Bank vault | 21,560 | 3,032 KB | 143 | 78 ms |
 | Rocket | 10,320 | 1,451 KB | 117 | 36 ms |
 | ServX mark | 1,172 | 165 KB | 146 | 3 ms |
-| **Total** | **115,284** | **15.9 MB** | | |
+| **Total** | **105,300** | **14.5 MB** | | |
 
 The buffers are memory on the visitor's device, not downloads (1 KB = 1,024 bytes here). "Independent pieces" includes the repair particles: 70 in the solid, 60 in the cube, 50 in the discs, padlock and dish, and 40 in the mark.
 
@@ -51,7 +49,7 @@ All models are assembled by a small `Mesh` class.
 |---|---|---|
 | `box` | A box with rounded edges. The edges catch the light, which is what makes a part look machined. | Rack, puzzle cube, padlock body |
 | `lathe` | A solid turned around an axis | Discs, bolts, rings |
-| `sphere` | A sphere | Branch nodes, lamps, the globe's core |
+| `sphere` | A sphere | Branch nodes, lamps |
 | `tube` | A round bar along a path | Padlock shackle, branches |
 | `piece` | Any set of triangles that moves as one | Shards, plates, the mark |
 | `particles` | Small sparks for repairs | Six of the models |
@@ -94,13 +92,6 @@ This is the model the rest of the page follows, rebuilt to behave like the origi
 - Starts as one cube. The largest remaining piece is cut by a random plane near its middle, again and again, until there are about 64 convex shards.
 - `slice()` splits each face at the plane and closes both halves with a new face. New faces are teal, so the inside only shows when the cube is broken.
 - Shards are drawn at 98.5% size, which leaves the hairline cracks that are visible when the cube is whole.
-
-### Armoured globe (`globalops`)
-
-- An icosahedron divided three times gives 1,280 plates.
-- A plate is land if it falls inside one of twenty hand-placed ellipses. Land is raised and chrome; sea is dark. Continents are therefore approximate on purpose.
-- Eight small groups of lit plates mark example regions.
-- The red core is only seen when the plates lift.
 
 ### Padlock (`vscode`)
 

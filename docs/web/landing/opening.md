@@ -15,15 +15,16 @@ Times are set in `OPENING` in `stage/engine.ts`.
 
 ## When it plays
 
-It plays once per browser tab, from the top of the page. It is left out when:
+It plays every time the page is loaded or refreshed, from the top. Coming back from another page of the app does not play it again. It is left out when:
 
 - the visitor asked their device for less motion
 - the address has a `#section` in it
-- the tab is in the background
 - the browser has no WebGL2
-- the 3D has not started within 2.5 seconds
+- the 3D has not started within 4 seconds
 
-Scrolling, clicking, tapping or pressing a key skips it: the page's words come in at once and the letters finish five times faster. Links and buttons ignore the pointer until then, so a click meant to skip cannot open a hidden link. The words are in the page from the start for search engines and screen readers.
+A tab opened in the background waits until it is looked at. A refresh starts at the top of the page, so the browser's old scroll position cannot skip it.
+
+Scrolling away, clicking, tapping or pressing a key skips it: the page's words come in at once and the letters finish five times faster. Links and buttons ignore the pointer until then, so a click meant to skip cannot open a hidden link. The words are in the page from the start for search engines and screen readers.
 
 ## How it works
 

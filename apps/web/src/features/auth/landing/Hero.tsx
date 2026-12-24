@@ -24,6 +24,7 @@ export function Hero({ waiting }: { waiting: boolean }) {
   const section = useRef<HTMLElement>(null);
   const tags = useRef<(HTMLLIElement | null)[]>([]);
   const heldAt = useRef(0);
+  const placed = useRef(false);
   const [on, setOn] = useState(UNITS.map(() => true));
   // After the opening the switches click on one after another
   const [lit, setLit] = useState(waiting ? 0 : UNITS.length);
@@ -47,12 +48,18 @@ export function Hero({ waiting }: { waiting: boolean }) {
         const held = window.scrollY === heldAt.current && tags.current.some((tag) => tag?.matches(":hover"));
         if (held) return;
         heldAt.current = window.scrollY;
+        const points = UNITS.map((_, unit) => (wide ? stage.project("rack", anchor(unit)) : null));
+        // Out of sight, there is nothing to place
+        if (!points[0] && !placed.current) return;
+        placed.current = !!points[0];
+        const list = tags.current[0]?.parentElement?.getBoundingClientRect();
+        const edge = document.documentElement.clientWidth - 12;
+        // Every size is read before anything is moved, so the page is laid out once a frame
+        const widths = tags.current.map((tag) => tag?.offsetWidth ?? 0);
         tags.current.forEach((tag, unit) => {
-          if (!tag) return;
-          const box = tag.parentElement!.getBoundingClientRect();
-          const at = wide ? stage.project("rack", anchor(unit)) : null;
-          const x = at ? Math.min(at[0], document.documentElement.clientWidth - tag.offsetWidth - 12) : 0;
-          tag.style.transform = at ? `translate(${x - box.left}px, ${at[1] - box.top}px) translateY(-50%)` : "";
+          const at = points[unit];
+          if (!tag || !list) return;
+          tag.style.transform = at ? `translate(${Math.min(at[0], edge - widths[unit]) - list.left}px, ${at[1] - list.top}px) translateY(-50%)` : "";
           tag.style.visibility = at ? "visible" : "";
         });
       }),

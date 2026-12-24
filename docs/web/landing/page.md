@@ -31,7 +31,7 @@ Landing                     sends signed-in visitors to /dashboard
 
 | `z-index` | What |
 |---|---|
-| 0 | Background glow |
+| 0 | Day and lockdown grounds |
 | 1 | 3D canvas |
 | 10 | Page content |
 | 30 | Header |
@@ -61,18 +61,16 @@ The page has two grounds, and a third for emergencies. The colours are defined i
 | Token | Night | Day | Lockdown |
 |---|---|---|---|
 | `--l-bg` ground | `#000000` | `#e4ebf1` | `#1a0305` |
-| `--l-glow` light in the background | `#000000` | `#f8fbfd` | `#6d0d12` |
+| Light in the background (`.landing-ground`) | None | `#f8fbfd` | `#6d0d12` |
 | `--l-fg` text | `#eef4fa` | `#0a1320` | `#fff1f0` |
 | `--l-muted` secondary text | `#a9b2bd` | `#43536a` | `#f0b4b1` |
 | `--l-line` borders | `#282d35` | `#b9c6d3` | `#6b2226` |
 | `--l-accent` accent | `#24d5de` | `#00646d` | `#ff8078` |
 | `--l-panel` panels | `#0b0d10` | `#f4f8fb` | `#2a070a` |
 
-**How a tone changes.** Every section has `data-tone="night"` or `"day"`. An `IntersectionObserver` watches a line across the middle of the window. When a section crosses it, its tone goes on the root element, and the 3D lighting follows through `stage.setNight()`.
+**How a tone changes.** Every section has `data-tone="night"` or `"day"`, and always keeps the colours of its own tone. An `IntersectionObserver` watches a line across the middle of the window. When a section crosses it, its tone goes on the root element, the ground behind the page fades, and the 3D lighting follows through `stage.setNight()`.
 
-**Why the whole page changes at once.** If each section had its own background, a hard edge would scroll past, and the fixed canvas could not match both halves. With one tone for the window, text always has the contrast it was designed for.
-
-**How the colours fade.** Browsers cannot animate an ordinary custom property, because they do not know it is a colour. `@property` registers each token as a `<color>`, and one `transition` on the root fades them all.
+**Why only the ground fades.** The grounds are fixed layers, and only their opacity changes, which the graphics card does alone. The colours themselves used to fade on the root element. That made the browser restyle every element on the page in every frame, and was the main reason section changes stuttered. Do not bring it back.
 
 **Lockdown** applies when the Global Ops demo is in lockdown **and** that section is the current one. Scrolling away always clears it.
 
@@ -91,7 +89,7 @@ No two neighbouring sections share a layout, which keeps a long page from feelin
 | Auto-Medic | Night | Heading on top; model 4 columns, demo 8 |
 | Databases | Day | Words 7, model 5; demo full width below |
 | Hosting | Night | Heading on top; demo 8, model 4 |
-| Global Ops | Night | Large globe behind the heading; demo full width |
+| Global Ops | Night | No model: heading and three points in short lines, then the demo as large as fits |
 | Kill switch | Day | Words over model in 4; demo 8 |
 | GitHub | Day | Wide heading; model 3, demo 9 |
 | Attack Paths | Night | Words over model in 5; demo 7 |
@@ -108,7 +106,7 @@ No two neighbouring sections share a layout, which keeps a long page from feelin
 | Demo panels make their entrance | Their section arrives; scroll position in small windows | One per section, listed below, 1.1 s |
 | Models arrive | Coming into view | One way per model, listed below |
 | A section sinks away | Its end passes 62% of the window | Tips back 16°, shrinks to 80% and fades |
-| A bar of light crosses the window | A new section reaches the middle | 0.95 s, in the direction of the scroll |
+| A bar of light crosses the window | Leaving the hero for the first time, once per load | 0.95 s, upwards |
 | Models follow the mouse | Mouse only | Up to 0.2 radians |
 | Panel is knocked | Something breaks | 460 ms |
 | Page turns red | Lockdown | 0.25 s in, 0.7 s out, glow pulses every 1.2 s |
@@ -120,7 +118,7 @@ No two neighbouring sections share a layout, which keeps a long page from feelin
 | Auto-Medic | `swing`: turns from its model | Tip up | Pulls itself together |
 | Databases | `shutter`: opens from a line | From the left | Drops in, spinning |
 | Hosting | `swing` | Out of the distance | Bursts inwards from far apart |
-| Global Ops | `horizon`: stands up from the floor | Drop | Grows from a point |
+| Global Ops | `horizon`: stands up from the floor | Drop | None |
 | Kill switch | `iris`: opens like a lens | From the right | Falls in, tilted |
 | GitHub | `slide`: from the side | From the left | Swings in from the left |
 | Attack Paths | `flip`: turns over like a card | Out of the distance | Tumbles closer |

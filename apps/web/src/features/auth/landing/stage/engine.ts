@@ -1,5 +1,7 @@
 import { buildModel, STRIDE, type SceneId } from "./models";
+import type { Built } from "./models.worker";
 import { buildWord } from "./word";
+import { isMoving } from "../quiet";
 import { DEPTH_FS, DEPTH_VS, FLOOR_FS, FLOOR_VS, MODEL_FS, MODEL_VS } from "./shaders";
 
 type V3 = [number, number, number];
@@ -54,7 +56,6 @@ const SCENES: Record<SceneId, SceneConfig> = {
   automedic: { yaw: 0.3, pitch: 0.1, size: 0.72, turn: 0.2, facet: true },
   database: { yaw: 0.2, pitch: 0.42, size: 0.8, turn: 0.12, spinLit: true, enter: { y: 1.7, spin: 5, burst: 0 } },
   hosting: { yaw: 0.62, pitch: 0.46, size: 0.8, turn: 0.16, enter: { spin: 2.4, burst: 1.5 } },
-  globalops: { yaw: -0.4, pitch: 0.28, size: 0.92, turn: 0.14, enter: { size: 0.12, spin: -4, burst: 0.35 } },
   vscode: { yaw: -0.42, pitch: 0.14, size: 0.84, turn: 0, sway: 0.3, enter: { y: 1.9, roll: 0.9, burst: 0 } },
   github: { yaw: -0.36, pitch: 0.08, size: 1.12, turn: 0, sway: 0.34, enter: { x: -1.4, spin: -3, burst: 0.2 } },
   attackpath: { yaw: 0.66, pitch: 0.48, size: 0.74, turn: 0.1, enter: { size: 0.3, spin: 4.2, roll: 1.6, burst: 0.5 } },
@@ -69,6 +70,8 @@ const PARTICLES = 7;
 
 /** The opening, in seconds: solid letters rise one by one, a light crosses them, then they crumble into the rack */
 const OPENING = { letter: 0.13, light: 0.34, sweep: 0.75, fly: 1.35, land: 0.74, reveal: 2, end: 2.9 };
+/** The most pixels drawn in a frame, so large and sharp screens do not cost more than a laptop */
+const PIXELS = 3_000_000;
 /** Where the bar of light waits when there is none */
 const NO_SWEEP = 99;
 
@@ -146,6 +149,10 @@ export class StageEngine {
   private slowFrames = 0;
   private wakeUntil = 0;
   private painted = false;
+  private worker: Worker | null = null;
+  /** Models the worker is asked for, and those it has finished but the graphics card does not have yet */
+  private asked = new Set<SceneId>();
+  private built = new Map<SceneId, Built>();
   private viewProj: Mat = new Float32Array(16);
   private cleanup: (() => void)[] = [];
   private opening: Opening | null = null;
@@ -266,6 +273,7 @@ export class StageEngine {
       e.preventDefault();
       cancelAnimationFrame(this.raf);
       this.scenes.forEach((s) => (s.vao = null));
+      this.asked.clear();
       this.endOpening();
     };
     const restored = () => {
@@ -281,6 +289,7 @@ export class StageEngine {
       canvas.removeEventListener("webglcontextrestored", restored);
       document.removeEventListener("visibilitychange", visibility);
     });
+    this.hire();
     this.wake();
     this.start();
     return true;
@@ -290,6 +299,7 @@ export class StageEngine {
     cancelAnimationFrame(this.raf);
     this.cleanup.forEach((fn) => fn());
     this.cleanup = [];
+    this.dismiss();
     this.scenes.forEach((s) => (s.vao = null));
     this.gl = null;
     this.canvas = null;
@@ -299,6 +309,27 @@ export class StageEngine {
     cancelAnimationFrame(this.raf);
     this.last = 0;
     this.raf = requestAnimationFrame(this.frame);
+  }
+
+  /** Another thread for building models. Without one they are built here, as they come near. */
+  private hire() {
+    try {
+      this.worker = new Worker(new URL("./models.worker.ts", import.meta.url), { type: "module" });
+      this.worker.onmessage = ({ data }: MessageEvent<Built>) => {
+        this.built.set(data.id, data);
+        this.wake();
+      };
+      this.worker.onerror = () => this.dismiss();
+    } catch {
+      this.worker = null;
+    }
+  }
+
+  private dismiss() {
+    this.worker?.terminate();
+    this.worker = null;
+    this.asked.clear();
+    this.built.clear();
   }
 
   /* ------------------------------------------------------------ set-up */
@@ -357,7 +388,8 @@ export class StageEngine {
   }
 
   private load(id: SceneId, s: Scene) {
-    const { buffer, count } = buildModel(id);
+    const { buffer, count } = this.built.get(id) ?? buildModel(id);
+    this.built.delete(id);
     s.vao = this.upload(buffer);
     s.count = count;
   }
@@ -398,10 +430,11 @@ export class StageEngine {
 
   /** Drops resolution before it drops frames */
   private watchSpeed(gap: number) {
-    if (gap > 26 && gap < 400) this.slowFrames++;
+    if (gap > 21 && gap < 400) this.slowFrames++;
     else this.slowFrames = Math.max(0, this.slowFrames - 0.5);
-    if (this.slowFrames > 30 && this.quality > 0.5) {
-      this.quality = Math.max(0.5, this.quality - 0.2);
+    // A new size costs a frame of its own, so not in the middle of a glide
+    if (this.slowFrames > 14 && this.quality > 0.65 && !isMoving()) {
+      this.quality = Math.max(0.65, this.quality - 0.175);
       this.slowFrames = 0;
     }
   }
@@ -498,8 +531,8 @@ export class StageEngine {
     if (!gl || !canvas) return;
     const W = canvas.clientWidth;
     const H = canvas.clientHeight;
-    const cap = W < 800 ? 1.5 : 1.75;
-    const dpr = Math.max(0.6, Math.min(window.devicePixelRatio || 1, cap) * this.quality);
+    const cap = Math.min(1.5, Math.sqrt(PIXELS / Math.max(1, W * H)));
+    const dpr = Math.max(0.65, Math.min(window.devicePixelRatio || 1, cap) * this.quality);
     const [bw, bh] = [Math.round(W * dpr), Math.round(H * dpr)];
     if (canvas.width !== bw || canvas.height !== bh) {
       canvas.width = bw;
@@ -531,18 +564,26 @@ export class StageEngine {
       const distance = Math.max(rect.top - H, -rect.bottom);
       const show = distance < H * 0.12 || (id === "rack" && !!this.opening);
       if (!s.vao) {
-        if (show) this.load(id, s);
-        else if (distance < H * 1.5) waiting ??= [id, s];
+        // The rack is wanted at once. The others come from the worker, and reach the graphics card while the page is still.
+        const alone = id === "rack" || !this.worker;
+        if (!alone && !this.asked.has(id) && this.painted) {
+          this.asked.add(id);
+          this.worker!.postMessage(id);
+        }
+        const ready = alone || this.built.has(id);
+        if (show && ready) this.load(id, s);
+        else if (ready && !isMoving() && (this.worker || distance < H * 1.5)) waiting ??= [id, s];
       }
       if (!show) {
         s.apart = this.reduced ? 0 : 1;
         return;
       }
+      if (!s.vao) return;
       s.visible = true;
       seen.push({ id, s, rect });
     });
-    // Build the next model ahead of time, one a frame
-    if (waiting && this.painted) this.load(waiting[0], waiting[1]);
+    // Get the next model ready ahead of time, one a frame
+    if (waiting && this.painted && !this.opening) this.load(waiting[0], waiting[1]);
 
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, bw, bh);

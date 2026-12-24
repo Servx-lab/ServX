@@ -92,9 +92,10 @@ export function Section({
   const scale = useTransform(scrollYProgress, [0, 1], [1, 0.8]);
   const rotateX = useTransform(scrollYProgress, [0, 1], [0, 16]);
   const opacity = useTransform(scrollYProgress, [0.1, 1], [1, 0]);
+  const willChange = useTransform(scrollYProgress, (v) => (v > 0 && v < 1 ? "transform, opacity" : "auto"));
   const mirrored = isMirrored(id);
   // A long section only fades: tipping it back would move the stops inside it
-  const exit = long ? { opacity } : { scale, rotateX, opacity, transformPerspective: 1400, transformOrigin: "50% 100%" };
+  const exit = long ? { opacity } : { scale, rotateX, opacity, willChange, transformPerspective: 1400, transformOrigin: "50% 100%" };
   return (
     <section ref={ref} id={id} data-tone={tone} className={cn(shell, long ? "landing-long" : "landing-panel landing-stop", "scroll-mt-0 py-20 md:py-28 lg:py-36", className)}>
       <motion.div

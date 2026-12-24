@@ -8,7 +8,6 @@ export type SceneId =
   | "automedic"
   | "database"
   | "hosting"
-  | "globalops"
   | "vscode"
   | "github"
   | "attackpath"
@@ -402,52 +401,6 @@ function hosting(m: Mesh) {
   m.particles(60);
 }
 
-/** Rough continents as ellipses: lat, lon, lat radius, lon radius, in degrees */
-const LAND = [
-  [62, -105, 17, 38], [42, -100, 13, 24], [22, -101, 9, 9], [72, -40, 11, 17],
-  [-6, -60, 14, 18], [-28, -65, 20, 10], [12, 5, 14, 23], [12, 38, 9, 11], [-12, 26, 21, 13],
-  [50, 14, 12, 19], [63, 20, 8, 13], [58, 78, 17, 52], [62, 135, 12, 40], [36, 100, 14, 24],
-  [22, 79, 12, 9], [27, 46, 11, 11], [13, 104, 10, 7], [-1, 114, 6, 16], [-25, 134, 11, 19], [37, 138, 6, 4],
-];
-const HUBS = [[39, -77], [37, -121], [51, 4], [19, 74], [2, 103], [-33, 150], [-23, -47], [36, 138]];
-
-/** Global operations: a planet in 1,280 armour plates. A lockdown lifts them off a red core. */
-function globalops(m: Mesh) {
-  const R = 0.93;
-  let tris: [V3, V3, V3][] = ICO_FACES.map(([a, b, c]) => [ICO[a], ICO[b], ICO[c]]);
-  for (let k = 0; k < 3; k++)
-    tris = tris.flatMap(([a, b, c]) => {
-      const [ab, bc, ca] = [norm(add(a, b)), norm(add(b, c)), norm(add(c, a))];
-      return [[a, ab, ca], [b, bc, ab], [c, ca, bc], [ab, bc, ca]] as [V3, V3, V3][];
-    });
-  const rad = Math.PI / 180;
-  tris.forEach(([a, b, c]) => {
-    const dir = norm(add(add(a, b), c));
-    const lat = Math.asin(dir[1]) / rad;
-    const lon = Math.atan2(-dir[2], dir[0]) / rad;
-    const span = (o: number) => Math.abs(((lon - o + 540) % 360) - 180);
-    const land = LAND.some(([la, lo, rl, rn]) => ((lat - la) / rl) ** 2 + (span(lo) / rn) ** 2 < 1);
-    const hub = HUBS.some(([la, lo]) => Math.hypot(lat - la, span(lo) * Math.cos(lat * rad)) < 4);
-    const top = R + (hub ? 0.075 : land ? 0.04 : 0);
-    const mid = mul(dir, 1);
-    const ring = [a, b, c].map((v) => norm(add(mul(v, 0.93), mul(mid, 0.07))));
-    const up = ring.map((v) => mul(v, top));
-    const low = ring.map((v) => mul(v, 0.8));
-    m.piece(
-      { centre: mul(dir, R), color: hub ? TEAL : land ? CHROME : GRAPHITE, light: hub ? 0.9 : 0, metal: hub ? 0.2 : 0.92, hot: hub ? 1 : land ? 0.95 : 0.55 },
-      (tri) => {
-        tri(up[0], up[1], up[2]);
-        for (let i = 0; i < 3; i++) {
-          const j = (i + 1) % 3;
-          tri(up[i], low[i], low[j]);
-          tri(up[i], low[j], up[j]);
-        }
-      },
-    );
-  });
-  m.sphere([0, 0, 0], 0.72, { color: [0.4, 0.02, 0.02], light: 0.6, metal: 0, hot: 1, group: 1 }, 32);
-}
-
 /** CLI sync: a padlock. The shackle is group 1: open while the repository is unsecured, shut once it is linked. */
 function padlock(m: Mesh) {
   const path: V3[] = [];
@@ -772,15 +725,15 @@ function mark(m: Mesh) {
     const centre = to((l0[0] + r1[0]) / 2, (l0[1] + r1[1]) / 2, 0);
     const F = [l0, r0, r1, l1].map(([x, y]) => to(x, y, depth));
     const B = [l0, r0, r1, l1].map(([x, y]) => to(x, y, -depth));
-    m.piece({ centre, color: CHROME, metal: 0.25, hot: 0 }, (tri) => {
+    m.piece({ centre, color: [0.97, 0.98, 1], metal: 0, light: 0.3, hot: 0 }, (tri) => {
       const quad = (a: V3, b: V3, c: V3, d: V3, over?: Partial<Piece>) => {
         tri(a, b, c, undefined, undefined, undefined, over);
         tri(a, c, d, undefined, undefined, undefined, over);
       };
       quad(F[0], F[1], F[2], F[3]);
       quad(B[3], B[2], B[1], B[0]);
-      quad(F[1], B[1], B[2], F[2], { color: TEAL, metal: 0.7, light: 0.12 });
-      quad(F[3], B[3], B[0], F[0], { color: TEAL, metal: 0.7, light: 0.12 });
+      quad(F[1], B[1], B[2], F[2], { color: [0.62, 0.65, 0.7], metal: 0.1 });
+      quad(F[3], B[3], B[0], F[0], { color: [0.62, 0.65, 0.7], metal: 0.1 });
       if (i === 0) quad(F[0], B[0], B[1], F[1]);
       if (i === edge.length - 2) quad(F[2], B[2], B[3], F[3]);
     });
@@ -793,7 +746,6 @@ const BUILD: Record<SceneId, (m: Mesh) => void> = {
   automedic,
   database,
   hosting,
-  globalops,
   vscode: padlock,
   github: branches,
   attackpath: puzzle,
