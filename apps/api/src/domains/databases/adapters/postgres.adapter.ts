@@ -2,27 +2,16 @@
  * PostgreSQL, and AWS RDS databases that run PostgreSQL. Uses `pg`.
  */
 
-import { NotFoundError, ValidationError } from '@servx/errors';
+import { NotFoundError } from '@servx/errors';
 import { Client } from 'pg';
 
 import { databaseSocket } from '../../../utils/publicNetwork';
 import type { AdapterColumn, AdapterDatabase, DbStats, IDbAdapter, RowPage, RowQuery, TableList } from './base.adapter';
-import { assertColumns, CONNECT_TIMEOUT_MS, likePattern, MAX_TEXT, parseConnectionUri, QUERY_TIMEOUT_MS, tlsMode, tlsOptions, toPage } from './shared';
+import { assertColumns, CONNECT_TIMEOUT_MS, likePattern, MAX_TEXT, parseConnectionUri, QUERY_TIMEOUT_MS, resolveSqlUri, tlsMode, tlsOptions, toPage } from './shared';
 
 const MAX_TABLES = 2000;
 /** Larger values are cut by the database, so a page of rows cannot fill the memory of the API server. */
 const LARGE = 20_000;
-
-/** The "AWS RDS" form saves separate fields; every other Postgres connection saves a URI. */
-export function resolvePostgresUri(config: Record<string, unknown>): string {
-  if (typeof config.connectionUri === 'string' && config.connectionUri) return config.connectionUri.trim();
-
-  const { endpoint, port, dbName, username, password } = config as Record<string, string | undefined>;
-  if (!endpoint || !username || !password) {
-    throw new ValidationError('PostgreSQL needs a connection URI, or an endpoint, user name and password.');
-  }
-  return `postgresql://${encodeURIComponent(username)}:${encodeURIComponent(password)}@${endpoint}:${port || 5432}/${encodeURIComponent(dbName || 'postgres')}`;
-}
 
 const quote = (name: string) => `"${name.replace(/"/g, '""')}"`;
 
@@ -51,7 +40,7 @@ export class PostgresAdapter implements IDbAdapter {
   private readonly url: URL;
 
   constructor(config: Record<string, unknown>) {
-    this.url = parseConnectionUri(resolvePostgresUri(config), ['postgresql:', 'postgres:']);
+    this.url = parseConnectionUri(resolveSqlUri(config, 'postgresql'), ['postgresql:', 'postgres:']);
   }
 
   // A Postgres connection is bound to one database, so browsing another one needs its own connection.

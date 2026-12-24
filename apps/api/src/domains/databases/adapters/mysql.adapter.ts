@@ -2,12 +2,12 @@
  * MySQL and MariaDB. Uses `mysql2`.
  */
 
-import { NotFoundError, ValidationError } from '@servx/errors';
+import { NotFoundError } from '@servx/errors';
 import mysql from 'mysql2/promise';
 
 import { databaseSocket } from '../../../utils/publicNetwork';
 import type { AdapterColumn, AdapterDatabase, DbStats, IDbAdapter, RowPage, RowQuery, TableList } from './base.adapter';
-import { assertColumns, CONNECT_TIMEOUT_MS, likePattern, MAX_TEXT, parseConnectionUri, QUERY_TIMEOUT_MS, tlsMode, tlsOptions, toPage } from './shared';
+import { assertColumns, CONNECT_TIMEOUT_MS, likePattern, MAX_TEXT, parseConnectionUri, QUERY_TIMEOUT_MS, resolveSqlUri, tlsMode, tlsOptions, toPage } from './shared';
 
 const MAX_TABLES = 2000;
 
@@ -31,8 +31,7 @@ export class MySqlAdapter implements IDbAdapter {
   private readonly url: URL;
 
   constructor(config: Record<string, unknown>) {
-    if (!config.connectionUri) throw new ValidationError('MySQL and MariaDB need a connection URI.');
-    this.url = parseConnectionUri(config.connectionUri, ['mysql:', 'mariadb:']);
+    this.url = parseConnectionUri(resolveSqlUri(config, 'mysql'), ['mysql:', 'mariadb:']);
   }
 
   private async connect(): Promise<{ conn: mysql.Connection; encrypted: boolean }> {

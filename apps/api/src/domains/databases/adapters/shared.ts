@@ -90,6 +90,27 @@ export function parseConnectionUri(uri: unknown, protocols: string[]): URL {
   return url;
 }
 
+export type SqlEngine = 'postgresql' | 'mysql';
+
+/** The engine behind a connection that speaks SQL over a URI, or null for the others. AWS RDS runs either; older connections are PostgreSQL. */
+export function sqlEngine(provider: string, config: Record<string, unknown>): SqlEngine | null {
+  if (provider === 'AWS RDS') return config.engine === 'mysql' ? 'mysql' : 'postgresql';
+  if (provider === 'PostgreSQL') return 'postgresql';
+  return provider === 'MySQL' || provider === 'MariaDB' ? 'mysql' : null;
+}
+
+/** The "AWS RDS" form saves separate fields; every other SQL connection saves a URI. */
+export function resolveSqlUri(config: Record<string, unknown>, engine: SqlEngine): string {
+  if (typeof config.connectionUri === 'string' && config.connectionUri) return config.connectionUri.trim();
+
+  const { endpoint, port, dbName, username, password } = config as Record<string, string | undefined>;
+  if (!endpoint || !username || !password) {
+    throw new ValidationError('Enter a connection URI, or an endpoint, user name and password.');
+  }
+  const [defaultPort, defaultDb] = engine === 'mysql' ? [3306, ''] : [5432, 'postgres'];
+  return `${engine}://${encodeURIComponent(username)}:${encodeURIComponent(password)}@${endpoint.trim()}:${port?.trim() || defaultPort}/${encodeURIComponent(dbName?.trim() || defaultDb)}`;
+}
+
 export type TlsMode = 'off' | 'prefer' | 'require' | 'verify-ca' | 'verify';
 
 /** Reads the TLS wish of an address, in the spellings the common clients and hosts use. */

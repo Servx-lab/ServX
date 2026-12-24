@@ -130,6 +130,14 @@ describe('private networks', () => {
   });
 });
 
+it('opens AWS RDS with the engine that was chosen, and older connections as PostgreSQL', () => {
+  const { resolveAdapter } = jest.requireActual('../src/domains/databases/adapters');
+  const rds = { endpoint: 'db.example', username: 'ad@min', password: 'p/w' };
+  const open = (config: object) => resolveAdapter('AWS RDS', { ...rds, ...config });
+  expect(open({}).url.href).toBe('postgresql://ad%40min:p%2Fw@db.example:5432/postgres');
+  expect(open({ engine: 'mysql', dbName: 'shop' }).url.href).toBe('mysql://ad%40min:p%2Fw@db.example:3306/shop');
+});
+
 describe('errors of a database', () => {
   const error = (message: string, code?: string) => Object.assign(new Error(message), code ? { code } : {});
   it.each([
@@ -142,6 +150,8 @@ describe('errors of a database', () => {
     [Object.assign(new Error('Server selection timed out'), { reason: { servers: new Map([['a', { error: error('bad', 'ECONNREFUSED') }]]) } }), 'refused the connection'],
     [error('connect ENETUNREACH 2a05::1:5432', 'ENETUNREACH'), 'only works over IPv6'],
     [error('x is not a public address', 'ENOTPUBLIC'), 'private network'],
+    [error('ORA-14551: cannot perform a DML operation inside a query', 'ORA-14551'), 'would change data'],
+    [error('ORA-22849: Type CLOB is not supported', 'ORA-22849'), 'cannot sort or filter'],
   ])('%s', (err, message) => expect(toDatabaseError(err)).toMatchObject({ statusCode: 422, message: expect.stringContaining(message) }));
 
   it('never repeats a password and leaves our own mistakes alone', () => {

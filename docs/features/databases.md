@@ -6,10 +6,10 @@ Connect a database, look at its tables and read its rows. ServX never changes th
 
 | Database | Tables | Sort and filter | Notes |
 | --- | --- | --- | --- |
-| PostgreSQL, AWS RDS (PostgreSQL) | tables, views, partitions, foreign tables | yes, "contains" | |
-| MySQL, MariaDB | tables, views | yes, "contains" | RDS with MySQL or MariaDB: use these tiles |
+| PostgreSQL, also on AWS RDS and Aurora | tables, views, partitions, foreign tables | yes, "contains" | |
+| MySQL, MariaDB, also on AWS RDS and Aurora | tables, views | yes, "contains" | |
 | MongoDB | collections, views | yes, "contains" | |
-| Oracle | tables, views | yes, "contains" | thin mode, no SSL yet |
+| Oracle, also on AWS RDS | tables, views | yes, "contains", not for LONG, RAW and BLOB columns | thin mode, no SSL yet |
 | Supabase | everything the REST API exposes | yes; "contains" for text, exact for other types | needs the secret (service_role) key |
 | Firebase | top-level Firestore collections | yes, exact values | |
 | Redis | keys, with a search over all of them | no | strings, hashes, lists, sets, sorted sets, streams |

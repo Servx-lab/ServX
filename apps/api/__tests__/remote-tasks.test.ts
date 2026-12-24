@@ -21,6 +21,10 @@ describe('buildDumpCommand', () => {
   it('decodes credentials and accepts the AWS RDS form fields', () => {
     const { env } = buildDumpCommand('AWS RDS', { endpoint: 'db.example', username: 'ad@min', password: 'p/w:1', dbName: 'shop' });
     expect(env).toMatchObject({ PGHOST: 'db.example', PGPORT: '5432', PGUSER: 'ad@min', PGPASSWORD: 'p/w:1', PGDATABASE: 'shop' });
+
+    const mysql = buildDumpCommand('AWS RDS', { engine: 'mysql', endpoint: 'db.example', username: 'ad@min', password: 'p/w:1', dbName: 'shop' });
+    expect(mysql.command).not.toBe('pg_dump');
+    expect(mysql.args).toContain('shop');
   });
 
   it('does not let a database name become a mysqldump option', () => {

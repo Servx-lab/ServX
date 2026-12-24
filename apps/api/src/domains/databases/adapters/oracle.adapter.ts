@@ -6,9 +6,11 @@ import { NotFoundError, ValidationError } from '@servx/errors';
 
 import { databaseAddress } from '../../../utils/publicNetwork';
 import type { AdapterColumn, AdapterDatabase, DbStats, IDbAdapter, RowPage, RowQuery, TableList } from './base.adapter';
-import { assertColumns, CONNECT_TIMEOUT_MS, likePattern, MAX_TEXT, QUERY_TIMEOUT_MS, toPage } from './shared';
+import { assertColumns, CONNECT_TIMEOUT_MS, likePattern, QUERY_TIMEOUT_MS, toPage } from './shared';
 
 const MAX_TABLES = 2000;
+/** A cut text and its note have to fit in 4000 bytes, with up to 4 bytes per character. */
+const MAX_CLOB = 900;
 
 /** Oracle has no way to write a double quote inside a name. */
 const quote = (name: string) => {
@@ -16,13 +18,32 @@ const quote = (name: string) => {
   return `"${name}"`;
 };
 
+/** Dates and intervals as stored: the driver would turn them into UTC, and a search has to match what the page shows. */
+function asText({ name, type = '' }: AdapterColumn): string | null {
+  const c = `t.${quote(name)}`;
+  if (type === 'DATE') return `TO_CHAR(${c}, 'YYYY-MM-DD HH24:MI:SS')`;
+  if (type.startsWith('TIMESTAMP')) return `TO_CHAR(${c}, 'YYYY-MM-DD HH24:MI:SS.FF${type.endsWith('ZONE') ? ' TZH:TZM' : ''}')`;
+  if (type.startsWith('INTERVAL')) return `TO_CHAR(${c})`;
+  return null;
+}
+
 /** Reads one column. Large objects are cut by the database. */
-function selectColumn({ name, type = '' }: AdapterColumn): string {
+function selectColumn(column: AdapterColumn): string {
+  const { name, type } = column;
   const c = `t.${quote(name)}`;
   const as = ` AS ${quote(name)}`;
   if (type === 'BLOB') return `CASE WHEN ${c} IS NULL THEN NULL ELSE '(' || DBMS_LOB.GETLENGTH(${c}) || ' bytes)' END${as}`;
-  if (type === 'CLOB' || type === 'NCLOB') return `DBMS_LOB.SUBSTR(${c}, ${MAX_TEXT / 2}, 1)${as}`;
-  return `${c}${as}`;
+  if (type === 'CLOB' || type === 'NCLOB') {
+    const start = `DBMS_LOB.SUBSTR(${c}, ${MAX_CLOB}, 1)`;
+    return `CASE WHEN LENGTH(${c}) > ${MAX_CLOB} THEN ${start} || '… (' || LENGTH(${c}) || ' characters)' ELSE ${start} END${as}`;
+  }
+  return `${asText(column) ?? c}${as}`;
+}
+
+/** The text a search looks in. */
+function searchable(column: AdapterColumn): string {
+  const c = `t.${quote(column.name)}`;
+  return asText(column) ?? (/CLOB|CHAR/.test(column.type ?? '') ? c : `TO_CHAR(${c})`);
 }
 
 export class OracleAdapter implements IDbAdapter {
@@ -115,12 +136,13 @@ export class OracleAdapter implements IDbAdapter {
       assertColumns(columns, query);
 
       let sql = `SELECT ${columns.map(selectColumn).join(', ')} FROM ${quote(dbName)}.${quote(table)} t`;
-      if (query.filter) sql += ` WHERE LOWER(TO_CHAR(t.${quote(query.filter.column)})) LIKE LOWER(:search) ESCAPE '|'`;
+      const filtered = columns.find((c) => c.name === query.filter?.column);
+      if (filtered) sql += ` WHERE LOWER(${searchable(filtered)}) LIKE LOWER(:search) ESCAPE '|'`;
       const order = columns.filter((c) => c.key && c.name !== query.sort?.column).map((c) => `t.${quote(c.name)}`);
       if (query.sort) order.unshift(`t.${quote(query.sort.column)}${query.sort.descending ? ' DESC' : ''}`);
       if (order.length) sql += ` ORDER BY ${order.join(', ')}`;
       sql += ` OFFSET ${query.offset} ROWS FETCH NEXT ${query.limit + 1} ROWS ONLY`;
-      return toPage(await select(sql, query.filter ? { search: likePattern(query.filter.text) } : {}), query, columns);
+      return toPage(await select(sql, query.filter && filtered ? { search: likePattern(query.filter.text) } : {}), query, columns);
     });
   }
 
