@@ -129,7 +129,6 @@ export function Hero() {
               ))}
             </ul>
             <div className="mt-4 flex items-center gap-4 lg:absolute lg:bottom-8 lg:right-12 lg:mt-0">
-              <span className="text-sm text-[color:var(--l-muted)]">Example stack</span>
               <button
                 type="button"
                 onClick={() => setOn(UNITS.map(() => allOff))}

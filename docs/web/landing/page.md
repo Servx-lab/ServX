@@ -151,7 +151,7 @@ The rack is interactive, and it demonstrates the product's main promise: switchi
 - The rack sways slightly, so while the pointer is over any switch they all hold still. Without this, a moving target would be hard to press.
 - On small screens, and without WebGL, they are an ordinary list.
 
-The systems are invented and labelled "Example stack".
+The systems are invented. The list is named "Example stack" for screen readers; the visible label was removed on 24 December 2026 at the owner's request.
 
 ## Access
 
