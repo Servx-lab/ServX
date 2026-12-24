@@ -85,7 +85,7 @@ function useSubline() {
   const { data: exposure } = useExposureSummary();
   const { data: failures } = useGlobalFailures();
   const parts: string[] = [];
-  if (exposure?.assets.total) {
+  if (exposure?.checkedCategories.length) {
     const { total, bySeverity } = exposure.openFindings;
     parts.push(total ? `${total} open ${total === 1 ? "finding" : "findings"}${bySeverity.CRITICAL ? `, ${bySeverity.CRITICAL} critical` : ""}.` : "No open findings.");
   }

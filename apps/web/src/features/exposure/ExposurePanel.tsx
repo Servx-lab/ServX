@@ -21,6 +21,7 @@ const CATEGORIES = [
   { key: "dns", label: "DNS and email" },
   { key: "cloud_storage", label: "Cloud storage" },
   { key: "iam", label: "Identity and access" },
+  { key: "codebase", label: "Code and secrets" },
 ];
 
 /** Open findings as one bar split by severity. Every part is named and counted under it, so colour is never alone. */
@@ -52,7 +53,10 @@ export function SeverityBar({ counts }: { counts: Partial<Record<(typeof SEVERIT
 /** The dashboard's view of the exposure scans: how much is open, how bad, and where. */
 export function ExposurePanel({ className }: { className?: string }) {
   const { data, isLoading } = useExposureSummary();
-  const scanned = Boolean(data?.assets.total);
+  // An account can have findings from a repository without watching any address
+  const scanned = Boolean(data?.checkedCategories.length);
+  const addresses = data?.assets.total ?? 0;
+  const resolved = data?.resolvedFindings ?? 0;
   const byCategory = data?.openFindings.byCategory ?? {};
   const most = Math.max(1, ...Object.values(byCategory));
 
@@ -60,7 +64,7 @@ export function ExposurePanel({ className }: { className?: string }) {
     <Panel
       className={className}
       title="Exposure"
-      description={scanned ? `${data!.assets.total} addresses watched, ${data!.resolvedFindings} findings resolved so far.` : undefined}
+      description={scanned ? `${addresses} ${addresses === 1 ? "address" : "addresses"} watched, ${resolved} ${resolved === 1 ? "finding" : "findings"} resolved so far.` : undefined}
       actions={
         scanned && (
           <Button asChild variant="outline" size="sm">
