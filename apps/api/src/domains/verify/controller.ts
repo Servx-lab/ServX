@@ -136,7 +136,10 @@ export async function verifyStream(
 
           broadcastStatusChange(pin, 'VERIFIED');
         }
-        res.write(`data: ${JSON.stringify({ status: 'VERIFIED' })}\n\n`);
+        // A PIN that skipped the first two tests is not verified, whatever the stream did
+        if (['ENV_OK', 'VERIFIED'].includes(repo.verification_status)) {
+          res.write(`data: ${JSON.stringify({ status: 'VERIFIED' })}\n\n`);
+        }
         res.end();
       } catch (e: any) {
         console.error('[Verify] Could not save the result:', e.message);
@@ -186,8 +189,12 @@ export async function getVerifyStatus(
     }
     activeDashboardStreams[pin].push(res);
 
+    // The host closes a stream that stays silent
+    const heartbeat = setInterval(() => res.write(': heartbeat\n\n'), 25_000);
+
     // Cleanup on disconnect
     req.on('close', () => {
+      clearInterval(heartbeat);
       const index = activeDashboardStreams[pin].indexOf(res);
       if (index !== -1) {
         activeDashboardStreams[pin].splice(index, 1);

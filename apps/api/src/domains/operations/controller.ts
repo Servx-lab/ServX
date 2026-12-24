@@ -208,8 +208,10 @@ export async function getAuditStream(
   };
 
   auditEmitter.on('log', onLog);
+  const heartbeat = setInterval(() => res.write(': heartbeat\n\n'), 25_000);
 
   req.on('close', () => {
+    clearInterval(heartbeat);
     auditEmitter.off('log', onLog);
   });
 }

@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { toast } from "sonner";
 import apiClient from '@/lib/apiClient';
+import { SDK_INSTALL, cliCommand } from './sdk';
 import { cn, personName } from '@/lib/utils';
 import { ProfilePhoto } from '@/components/ProfilePhoto';
 import { Switch } from "@/components/ui/switch";
@@ -92,9 +93,7 @@ const RepositoryControl: React.FC<RepositoryControlProps> = ({
             setRepos(ghRes.data || []);
             setRegisteredRepos(apiRes.data?.repositories || []);
 
-            if ((ghRes.data || []).length > 0 && !selectedRepoFullName) {
-                setSelectedRepoFullName(ghRes.data[0].full_name);
-            }
+            setSelectedRepoFullName((selected) => selected || ghRes.data?.[0]?.full_name || '');
         } catch (err) {
             console.error(err);
             setLoadFailed(true);
@@ -102,7 +101,7 @@ const RepositoryControl: React.FC<RepositoryControlProps> = ({
         } finally {
             setLoading(false);
         }
-    }, [selectedRepoFullName]);
+    }, []);
 
     useEffect(() => {
         fetchData();
@@ -399,13 +398,13 @@ const RepositoryControl: React.FC<RepositoryControlProps> = ({
                             />
                             <CodeLine
                                 label="CLI Initialize"
-                                text={`npx @servx/cli init --key=${registeredData.servx_pin}`}
+                                text={cliCommand(registeredData.servx_pin)}
                                 message="Copied CLI command string!"
                                 copyLabel="Copy CLI Command"
                             />
                             <CodeLine
                                 label="React SDK Install"
-                                text="npm install @servx/react"
+                                text={SDK_INSTALL}
                                 message="Copied React SDK install command!"
                                 copyLabel="Copy React SDK Install Command"
                             />
@@ -826,7 +825,7 @@ const IntegrationHelpCenter = () => {
                 <>
                     <p>In your app's repository, run the CLI with that PIN. It checks the PIN, your framework and the live connection:</p>
                     <div className="mt-2">
-                        <CodeLine text="npx @servx/cli init --key=svx_YOUR_PIN" message="Copied CLI initialization command!" copyLabel="Copy CLI initialization command" />
+                        <CodeLine text={cliCommand('svx_YOUR_PIN')} message="Copied CLI initialization command!" copyLabel="Copy CLI initialization command" />
                     </div>
                 </>
             ),
@@ -837,7 +836,7 @@ const IntegrationHelpCenter = () => {
                 <>
                     <p>Install the React SDK in your web app:</p>
                     <div className="mt-2">
-                        <CodeLine text="npm install @servx/react" message="Copied React SDK install command!" copyLabel="Copy React SDK install command" />
+                        <CodeLine text={SDK_INSTALL} message="Copied React SDK install command!" copyLabel="Copy React SDK install command" />
                     </div>
                 </>
             ),

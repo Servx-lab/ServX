@@ -7,10 +7,10 @@ import { PageLayout } from "@/components/layout/PageLayout";
 import { EmptySheet, Panel, Status, toneFor } from "@/components/drawing";
 import { Button } from "@/components/ui/button";
 import { useConnections } from "@/features/databases/hooks";
+import { isHostingProvider } from "@/features/hosting/providers";
 import { useGlobalFailures } from "@/features/hosting/hooks";
 import { getHostingStatus } from "@/features/hosting/api";
 
-const HOSTING = new Set(["render", "vercel", "railway", "fly", "flyio", "fly.io", "digitalocean", "aws", "coolify"]);
 
 type Incident = {
   id: string;
@@ -25,9 +25,9 @@ const when = (iso: string) =>
   new Date(iso).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
 
 function ConnectedSystems() {
-  const { connections, loading } = useConnections();
+  const { connections, loading, failed } = useConnections();
   // Hosting rows carry no status of their own: ask each provider, as the hosting page does (same cache key)
-  const providers = [...new Set(connections.map((c) => c.provider?.toLowerCase()).filter((p) => HOSTING.has(p)))];
+  const providers = [...new Set(connections.filter((c) => isHostingProvider(c.provider)).map((c) => c.provider.toLowerCase()))];
   const statuses = useQueries({
     queries: providers.map((p) => ({ queryKey: ["hosting", "status", p], queryFn: () => getHostingStatus(p), staleTime: 30_000 })),
   });
@@ -36,9 +36,10 @@ function ConnectedSystems() {
     if (q.data?.connected) q.data.accounts.forEach((a) => hostError.set(a.connectionId, a.error ?? null));
   });
   const rowStatus = (c: (typeof connections)[number]) =>
-    HOSTING.has(c.provider?.toLowerCase())
+    isHostingProvider(c.provider)
       ? hostError.has(c._id) ? (hostError.get(c._id) ? "API error" : "Connected") : null
       : c.status || null;
+  const unread = failed && connections.length === 0;
   const failing = connections.filter((c) => {
     const s = rowStatus(c);
     return s !== null && toneFor(s) === "redline";
@@ -47,7 +48,7 @@ function ConnectedSystems() {
     <Panel
       title="Connected systems"
       description={
-        loading ? "Loading…" : `${connections.length - failing} connected${failing ? ` · ${failing} failing` : ""}`
+        loading ? "Loading…" : unread ? "Could not load your connections." : `${connections.length - failing} connected${failing ? ` · ${failing} failing` : ""}`
       }
       actions={
         <Button asChild variant="outline" size="sm">
@@ -56,7 +57,7 @@ function ConnectedSystems() {
       }
       bodyClassName="p-0"
     >
-      {!loading && connections.length === 0 ? (
+      {!loading && !unread && connections.length === 0 ? (
         <div className="p-4">
           <EmptySheet icon={Cable} title="Nothing connected yet">
             Connect a hosting account or a database to see it here.
@@ -65,7 +66,7 @@ function ConnectedSystems() {
       ) : (
         <ul>
           {connections.map((c) => {
-            const hosting = HOSTING.has(c.provider?.toLowerCase());
+            const hosting = isHostingProvider(c.provider);
             const Icon = hosting ? Server : Database;
             return (
               <li key={c._id} className="flex items-center gap-3 border-b px-4 py-2.5 last:border-b-0">

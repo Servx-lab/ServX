@@ -1,5 +1,7 @@
 import { useState, useMemo, useEffect, useRef } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { DatabaseType } from './types';
+import { isHostingProvider } from '@/features/hosting/providers';
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogDescription } from "@/components/ui/dialog";
 import { 
@@ -37,7 +39,9 @@ export const DatabaseController = ({ initialSource }: DatabaseControllerProps) =
   
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
   const [connections, setConnections] = useState<any[]>([]);
-  const [loadingConnections, setLoadingConnections] = useState(false);
+  const [loadingConnections, setLoadingConnections] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const queryClient = useQueryClient();
 
   // Explorer State
   const [databases, setDatabases] = useState<{name: string; sizeOnDisk: number}[]>([]);
@@ -68,7 +72,7 @@ export const DatabaseController = ({ initialSource }: DatabaseControllerProps) =
       try {
           await apiClient.delete(`/connections/${deleteTarget.id}`);
           toast({ title: "Connection Deleted" });
-          fetchConnections();
+          refreshConnections();
           if (selectedSource === deleteTarget.id) {
               setSelectedSource(null);
           }
@@ -95,8 +99,8 @@ export const DatabaseController = ({ initialSource }: DatabaseControllerProps) =
         // Open the first database of your own instead of a prompt
         const first = dbs.find((d) => !SYSTEM_DATABASES.has(d.name));
         if (first) handleDatabaseSelect(first.name, connectionId);
-      } catch(err) {
-          toast({ title: "Error", description: "Failed to explore databases.", variant: "destructive" });
+      } catch(err: any) {
+          toast({ title: "Error", description: err.response?.data?.message || "Failed to explore databases.", variant: "destructive" });
       } finally {
           setLoadingDatabases(false);
       }
@@ -122,8 +126,8 @@ export const DatabaseController = ({ initialSource }: DatabaseControllerProps) =
             typeof c === 'string' ? { name: c, type: 'table' } : c
           );
           setCollections(normalized);
-      } catch(err) {
-          toast({ title: "Error", description: "Failed to list collections.", variant: "destructive" });
+      } catch(err: any) {
+          toast({ title: "Error", description: err.response?.data?.message || "Failed to list collections.", variant: "destructive" });
       } finally {
           setLoadingCollections(false);
       }
@@ -142,8 +146,8 @@ export const DatabaseController = ({ initialSource }: DatabaseControllerProps) =
               collectionName: colName 
           });
           setExplorerDocuments(res.data.documents || []);
-      } catch(err) {
-          toast({ title: "Error", description: "Failed to query rows.", variant: "destructive" });
+      } catch(err: any) {
+          toast({ title: "Error", description: err.response?.data?.message || "Failed to query rows.", variant: "destructive" });
       } finally {
           setLoadingDocuments(false);
       }
@@ -154,7 +158,9 @@ export const DatabaseController = ({ initialSource }: DatabaseControllerProps) =
         setLoadingConnections(true);
         const res = await apiClient.get('/connections');
         setConnections(res.data);
+        setLoadFailed(false);
     } catch (err) {
+        setLoadFailed(true);
         console.error("Failed to fetch connections", err);
     } finally {
         setLoadingConnections(false);
@@ -165,22 +171,22 @@ export const DatabaseController = ({ initialSource }: DatabaseControllerProps) =
     fetchConnections();
   }, []);
 
-  const handleConnectionAdded = () => {
-      setIsAddDialogOpen(false);
+  // The sidebar and the dashboard list the same connections
+  const refreshConnections = () => {
       fetchConnections();
+      queryClient.invalidateQueries({ queryKey: ['connections'] });
   };
 
-  const HOSTING_PROVIDERS = ['vercel', 'render', 'railway', 'digitalocean', 'fly.io', 'aws'];
+  const handleConnectionAdded = () => {
+      setIsAddDialogOpen(false);
+      refreshConnections();
+  };
 
   const connectionOptions = useMemo(() => {
       const options: { id: string, label: string, provider: string, shared?: boolean }[] = [];
 
       connections
-          .filter(conn => {
-              const provider = (conn.provider || '').trim().toLowerCase();
-              const name = (conn.name || '').trim().toLowerCase();
-              return !HOSTING_PROVIDERS.includes(provider) && !name.includes('hosting');
-          })
+          .filter(conn => !isHostingProvider(conn.provider))
           .forEach(conn => {
               options.push({ 
                   id: conn._id, 
@@ -214,7 +220,7 @@ export const DatabaseController = ({ initialSource }: DatabaseControllerProps) =
               variant="ghost"
               size="icon"
               className="h-8 w-8 text-muted-foreground"
-              onClick={fetchConnections}
+              onClick={refreshConnections}
               disabled={loadingConnections}
               aria-label="Refresh connections"
             >
@@ -240,7 +246,17 @@ export const DatabaseController = ({ initialSource }: DatabaseControllerProps) =
           </>
         }
       >
-        {connectionOptions.length === 0 && !loadingConnections ? (
+        {loadFailed && connectionOptions.length === 0 ? (
+          <div className="p-4">
+            <EmptySheet
+              icon={AlertTriangle}
+              title="Could not load your connections"
+              action={<Button variant="outline" size="sm" onClick={fetchConnections} disabled={loadingConnections}>Try again</Button>}
+            >
+              Your saved connections are safe. The server did not answer.
+            </EmptySheet>
+          </div>
+        ) : connectionOptions.length === 0 && !loadingConnections ? (
           <div className="p-4">
             <EmptySheet icon={Database} title="No databases connected">
               Add a connection to explore its schemas and rows here.

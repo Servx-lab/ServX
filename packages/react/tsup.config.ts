@@ -9,4 +9,5 @@ export default defineConfig({
   clean: true,
   external: ['react', 'react-dom'],
   minify: true, // Minify for production performance
+  banner: { js: '"use client";' }, // Next.js app router: the provider holds state
 });

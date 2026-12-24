@@ -84,13 +84,14 @@ export const ServicesTable: React.FC<ServicesTableProps> = ({
 
     const fetchLogs = async () => {
       try {
-        const url = `/connections/hosting/${providerKey}/logs/${selectedLogService}?connectionId=${encodeURIComponent(connectionId)}`;
+        const url = `/connections/hosting/${providerKey}/logs/${encodeURIComponent(selectedLogService)}?connectionId=${encodeURIComponent(connectionId)}`;
       const res = await apiClient.get(url);
         if (res.data && res.data.logs) {
           setLogs(res.data.logs);
         }
       } catch (err) {
         console.error('Failed to fetch logs', err);
+        setLogs((shown) => shown.length ? shown : ['[error] The logs could not be loaded. Trying again every 10 seconds.']);
       } finally {
         setIsFetchingLogs(false);
       }
@@ -100,7 +101,7 @@ export const ServicesTable: React.FC<ServicesTableProps> = ({
     const interval = setInterval(fetchLogs, 10000);
     
     return () => clearInterval(interval);
-  }, [activeTab, selectedLogService, providerKey]);
+  }, [activeTab, selectedLogService, providerKey, connectionId]);
 
   // Auto-scroll to bottom without jumping the main page
   useEffect(() => {
@@ -169,6 +170,7 @@ export const ServicesTable: React.FC<ServicesTableProps> = ({
                       {supportsEnvManager ? (
                         <HostingEnvDialog
                           providerKey={providerKey}
+                          connectionId={connectionId}
                           serviceId={svc.id}
                           serviceName={svc.name}
                         />

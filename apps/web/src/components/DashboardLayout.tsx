@@ -1,11 +1,12 @@
 import { Outlet, useLocation } from "react-router-dom";
 import { Suspense, useEffect, useState } from "react";
-import { Menu, WifiOff } from "lucide-react";
+import { Loader2, Menu, ServerCrash, WifiOff } from "lucide-react";
 import { CommandMenu } from "@/components/CommandMenu";
 import Sidebar, { SidebarNav } from "@/components/Sidebar";
 import ServXLogo from "@/components/ServXLogo";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import AttackPathsWarmup from "@/features/attack-paths/AttackPathsWarmup";
+import { useServerState } from "@/lib/serverWake";
 import { useOnlineStatus } from "@/components/vendor/devsloka/use-online-status";
 
 export const InnerLoader = ({ label = "Loading" }: { label?: string }) => (
@@ -27,6 +28,7 @@ const DashboardLayout = () => {
   const [open, setOpen] = useState(false);
   const { pathname } = useLocation();
   const online = useOnlineStatus();
+  const server = useServerState();
 
   useEffect(() => setOpen(false), [pathname]);
 
@@ -65,6 +67,26 @@ const DashboardLayout = () => {
             <span>
               <span className="font-medium">Offline.</span> What you see may be out of date until the connection returns.
             </span>
+          </div>
+        )}
+
+        {online && server === "waking" && (
+          <div role="status" className="flex shrink-0 items-center gap-2 border-b bg-card px-4 py-2 text-[13px] text-muted-foreground">
+            <Loader2 className="h-4 w-4 shrink-0 animate-spin" strokeWidth={1.75} aria-hidden />
+            <span>
+              <span className="font-medium text-foreground">Starting the server.</span> It sleeps when nobody uses it. This can take up to two minutes.
+            </span>
+          </div>
+        )}
+        {online && server === "down" && (
+          <div role="alert" className="flex shrink-0 items-center gap-2 border-b border-redline/50 bg-redline/10 px-4 py-2 text-[13px] text-redline">
+            <ServerCrash className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden />
+            <span className="flex-1">
+              <span className="font-medium">The ServX server is not answering.</span> Nothing you saved is lost.
+            </span>
+            <button type="button" onClick={() => window.location.reload()} className="shrink-0 font-medium underline underline-offset-4">
+              Try again
+            </button>
           </div>
         )}
 

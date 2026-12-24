@@ -1,13 +1,17 @@
 import axios from 'axios';
 import { supabase } from './supabase';
 import { getDeviceUUID } from './deviceUtils';
+import { serverWake, serverWasAway } from './serverWake';
 
 declare module 'axios' {
   interface InternalAxiosRequestConfig {
     skipAuthErrorLog?: boolean;
+    retryWhenAwake?: boolean;
   }
   interface AxiosRequestConfig {
     skipAuthErrorLog?: boolean;
+    /** Send once more if the server was asleep. Reads always do; set it only where sending twice is harmless. */
+    retryWhenAwake?: boolean;
   }
 }
 
@@ -31,6 +35,7 @@ export function buildApiBaseUrl(inputUrl: string): string {
 }
 
 const baseURL = buildApiBaseUrl(rawUrl);
+const server = serverWake(baseURL);
 
 /** EventSource cannot send headers, so the session token and device id go in the query. */
 export async function buildEventStreamUrl(path: string): Promise<string | null> {
@@ -50,6 +55,8 @@ const apiClient = axios.create({
 // Request Interceptor: Attach Supabase JWT & Device Fingerprint
 apiClient.interceptors.request.use(
   async (config) => {
+    server.wakeIfQuiet();
+
     // Attach Device Fingerprint in headers
     try {
       const fingerprint = await getDeviceUUID();
@@ -90,8 +97,19 @@ apiClient.interceptors.request.use(
 
 // Response Interceptor: Global Error Handling
 apiClient.interceptors.response.use(
-  (response) => response,
-  (error) => {
+  (response) => {
+    server.answered();
+    return response;
+  },
+  async (error) => {
+    const { config } = error;
+    if (!serverWasAway(error)) {
+      if (error.response) server.answered();
+    } else if (config && navigator.onLine) {
+      const retry = config.retryWhenAwake ?? config.method === 'get';
+      if (retry && (await server.wake())) return apiClient.request({ ...config, retryWhenAwake: false });
+    }
+
     if (error.response?.status === 401 && !error.config?.skipAuthErrorLog) {
       console.error('Unauthorized API Call:', {
         url: error.config?.url,

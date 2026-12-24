@@ -9,30 +9,6 @@ import { getHostingStatus, getConnections } from '@/features/hosting/api';
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
-async function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    try {
-        return await Promise.race<T>([
-            promise,
-            new Promise<T>((_, reject) => {
-                timer = setTimeout(() => reject(new Error(`${label} timed out after ${ms}ms`)), ms);
-            }),
-        ]);
-    } finally {
-        if (timer) clearTimeout(timer);
-    }
-}
-
-function extractGitHubOAuthFields(session: any) {
-    const providerToken = session?.provider_token;
-    const providerRefreshToken = session?.provider_refresh_token;
-
-    return {
-        githubAccessToken: providerToken,
-        githubRefreshToken: providerRefreshToken,
-    };
-}
-
 export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     const [user, setUser] = useState<AuthUser | null>(null);
     const [loading, setLoading] = useState(true);
@@ -56,7 +32,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
             setGithubTokenValid(false);
             return false;
         } catch {
-            setGithubTokenValid(false);
+            // No answer is not "not connected": let the repository request report what is wrong
+            setGithubTokenValid(true);
             return false;
         }
     }, []);
@@ -139,9 +116,14 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
                 let tokenIsGood = false;
                 if (hasGitHub) {
                     tokenIsGood = await checkGitHubTokenHealth();
+                } else {
+                    setGithubTokenValid(false);
                 }
                 prefetchUserData(!tokenIsGood);
             } catch (err: any) {
+                // Let the next session event try again, and let each page show its own error meanwhile
+                lastSyncedUid.current = null;
+                setGithubTokenValid((known) => known ?? true);
                 // If the backend isn't running (e.g. frontend-only dev mode), 
                 // silently ignore ERR_NETWORK to prevent console spam.
                 if (err.code !== 'ERR_NETWORK') {

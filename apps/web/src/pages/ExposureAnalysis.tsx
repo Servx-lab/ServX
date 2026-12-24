@@ -14,6 +14,7 @@ import { openFindingsTrend, type FindingSpan } from '@/features/exposure/trend';
 import apiClient from '@/lib/apiClient';
 import { cn } from '@/lib/utils';
 import {
+  ShieldAlert,
   ShieldCheck,
   Globe,
   Server,
@@ -542,7 +543,7 @@ const ExposureAnalysis = () => {
               <TableBody>
                 {visibleFindings.map((finding) => {
                   const status = STATUS_STYLES[severityToStatus(finding.severity)];
-                  const Icon = CATEGORY_ICON[finding.category];
+                  const Icon = CATEGORY_ICON[finding.category] ?? ShieldAlert;
                   const expanded = expandedId === finding.id;
                   const weight = SEVERITY_WEIGHT[finding.severity];
                   return (
@@ -559,7 +560,7 @@ const ExposureAnalysis = () => {
                             </div>
                           </div>
                         </TableCell>
-                        <TableCell className="whitespace-nowrap py-2.5 text-[13px] text-muted-foreground">{CATEGORY_LABEL[finding.category]}</TableCell>
+                        <TableCell className="whitespace-nowrap py-2.5 text-[13px] text-muted-foreground">{CATEGORY_LABEL[finding.category] ?? finding.category}</TableCell>
                         <TableCell className="py-2.5">
                           <Status tone={status.tone}>{status.label}</Status>
                         </TableCell>

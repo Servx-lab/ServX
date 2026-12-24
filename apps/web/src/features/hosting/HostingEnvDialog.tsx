@@ -53,8 +53,10 @@ export function HostingEnvDialog({
   providerKey,
   serviceId,
   serviceName,
+  connectionId,
 }: {
   providerKey: string;
+  connectionId: string;
   serviceId: string;
   serviceName: string;
 }) {
@@ -68,7 +70,7 @@ export function HostingEnvDialog({
     setLoading(true);
     setError(null);
     try {
-      const rows = await fetchHostingEnvVariables(providerKey, serviceId);
+      const rows = await fetchHostingEnvVariables(providerKey, serviceId, connectionId);
       setVariables(rows);
     } catch (e: unknown) {
       const ax = e as { response?: { data?: { message?: string } } };
@@ -78,7 +80,7 @@ export function HostingEnvDialog({
     } finally {
       setLoading(false);
     }
-  }, [providerKey, serviceId]);
+  }, [providerKey, serviceId, connectionId]);
 
   useEffect(() => {
     if (open) {

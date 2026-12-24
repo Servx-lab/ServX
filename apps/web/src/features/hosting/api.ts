@@ -34,9 +34,11 @@ export async function getConnections(): Promise<ConnectionListItem[]> {
 export async function fetchHostingEnvVariables(
   provider: string,
   serviceId: string,
+  connectionId: string,
 ): Promise<HostingEnvVariable[]> {
   const res = await apiClient.get<{ variables: HostingEnvVariable[] }>(
     `/connections/hosting/${encodeURIComponent(provider)}/env/${encodeURIComponent(serviceId)}`,
+    { params: { connectionId } },
   );
   return res.data.variables ?? [];
 }

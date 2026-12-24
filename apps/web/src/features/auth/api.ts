@@ -3,7 +3,7 @@ import { supabase } from '@/lib/supabase';
 import { SyncUserPayload } from './types';
 
 export const syncUser = async (payload: SyncUserPayload): Promise<{ message: string; userId: string; error?: string }> => {
-  const res = await apiClient.post('/auth/sync', payload);
+  const res = await apiClient.post('/auth/sync', payload, { retryWhenAwake: true });
   return res.data;
 };
 

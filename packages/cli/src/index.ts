@@ -5,6 +5,10 @@ import path from 'path';
 import axios from 'axios';
 import ora from 'ora';
 
+const API_URL = (process.env.SERVX_API_URL || 'https://servx-ofak.onrender.com').replace(/\/+$/, '');
+const SITE = 'https://servx.vercel.app';
+const VERSION = '1.0.0';
+
 const args = process.argv.slice(2);
 const command = args[0];
 
@@ -40,18 +44,17 @@ if (command !== 'init') {
 ${colors.blue}${colors.bold}ServX Command Line Interface${colors.reset}
 
 Usage:
-  npx @servx/cli init --key=<SERVX_PIN>
+  npx ${SITE}/sdk/servx-cli-${VERSION}.tgz init --key=<SERVX_PIN>
 `);
     process.exit(1);
 }
 
 if (!pin) {
     logError('Missing required --key=<SERVX_PIN> parameter.');
-    console.log(`Example: npx @servx/cli init --key=svx_a1b2c3d4e5f6`);
+    console.log(`Copy the full command from Operations in the ServX console.`);
     process.exit(1);
 }
 
-const API_URL = process.env.SERVX_API_URL || 'http://localhost:5000';
 
 async function performHandshake() {
     console.log(`\n${colors.bold}Initializing ServX Remote Kill Switch integration...${colors.reset}\n`);
@@ -68,8 +71,8 @@ async function performHandshake() {
 
     // --- TEST 2: Environment Sync ---
     const spinner2 = ora('Test 2: Validating local framework environment...').start();
+    let packageJson: any = {};
     try {
-        let packageJson = {};
         const pkgPath = path.join(process.cwd(), 'package.json');
         if (fs.existsSync(pkgPath)) {
             packageJson = JSON.parse(fs.readFileSync(pkgPath, 'utf-8'));
@@ -92,7 +95,7 @@ async function performHandshake() {
     const spinner3 = ora('Test 3: Checking persistent SSE tunnel for remote signals...').start();
     try {
         // Axios waits for the entire stream to resolve (server ends connection after 3000ms)
-        const response = await axios.get(`${API_URL}/api/verify/stream?pin=${pin}`);
+        const response = await axios.get(`${API_URL}/api/verify/stream?pin=${encodeURIComponent(pin)}`);
         const responseData = response.data.toString();
         
         if (responseData.includes('VERIFIED')) {
@@ -124,10 +127,12 @@ async function performHandshake() {
         console.log(`\n${colors.green}✔${colors.reset} Successfully injected PIN into ${targetEnvName}.`);
     }
 
+    // Each framework reads only its own: naming both would crash the other
+    const isNext = !!(packageJson.dependencies?.next || packageJson.devDependencies?.next);
     console.log(`
 ${colors.bold}Next Steps:${colors.reset}
 1. Install the React SDK:
-   ${colors.yellow}npm install @servx/react${colors.reset}
+   ${colors.yellow}npm install ${SITE}/sdk/servx-react-${VERSION}.tgz${colors.reset}
    
 2. Wrap your application tree (e.g., in layout.tsx or main.tsx):
 
@@ -135,7 +140,7 @@ ${colors.bold}Next Steps:${colors.reset}
 
    export default function RootLayout({ children }) {
      return (
-       ${colors.cyan}<ServXProvider projectKey={process.env.NEXT_PUBLIC_SERVX_PIN || import.meta.env.VITE_SERVX_PIN}>${colors.reset}
+       ${colors.cyan}<ServXProvider projectKey={${isNext ? 'process.env.NEXT_PUBLIC_SERVX_PIN' : 'import.meta.env.VITE_SERVX_PIN'}}>${colors.reset}
          {children}
        ${colors.cyan}</ServXProvider>${colors.reset}
      );

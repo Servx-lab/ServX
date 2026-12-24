@@ -1,4 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
 import type { ConnectionListItem, DbInfo } from './types';
 import {
@@ -9,27 +11,18 @@ import {
   exploreDocuments,
 } from './api';
 
-/** Fetches all user connections on mount and exposes a `refetch` callback. */
+const NONE: ConnectionListItem[] = [];
+
+/** All connections of the user: one request, shared by the sidebar, the dashboard and the hosting pages. */
 export function useConnections() {
-  const [connections, setConnections] = useState<ConnectionListItem[]>([]);
-  const [loading, setLoading] = useState(false);
+  const { user } = useAuth();
+  const { data = NONE, isPending, isError, refetch } = useQuery({
+    queryKey: ['connections', user?.id],
+    queryFn: getConnections,
+    enabled: !!user,
+  });
 
-  const refetch = useCallback(async () => {
-    setLoading(true);
-    try {
-      setConnections(await getConnections());
-    } catch (err) {
-      console.error('Failed to fetch connections', err);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    refetch();
-  }, [refetch]);
-
-  return { connections, loading, refetch };
+  return { connections: data, loading: isPending, failed: isError, refetch };
 }
 
 /** Returns a function that deletes a connection by id, with toast feedback. */

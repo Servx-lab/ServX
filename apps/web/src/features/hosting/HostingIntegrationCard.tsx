@@ -1,12 +1,13 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { Loader2 } from 'lucide-react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { Loader2, ServerCrash } from 'lucide-react';
 import { toast } from 'sonner';
 import { useNavigate } from 'react-router-dom';
 import apiClient from '@/lib/apiClient';
 import { useLocalCache } from '@/hooks/useLocalCache';
 import { useConnections } from '@/features/databases/hooks';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Panel } from '@/components/drawing';
+import { Button } from '@/components/ui/button';
+import { EmptySheet, Panel } from '@/components/drawing';
 import type { StateTone } from './components/HostingCharts';
 
 import { 
@@ -27,7 +28,7 @@ const HostingIntegrationCard: React.FC<HostingIntegrationCardProps> = ({
   provider = 'Render',
   connectionId,
 }) => {
-  const [status, setStatus] = useState<'idle' | 'loading' | 'connecting' | 'connected' | 'error'>('loading');
+  const [status, setStatus] = useState<'idle' | 'loading' | 'connecting' | 'connected' | 'error' | 'unreachable'>('loading');
   const [tokenInput, setTokenInput] = useState('');
   const [urlInput, setUrlInput] = useState('');
   const [aliasInput, setAliasInput] = useState('');
@@ -42,9 +43,7 @@ const HostingIntegrationCard: React.FC<HostingIntegrationCardProps> = ({
   const [disconnecting, setDisconnecting] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   
-  const loadingTimeoutRef = React.useRef<NodeJS.Timeout|null>(null);
-  const statusRef = React.useRef(status);
-  React.useEffect(() => { statusRef.current = status; }, [status]);
+  const latestFetch = useRef(0);
   const { data: cachedData, updateCache } = useLocalCache();
   const navigate = useNavigate();
   const { connections: globalConnections, refetch: refetchGlobalConnections } = useConnections();
@@ -58,20 +57,6 @@ const HostingIntegrationCard: React.FC<HostingIntegrationCardProps> = ({
   }, [refetchGlobalConnections]);
 
   const config = useMemo(() => PROVIDER_CONFIGS[provider] || PROVIDER_CONFIGS.Render, [provider]);
-
-  const isConnectedInCache = useMemo(() => {
-    if (!cachedData?.connections) return false;
-    const dbName = {
-      'vercel': 'Vercel',
-      'render': 'Render',
-      'railway': 'Railway',
-      'digitalocean': 'DigitalOcean',
-      'fly': 'Fly.io',
-      'aws': 'AWS',
-      'coolify': 'Coolify'
-    }[config.key];
-    return cachedData.connections.some((c: any) => c.provider === dbName);
-  }, [cachedData, config.key, config.label]);
 
   const accountsWithAvatars = useMemo(() => {
     return accounts.map(acc => {
@@ -87,186 +72,79 @@ const HostingIntegrationCard: React.FC<HostingIntegrationCardProps> = ({
     });
   }, [accounts, globalConnections]);
 
-  /**
-   * Fetches the latest status and data for the current hosting provider.
-   * @param isSilent - If true, prevents showing a full-screen loading state or error message.
-   */
-  const fetchData = useCallback(async (isSilent = false, forceRefresh = false) => {
-    let cancelled = false;
-    if (!isSilent) setErrorMsg('');
+  const showAccount = (accountId: string, account: any) => {
+    setSelectedAccountId(accountId);
+    setProviderUser(account.user);
+    setServices(account.services || []);
+    setDeployments(account.deployments || []);
+    setActiveAccountError(account.error || null);
+  };
 
+  const cachedStatuses = useRef(cachedData?.hostingStatuses);
+  cachedStatuses.current = cachedData?.hostingStatuses;
+
+  /**
+   * Lists the accounts of this provider, then loads the one on screen.
+   * The server is always asked: the browser's copy can be missing or old.
+   */
+  const fetchData = useCallback(async (forceRefresh = false) => {
     if (connectionId === 'new') {
-        setStatus('idle');
-        return () => { cancelled = true; };
+      setStatus('idle');
+      return;
     }
+    const fetchId = ++latestFetch.current;
+    const outdated = () => fetchId !== latestFetch.current;
 
     try {
-      // Phase 1: Granular Discovery - get lightweight list of all connections for this provider
-      const listResponse = await apiClient.get(`/connections/hosting/${config.key}/list`);
-      if (cancelled) return;
-
-      if (listResponse.data.connected && listResponse.data.accounts && listResponse.data.accounts.length > 0) {
-        const fullAccountsList = listResponse.data.accounts;
-        setAccounts(fullAccountsList);
-        
-        const targetId = connectionId || selectedAccountId || fullAccountsList[0].connectionId;
-        
-        // Phase 2: Granular Fetch - only pull heavy external API data for the specific active connection
-        const queryStr = forceRefresh ? `&refresh=true` : '';
-        const response = await apiClient.get(`/connections/hosting/${config.key}/status?connectionId=${encodeURIComponent(targetId)}${queryStr}`);
-        if (cancelled) return;
-
-        if (response.data.connected && response.data.accounts && response.data.accounts.length > 0) {
-            // The backend returns an array, but with our granular fetch it only contains the 1 targeted account
-            const activeAccount = response.data.accounts[0];
-            
-            setSelectedAccountId(targetId);
-            setProviderUser(activeAccount.user);
-            setServices(activeAccount.services || []);
-            setDeployments(activeAccount.deployments || []);
-            setActiveAccountError(activeAccount.error || null);
-            setStatus('connected');
-            
-            // SWR Caching - we cache the list, and we can cache the specific account data separately if needed.
-            // For now, we just cache what we have to prevent loading spinners.
-            if (updateCache) {
-                const updatedStatuses = { 
-                    ...(cachedData?.hostingStatuses || {}),
-                    [config.key]: {
-                        accounts: fullAccountsList,
-                        activeAccountCache: {
-                           [targetId]: activeAccount
-                        }
-                    }
-                };
-                updateCache({ hostingStatuses: updatedStatuses });
-            }
-        } else {
-            setStatus('idle');
-        }
-      } else {
-        if (listResponse.data.error && !isSilent) {
-            setStatus('error');
-            setErrorMsg(listResponse.data.error);
-        } else {
-            setStatus('idle');
-        }
+      const { data: list } = await apiClient.get(`/connections/hosting/${config.key}/list`);
+      if (outdated()) return;
+      if (!list.connected || !list.accounts?.length) {
+        setAccounts([]);
+        setStatus('idle');
+        return;
       }
+      setAccounts(list.accounts);
+
+      const targetId: string = connectionId || list.accounts[0].connectionId;
+      const { data: detail } = await apiClient.get(`/connections/hosting/${config.key}/status`, {
+        params: { connectionId: targetId, ...(forceRefresh && { refresh: true }) },
+      });
+      if (outdated()) return;
+      const account = detail.accounts?.[0];
+      if (!detail.connected || !account) {
+        setStatus('idle');
+        return;
+      }
+
+      showAccount(targetId, account);
+      setStatus('connected');
+      updateCache({
+        hostingStatuses: {
+          ...cachedStatuses.current,
+          [config.key]: { accounts: list.accounts, activeAccountCache: { [targetId]: account } },
+        },
+      });
     } catch (err: any) {
-      if (cancelled) return;
+      if (outdated()) return;
       if (err.response?.status === 404) {
         setStatus('idle');
       } else {
-        if (!isSilent) {
-          setStatus('error');
-          setErrorMsg(err.response?.data?.message || 'Failed to fetch status');
-        }
+        // Keep what is on screen when a refresh fails
+        setStatus((shown) => (shown === 'connected' ? shown : 'unreachable'));
+        setErrorMsg(err.response?.data?.message || 'The server did not answer.');
+        if (forceRefresh) toast.error(`Could not refresh ${config.label}. Try again.`);
       }
     } finally {
-        setRefreshing(false);
-        if (loadingTimeoutRef.current) clearTimeout(loadingTimeoutRef.current);
+      if (!outdated()) setRefreshing(false);
     }
+  }, [config.key, config.label, connectionId, updateCache]);
 
-    return () => { cancelled = true; };
-  }, [config.key, connectionId, selectedAccountId, updateCache]);
-
-  /**
-   * Effect to handle provider switching and initial data loading with SWR pattern.
-   */
   useEffect(() => {
-    let cancelled = false;
-    if (loadingTimeoutRef.current) clearTimeout(loadingTimeoutRef.current);
-
-    // Initial state reset for new provider or connection switch
-    setProviderUser(null);
-    setServices([]);
-    setDeployments([]);
-    setActiveAccountError(null);
-    setDisconnecting(false);
-    setRefreshing(false);
-    
-    if (connectionId === 'new') {
-        setStatus('idle');
-        return;
-    }
-    
-    if (!config) { 
-        setStatus('idle'); 
-        return; 
-    }
-
-    // 1. Check for cached data (SWR Pattern)
-    const cachedProviderData = cachedData?.hostingStatuses?.[config.key];
-    const knownConnected = isConnectedInCache;
-
-    // Artificial brief delay to allow entry animations to trigger (the "vibe" the user wants)
-    const MIN_LOADING_MS = 500;
-    const startTime = Date.now();
-
-    const handleDataFetch = async (isSilent: boolean) => {
-        await fetchData(isSilent);
-        const elapsed = Date.now() - startTime;
-        if (elapsed < MIN_LOADING_MS) {
-            await new Promise(resolve => setTimeout(resolve, MIN_LOADING_MS - elapsed));
-        }
-        // Do NOT override status here — let fetchData be the sole authority
-    };
-
-    if (cachedProviderData?.accounts && cachedProviderData?.accounts.length > 0) {
-        // We have data! Show it but stay in loading state briefly for animations
-        setAccounts(cachedProviderData.accounts);
-        
-        const targetId = connectionId || selectedAccountId || cachedProviderData.accounts[0].connectionId;
-        
-        // If we have granular cache for this specific connection, load it immediately
-        const activeAccount = cachedProviderData.activeAccountCache?.[targetId];
-        
-        if (activeAccount) {
-            setSelectedAccountId(targetId);
-            setProviderUser(activeAccount.user);
-            setServices(activeAccount.services || []);
-            setDeployments(activeAccount.deployments || []);
-            setActiveAccountError(activeAccount.error || null);
-        }
-        
-        setStatus('loading'); // Stay in loading to show skeleton
-        
-        handleDataFetch(true); // Revalidate in background
-        return;
-    }
-
-    if (!knownConnected) {
-        setStatus('idle');
-        return;
-    }
-
-    // Known connected but no data yet
     setStatus('loading');
-    
-    // Safety timeout
-    loadingTimeoutRef.current = setTimeout(() => {
-       if (!cancelled && statusRef.current === 'loading') setStatus('idle');
-    }, 8000);
-
-    handleDataFetch(false);
-
-    return () => { 
-      cancelled = true; 
-      if (loadingTimeoutRef.current) clearTimeout(loadingTimeoutRef.current);
-    };
-  }, [provider, config.key, isConnectedInCache, fetchData]);
-
-  useEffect(() => {
-    if (accounts.length > 0 && selectedAccountId) {
-        const activeAccount = accounts.find((a: any) => a.connectionId === selectedAccountId);
-        if (activeAccount) {
-            setProviderUser(activeAccount.user);
-            setServices(activeAccount.services || []);
-            setDeployments(activeAccount.deployments || []);
-            setActiveAccountError(activeAccount.error || null);
-        }
-    }
-  }, [selectedAccountId, accounts]);
+    void fetchData();
+    // Ignore an answer that arrives after leaving
+    return () => void latestFetch.current++;
+  }, [fetchData]);
 
   const handleConnect = async () => {
     if (!tokenInput.trim()) return;
@@ -290,26 +168,9 @@ const HostingIntegrationCard: React.FC<HostingIntegrationCardProps> = ({
         await refetchGlobalConnections();
         window.dispatchEvent(new Event('servx-connection-updated'));
         
-        // Optimistically update the cache so `isConnectedInCache` becomes true instantly
-        if (cachedData && updateCache) {
-            const newConn = {
-                id: res.data.connection._id,
-                name: res.data.connection.name,
-                provider: res.data.connection.provider,
-                createdAt: res.data.connection.createdAt || new Date().toISOString()
-            };
-            
-            updateCache({
-                ...cachedData,
-                connections: [newConn, ...(cachedData.connections || [])]
-            });
-        }
-        
-        // Now force the dashboard into loading state and fetch live data
         setStatus('loading');
         
         if (res.data.connection && res.data.connection._id) {
-            // Because isConnectedInCache is now true, navigate won't cause it to fall back to 'idle'
             navigate(`/hosting/${config.key}/${res.data.connection._id}`);
         } else {
             await fetchData();
@@ -324,20 +185,14 @@ const HostingIntegrationCard: React.FC<HostingIntegrationCardProps> = ({
   const handleDisconnect = async () => {
     setDisconnecting(true);
     try {
-      await apiClient.delete(`/connections/hosting/${config.key}`);
-      setStatus('idle');
-      setServices([]);
-      setDeployments([]);
-      
-      // Update local cache manually
-      if (cachedData && updateCache) {
-          updateCache({
-              ...cachedData,
-              connections: cachedData.connections.filter((c: any) => c.provider !== config.label)
-          });
-      }
-      
+      // Only the account on screen; others of this provider stay connected
+      await apiClient.delete(`/connections/${selectedAccountId}`);
+      const { [config.key]: _removed, ...others } = cachedStatuses.current ?? {};
+      updateCache({ hostingStatuses: others });
       window.dispatchEvent(new Event('servx-connection-updated'));
+      setStatus('loading');
+      if (connectionId) navigate(`/hosting/${config.key}`);
+      else await fetchData();
     } catch (err) {
       toast.error(`Could not disconnect ${config.label}. Try again.`);
     } finally {
@@ -347,7 +202,7 @@ const HostingIntegrationCard: React.FC<HostingIntegrationCardProps> = ({
 
   const handleRefresh = async () => {
     setRefreshing(true);
-    await fetchData(true, true);
+    await fetchData(true);
   };
 
   const timeAgo = (timestamp: number) => {
@@ -423,6 +278,24 @@ const HostingIntegrationCard: React.FC<HostingIntegrationCardProps> = ({
             timeAgo={timeAgo}
             getStateTone={getStateTone}
         />
+    );
+  }
+
+  if (status === 'unreachable') {
+    return (
+      <Panel>
+        <EmptySheet
+          icon={ServerCrash}
+          title={`Could not load ${config.label}`}
+          action={
+            <Button variant="outline" onClick={() => { setStatus('loading'); void fetchData(); }}>
+              Try again
+            </Button>
+          }
+        >
+          {errorMsg} Your connected accounts are still saved.
+        </EmptySheet>
+      </Panel>
     );
   }
 

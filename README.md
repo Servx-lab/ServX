@@ -262,14 +262,14 @@ Using `@servx/cli` and `@servx/react`, any client app can hook directly into Ser
 ### 1. Codebase Handshake
 Initialize connection to the control plane using the CLI:
 ```bash
-npx @servx/cli init --key=<YOUR_SERVX_PIN>
+npx https://servx.vercel.app/sdk/servx-cli-1.0.0.tgz init --key=<YOUR_SERVX_PIN>
 ```
 *Passes env verification, establishes a temporary SSE signal tunnel, and appends `VITE_SERVX_PIN` into your local `.env`.*
 
 ### 2. Wrap your Application
 Install the SDK and wrap your entrypoint:
 ```bash
-npm install @servx/react
+npm install https://servx.vercel.app/sdk/servx-react-1.0.0.tgz
 ```
 
 ```tsx
@@ -277,10 +277,7 @@ import { ServXProvider } from '@servx/react';
 
 export default function App() {
   return (
-    <ServXProvider 
-      projectKey={import.meta.env.VITE_SERVX_PIN} 
-      baseUrl="http://localhost:5000"
-    >
+    <ServXProvider projectKey={import.meta.env.VITE_SERVX_PIN}>
       <MyApplicationTree />
     </ServXProvider>
   );

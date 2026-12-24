@@ -37,7 +37,7 @@ export function ServXProvider({
   projectKey, 
   children, 
   customFallback = false,
-  baseUrl = 'https://api.servx.dev', // Fallback to your production domain
+  baseUrl = 'https://servx-ofak.onrender.com',
   pollingIntervalMs = 15000
 }: ServXProviderProps) {
   const [isMaintenance, setIsMaintenance] = useState(false);
@@ -51,33 +51,28 @@ export function ServXProvider({
     }
 
     let intervalId: ReturnType<typeof setInterval>;
+    // The switch must keep working after the ServX server was away, so failures never stop the polling
+    let warned = false;
 
     const checkStatus = async () => {
       try {
         // Fetch the public maintenance status mapped to this unique PIN
         const res = await fetch(`${baseUrl}/api/repositories/sdk/${projectKey}/status`, {
-          // Ensure we bypass cache entirely to get the instant toggle state
-          cache: 'no-store',
-          headers: {
-            'Cache-Control': 'no-cache, no-store, must-revalidate',
-            'Pragma': 'no-cache'
-          }
+          // Bypass the cache to get the current state; no custom headers, which would need a CORS preflight
+          cache: 'no-store'
         });
         
         if (res.ok) {
           const data = await res.json();
-          // Assume backend returns { isMaintenance: boolean }
+          warned = false;
           setIsMaintenance(!!data.isMaintenance);
         }
       } catch (err: any) {
         // Silently fail in production to avoid crashing user applications
         // if the ServX network is experiencing latency.
-        if (err.name === 'TypeError' && err.message === 'Failed to fetch') {
-          // Stop polling if the server is completely unreachable (e.g. localhost down)
-          if (intervalId) clearInterval(intervalId);
-          console.warn('[ServX] Backend unreachable. Polling suspended.');
-        } else {
-          console.warn('[ServX] Polling sync degraded, maintaining previous operational state.');
+        if (!warned) {
+          warned = true;
+          console.warn('[ServX] Could not check for maintenance mode; keeping the current state and trying again.', err?.message);
         }
       } finally {
         setIsChecking(false);

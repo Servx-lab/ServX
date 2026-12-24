@@ -5,6 +5,9 @@
   "bin": {
     "servx": "./dist/index.js"
   },
+  "files": [
+    "dist"
+  ],
   "scripts": {
     "build": "tsc"
   },
