@@ -51,21 +51,25 @@ interface SceneConfig {
 }
 
 const SCENES: Record<SceneId, SceneConfig> = {
-  rack: { yaw: -0.58, pitch: 0.2, size: 0.8, turn: 0, sway: 0.1, slide: [0, 0, 1] },
-  automedic: { yaw: 0.3, pitch: 0.1, size: 0.72, turn: 0.2, facet: true },
-  database: { yaw: 0.2, pitch: 0.42, size: 0.8, turn: 0.12, spinLit: true, enter: { y: 1.7, spin: 5, burst: 0 } },
-  hosting: { yaw: 0.62, pitch: 0.46, size: 0.8, turn: 0.16, enter: { spin: 2.4, burst: 1.5 } },
-  vscode: { yaw: -0.42, pitch: 0.14, size: 0.84, turn: 0, sway: 0.3, enter: { y: 1.9, roll: 0.9, burst: 0 } },
-  github: { yaw: -0.36, pitch: 0.08, size: 1.12, turn: 0, sway: 0.34, enter: { x: -1.4, spin: -3, burst: 0.2 } },
-  attackpath: { yaw: 0.66, pitch: 0.48, size: 0.74, turn: 0.1, enter: { size: 0.3, spin: 4.2, roll: 1.6, burst: 0.5 } },
-  radar: { yaw: -0.5, pitch: 0.16, size: 0.84, turn: 0, sway: 0.12, sweep: 1, enter: { y: -1.2, spin: -2.6, burst: 0.25 } },
-  vault: { yaw: -0.42, pitch: 0.1, size: 0.82, turn: 0, sway: 0.12, slide: [1, 0, 0], pivot: [-0.98, 0, 0.12], enter: { x: 2.4, roll: -2.4, burst: 0 } },
-  rocket: { yaw: 0.42, pitch: 0.12, size: 0.82, turn: 0, sway: 0.14, enter: { y: -2.2, spin: 1.2, burst: 0 } },
-  mark: { yaw: -0.3, pitch: 0.08, size: 0.9, turn: 0, sway: 0.3 },
+  rack: { yaw: -0.58, pitch: 0.2, size: 0.72, turn: 0, sway: 0.1, slide: [0, 0, 1] },
+  automedic: { yaw: 0.3, pitch: 0.1, size: 0.66, turn: 0.2, facet: true },
+  database: { yaw: 0.2, pitch: 0.42, size: 0.66, turn: 0.12, spinLit: true, enter: { y: 1.7, spin: 5, burst: 0 } },
+  hosting: { yaw: 0.62, pitch: 0.46, size: 0.7, turn: 0.16, enter: { spin: 2.4, burst: 1.5 } },
+  vscode: { yaw: -0.42, pitch: 0.14, size: 0.64, turn: 0, sway: 0.3, enter: { y: 1.9, roll: 0.9, burst: 0 } },
+  github: { yaw: -0.36, pitch: 0.08, size: 0.92, turn: 0, sway: 0.34, enter: { x: -1.4, spin: -3, burst: 0.2 } },
+  attackpath: { yaw: 0.66, pitch: 0.48, size: 0.56, turn: 0.1, enter: { size: 0.3, spin: 4.2, roll: 1.6, burst: 0.5 } },
+  radar: { yaw: -0.5, pitch: 0.16, size: 0.6, turn: 0, sway: 0.12, sweep: 1, enter: { y: -1.2, spin: -2.6, burst: 0.25 } },
+  vault: { yaw: -0.42, pitch: 0.1, size: 0.62, turn: 0, sway: 0.12, slide: [1, 0, 0], pivot: [-0.98, 0, 0.12], enter: { x: 2.4, roll: -2.4, burst: 0 } },
+  rocket: { yaw: 0.42, pitch: 0.12, size: 0.68, turn: 0, sway: 0.14, enter: { y: -2.2, spin: 1.2, burst: 0 } },
+  mark: { yaw: -0.3, pitch: 0.08, size: 0.72, turn: 0, sway: 0.3 },
 };
 
 const REST: SceneTarget = { heat: 0, shatter: 0, heal: 0, distort: 0, shake: 0, spin: 1, particles: 0 };
 const PARTICLES = 7;
+
+/** How long a model on a console page moves before it stands still, and how it slows down at the end, in ms */
+const SETTLE = 5200;
+const SLOWING = 1500;
 
 /** The most pixels drawn in a frame, so large and sharp screens do not cost more than a laptop */
 const PIXELS = 3_000_000;
@@ -142,13 +146,17 @@ export class StageEngine {
   reduced = false;
   /** True while every section fills one window and scrolling snaps */
   snaps = false;
+  private pace = 1;
+
+  /** `small` draws one model that fills its own canvas, and stops once it has arrived, so an open page costs nothing */
+  constructor(private small = false) {}
 
   private scene(id: SceneId) {
     let s = this.scenes.get(id);
     if (!s) {
       this.scenes.set(id, (s = new Scene()));
       // The page opens on the finished rack: nothing plays before the visitor does something
-      if (id === "rack") s.apart = 0;
+      if (id === "rack" && !this.small) s.apart = 0;
     }
     return s;
   }
@@ -171,6 +179,8 @@ export class StageEngine {
 
   setNight(night: boolean) {
     this.nightTarget = night ? 1 : 0;
+    // A console page changes theme at once
+    if (this.small) this.night = this.nightTarget;
     this.wake();
   }
 
@@ -194,8 +204,8 @@ export class StageEngine {
     return this.canvas?.clientHeight || window.innerHeight;
   }
 
-  private wake() {
-    this.wakeUntil = performance.now() + 1600;
+  wake() {
+    this.wakeUntil = performance.now() + (this.small ? SETTLE : 1600);
   }
 
   /** Starts drawing. Returns false when the browser has no WebGL2, and the page then lays out without models. */
@@ -204,8 +214,7 @@ export class StageEngine {
     if (!gl) return false;
     this.canvas = canvas;
     this.gl = gl;
-    const small = Math.min(window.innerWidth, window.innerHeight) < 700;
-    this.shadowSize = small ? 512 : 1024;
+    this.shadowSize = this.small || Math.min(window.innerWidth, window.innerHeight) < 700 ? 512 : 1024;
     try {
       this.setup();
     } catch (error) {
@@ -218,13 +227,15 @@ export class StageEngine {
       window.addEventListener(type, fn, { passive: true });
       this.cleanup.push(() => window.removeEventListener(type, fn));
     };
-    on("scroll", () => this.wake());
     on("resize", () => this.wake());
-    on("pointermove", (e) => {
-      if (e.pointerType !== "mouse") return;
-      this.pointer.tx = (e.clientX / window.innerWidth) * 2 - 1;
-      this.pointer.ty = (e.clientY / window.innerHeight) * 2 - 1;
-    });
+    if (!this.small) {
+      on("scroll", () => this.wake());
+      on("pointermove", (e) => {
+        if (e.pointerType !== "mouse") return;
+        this.pointer.tx = (e.clientX / window.innerWidth) * 2 - 1;
+        this.pointer.ty = (e.clientY / window.innerHeight) * 2 - 1;
+      });
+    }
     const lost = (e: Event) => {
       e.preventDefault();
       cancelAnimationFrame(this.raf);
@@ -256,6 +267,8 @@ export class StageEngine {
     this.cleanup = [];
     this.dismiss();
     this.scenes.forEach((s) => (s.vao = null));
+    // Browsers keep only a few of these alive, and a console visit opens many pages
+    if (this.small) this.gl?.getExtension("WEBGL_lose_context")?.loseContext();
     this.gl = null;
     this.canvas = null;
   }
@@ -372,7 +385,8 @@ export class StageEngine {
     const gap = this.last ? t - this.last : 16;
     this.last = t;
     // Without motion there is nothing to redraw until something changes
-    if (this.reduced && t > this.wakeUntil && this.painted) return;
+    if ((this.reduced || this.small) && t > this.wakeUntil && this.painted) return;
+    if (this.small) this.pace = smooth(0, SLOWING, this.wakeUntil - t);
     this.watchSpeed(gap);
     this.draw(Math.min(gap / 1000, 0.1));
   };
@@ -407,8 +421,8 @@ export class StageEngine {
       const o = i * 4;
       g[o] += ((i === PARTICLES ? now.particles : q.on) - g[o]) * ease(7);
       g[o + 1] += (q.glow - g[o + 1]) * ease(4);
-      if (cfg.spinLit && !this.reduced) s.spun[i] += dt * g[o + 1] * (i % 2 ? -1 : 1) * 1.1;
-      if (cfg.sweep === i && !this.reduced) s.spun[i] += dt * now.spin * 0.7;
+      if (cfg.spinLit && !this.reduced) s.spun[i] += dt * this.pace * g[o + 1] * (i % 2 ? -1 : 1) * 1.1;
+      if (cfg.sweep === i && !this.reduced) s.spun[i] += dt * this.pace * now.spin * 0.7;
       const twist = q.twist + s.spun[i];
       g[o + 2] += (twist - g[o + 2]) * ease(5.5);
       g[o + 3] += (q.slide - g[o + 3]) * ease(5);
@@ -418,14 +432,14 @@ export class StageEngine {
     const off = id === "rack" ? -offset : Math.abs(offset);
     const away = this.reduced ? 0 : smooth(0.42, 0.78, off) * 0.8;
     s.apart += (away - s.apart) * (this.reduced ? 1 : ease(away > s.apart ? 9 : 2.4));
-    if (!this.reduced) s.angle += dt * cfg.turn * now.spin;
+    if (!this.reduced) s.angle += dt * this.pace * cfg.turn * now.spin;
   }
 
   private place(id: SceneId, s: Scene, rect: DOMRect, H: number, W: number) {
     const cfg = SCENES[id];
     // Where sections snap, the neighbours' models stay out of the section being read
     const inside = this.snaps ? smooth(0, 0.18, Math.min(H - rect.top, rect.bottom) / H) : 1;
-    const full = (Math.min(rect.width, rect.height) / H) * cfg.size * inside;
+    const full = (Math.min(rect.width, rect.height) / H) * (this.small ? (id === "rack" ? 0.58 : 0.7) : cfg.size) * inside;
     const face = s.mirrored ? -1 : 1;
     const { x: ax = 0, y: ey = 0, size = 1, spin: turn = 0, roll: tip = 0 } = cfg.enter ?? {};
     const [ex, spin, roll] = [ax * face, turn * face, tip * face];
@@ -480,7 +494,7 @@ export class StageEngine {
     if (!gl || !canvas) return;
     const W = canvas.clientWidth;
     const H = canvas.clientHeight;
-    const cap = Math.min(1.5, Math.sqrt(PIXELS / Math.max(1, W * H)));
+    const cap = Math.min(this.small ? 2 : 1.5, Math.sqrt(PIXELS / Math.max(1, W * H)));
     const dpr = Math.max(0.65, Math.min(window.devicePixelRatio || 1, cap) * this.quality);
     const [bw, bh] = [Math.round(W * dpr), Math.round(H * dpr)];
     if (canvas.width !== bw || canvas.height !== bh) {
@@ -488,7 +502,7 @@ export class StageEngine {
       canvas.height = bh;
     }
 
-    if (!this.reduced) this.time += dt;
+    if (!this.reduced) this.time += dt * this.pace;
     const ease = 1 - Math.exp(-dt * 5);
     this.night += (this.nightTarget - this.night) * ease;
     this.pointer.x += ((this.reduced ? 0 : this.pointer.tx) - this.pointer.x) * ease * 0.6;
@@ -508,7 +522,7 @@ export class StageEngine {
     this.scenes.forEach((s, id) => {
       s.visible = false;
       if (!s.slot) return;
-      const rect = s.slot.getBoundingClientRect();
+      const rect = this.small ? new DOMRect(0, 0, W, H) : s.slot.getBoundingClientRect();
       if (rect.width < 2) return;
       const distance = Math.max(rect.top - H, -rect.bottom);
       const show = distance < H * 0.12;
@@ -547,7 +561,8 @@ export class StageEngine {
       this.solid(s.vao!, s.count, lightProj, alarm, (u, view) => this.pieces(u, id, s, view));
 
       const floorY = s.model[13] - scale * 1.34;
-      const strength = smooth(0.02, 0.3, -floorY) * (1 - Math.min(1, s.apart));
+      // A small canvas has no room for the light on the floor: it would end in a straight edge
+      const strength = this.small ? 0 : smooth(0.02, 0.3, -floorY) * (1 - Math.min(1, s.apart));
       if (strength > 0.01) {
         const floor = this.programs.floor;
         gl.useProgram(floor.p);

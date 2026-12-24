@@ -1,5 +1,7 @@
 # Design
 
-The ServX design system now lives in [`apps/web/DESIGN.md`](../apps/web/DESIGN.md), with machine-readable tokens in `apps/web/.impeccable/design.json`.
+The ServX design system now lives in [`apps/web/DESIGN.md`](../apps/web/DESIGN.md). The tokens themselves are in `apps/web/src/index.css`.
 
-It replaced the earlier dark, teal-accented system described in older versions of this file.
+`apps/web/.impeccable/design.json` was generated from the design before December 2026 and is out of date.
+
+It replaced the blue drawing-set design described in older versions of that file.
