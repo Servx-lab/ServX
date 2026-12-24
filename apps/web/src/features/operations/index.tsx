@@ -30,7 +30,7 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { Caps, EmptySheet, Panel, Status } from "@/components/drawing";
+import { FieldLabel, EmptyState, Panel, Status } from "@/components/kit";
 import { Badge } from "@/components/ui/badge";
 import { PageLayout } from '@/components/layout/PageLayout';
 import { useAdminList } from '../admin/hooks';
@@ -44,18 +44,18 @@ import {
 } from "@/components/ui/dropdown-menu";
 
 // --- Shared: code block ---
-/** A command or config line with a copy button, in the code-block style of the drawing set. */
+/** A command or config line with a copy button. */
 const CodeLine = ({ label, text, copyLabel }: { label?: string; text: string; message?: string; copyLabel: string }) => (
     <div className="min-w-0">
-        {label && <Caps className="mb-1.5 block">{label}</Caps>}
-        <div className="flex items-start gap-2 rounded-sm border bg-secondary p-3">
-            <pre className="min-w-0 flex-1 select-all overflow-x-auto whitespace-pre font-mono text-[12px] leading-5">{text}</pre>
+        {label && <FieldLabel className="mb-1.5 block">{label}</FieldLabel>}
+        <div className="flex items-start gap-2 rounded-2xl bg-secondary p-4">
+            <pre className="min-w-0 flex-1 select-all overflow-x-auto whitespace-pre font-mono text-[12.5px] leading-5">{text}</pre>
             <CopyButton value={text} label={copyLabel} iconOnly variant="plain" className="-m-1 shrink-0" />
         </div>
     </div>
 );
 
-// --- 1. Repository Control & Maintenance ---
+// --- 1. Maintenance switch ---
 interface RepositoryControlProps {
     impersonatingUser: { id: string; email: string; name: string } | null;
     onStopImpersonating: () => void;
@@ -63,9 +63,9 @@ interface RepositoryControlProps {
 
 // A handshake step is done once the status reaches one of `done`, and in progress while it equals `active`.
 const VERIFY_STEPS = [
-    { label: 'CLI Authenticated', done: ['AUTH_OK', 'ENV_OK', 'VERIFIED'], active: 'PENDING' },
-    { label: 'Environment Scanned', done: ['ENV_OK', 'VERIFIED'], active: 'AUTH_OK' },
-    { label: 'Connection Tested', done: ['VERIFIED'], active: 'ENV_OK' },
+    { label: 'CLI signed in', done: ['AUTH_OK', 'ENV_OK', 'VERIFIED'], active: 'PENDING' },
+    { label: 'App checked', done: ['ENV_OK', 'VERIFIED'], active: 'AUTH_OK' },
+    { label: 'Connection tested', done: ['VERIFIED'], active: 'ENV_OK' },
 ];
 
 const RepositoryControl: React.FC<RepositoryControlProps> = ({
@@ -208,13 +208,13 @@ const RepositoryControl: React.FC<RepositoryControlProps> = ({
 
     return (
         <Panel
-            title="Repository Control & Maintenance"
+            title="Maintenance switch"
             description="Switch a repository's app in or out of maintenance mode through the ServX SDK."
             className="h-fit"
         >
             <div className="flex flex-col gap-5">
                 {impersonatingUser && (
-                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-sm border border-note/50 bg-note/10 px-3 py-2.5 text-note">
+                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-note/10 px-5 py-3.5 text-note">
                         <div className="flex min-w-0 items-start gap-3">
                             <Fingerprint className="mt-0.5 h-4 w-4 shrink-0" />
                             <div className="min-w-0">
@@ -230,20 +230,20 @@ const RepositoryControl: React.FC<RepositoryControlProps> = ({
 
                 {/* Repository selector */}
                 <div className="flex max-w-md flex-col gap-1.5">
-                    <Caps>Target repository</Caps>
+                    <FieldLabel>Target repository</FieldLabel>
                     <DropdownMenu>
                         <DropdownMenuTrigger asChild>
                             <button
                                 type="button"
                                 disabled={loading}
-                                className="flex h-10 w-full items-center justify-between gap-2 rounded-md border border-input bg-card px-3 text-left text-sm transition-colors hover:border-line-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+                                className="flex h-11 w-full items-center justify-between gap-2 rounded-xl border border-input/60 bg-popover dark:bg-secondary/60 px-4 text-left text-sm transition-colors hover:border-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
                             >
                                 {loading ? (
                                     <span className="flex items-center gap-2 text-muted-foreground">
                                         <Loader2 className="h-4 w-4 animate-spin" /> Loading...
                                     </span>
                                 ) : activeRepo ? (
-                                    <span className="truncate font-mono text-[12px]">{activeRepo.full_name}</span>
+                                    <span className="truncate text-[13px]">{activeRepo.full_name}</span>
                                 ) : (
                                     <span className="text-muted-foreground">Select a repository</span>
                                 )}
@@ -256,7 +256,7 @@ const RepositoryControl: React.FC<RepositoryControlProps> = ({
                                     key={r.id}
                                     value={r.full_name}
                                     onClick={() => setSelectedRepoFullName(r.full_name)}
-                                    className="cursor-pointer truncate font-mono text-[12px]"
+                                    className="cursor-pointer truncate text-[13px]"
                                 >
                                     {r.full_name}
                                 </DropdownMenuRadioItem>
@@ -269,10 +269,10 @@ const RepositoryControl: React.FC<RepositoryControlProps> = ({
                 {loading ? (
                     <Skeleton className="h-28 w-full" />
                 ) : loadFailed ? (
-                    <EmptySheet icon={AlertTriangle} title="Could not load your repositories." />
+                    <EmptyState icon={AlertTriangle} title="Could not load your repositories." />
                 ) : !activeRepo ? (
                     repos.length === 0 ? (
-                        <EmptySheet
+                        <EmptyState
                             icon={Search}
                             title="No GitHub repositories to pick from."
                             action={
@@ -282,16 +282,16 @@ const RepositoryControl: React.FC<RepositoryControlProps> = ({
                             }
                         >
                             Connect GitHub, or reconnect it if its access has expired, then come back to set up a maintenance switch.
-                        </EmptySheet>
+                        </EmptyState>
                     ) : (
-                        <EmptySheet icon={Search} title="Pick a repository to see its maintenance switch.">
+                        <EmptyState icon={Search} title="Pick a repository to see its maintenance switch.">
                             Choose one of your GitHub repositories above.
-                        </EmptySheet>
+                        </EmptyState>
                     )
                 ) : !registeredData && impersonatingUser ? (
-                    <EmptySheet icon={Lock} title={`${activeRepo.full_name} is not in this person's maintenance list.`} />
+                    <EmptyState icon={Lock} title={`${activeRepo.full_name} is not in this person's maintenance list.`} />
                 ) : !registeredData ? (
-                    <EmptySheet
+                    <EmptyState
                         icon={Lock}
                         title="Not set up yet"
                         action={
@@ -301,36 +301,30 @@ const RepositoryControl: React.FC<RepositoryControlProps> = ({
                             </Button>
                         }
                     >
-                        Create a PIN for this repository. Your app uses it, through <code className="font-mono text-[12px]">@servx/react</code>, to show a maintenance screen when you switch it on here.
-                    </EmptySheet>
+                        Create a PIN for this repository. Your app uses it, through <code className="font-mono text-[12.5px]">@servx/react</code>, to show a maintenance screen when you switch it on here.
+                    </EmptyState>
                 ) : (
                     <>
-                        {/* The signature control: calm when off, redline when on */}
+                        {/* The signature control: calm when off, red when on */}
                         <div
                             className={cn(
-                                'relative overflow-hidden rounded-md border-2 transition-colors duration-150',
-                                maintenanceOn ? 'border-redline bg-redline/10' : 'border-border bg-card',
+                                'relative overflow-hidden rounded-3xl border transition-colors duration-150',
+                                maintenanceOn ? 'border-redline bg-redline/10' : 'border-transparent bg-secondary/60',
                             )}
                         >
-                            {maintenanceOn && (
-                                <span aria-hidden className="hatch pointer-events-none absolute inset-x-0 top-0 h-2 text-redline/70" />
-                            )}
-                            <div className={cn('flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between', maintenanceOn && 'pt-5')}>
+                            <div className={"flex flex-col gap-5 p-5 sm:flex-row sm:items-center sm:justify-between md:p-6"}>
                                 <div className="min-w-0" aria-live="polite">
-                                    <h3 className={cn('flex items-center gap-2 text-lg font-semibold', maintenanceOn ? 'text-redline' : 'text-foreground')}>
+                                    <h3 className={cn('flex items-center gap-3 font-display text-2xl font-bold tracking-tight', maintenanceOn ? 'text-redline' : 'text-foreground')}>
                                         <Power className="h-5 w-5 shrink-0" />
                                         {maintenanceOn ? 'Maintenance on' : 'Maintenance off'}
                                     </h3>
                                     <p className={cn('mt-1 text-sm', maintenanceOn ? 'text-redline' : 'text-muted-foreground')}>
-                                        SDK instances running on client devices will {maintenanceOn ? 'be blocked entirely' : 'run normally'}.
+                                        {maintenanceOn ? 'Visitors see the maintenance screen.' : 'Visitors use the app as normal.'}
                                     </p>
                                 </div>
 
-                                <div className="flex shrink-0 items-center gap-3 self-start rounded-sm border bg-background px-3 py-2 sm:self-center">
-                                    <div className="flex flex-col">
-                                        <span className="text-sm font-medium">Master Toggle</span>
-                                        <Caps className="leading-none">Maintenance switch</Caps>
-                                    </div>
+                                <div className="flex shrink-0 items-center gap-3 self-start rounded-full border bg-card py-2 pl-5 pr-3 sm:self-center">
+                                    <span className="text-sm font-semibold">Maintenance</span>
                                     <TooltipProvider>
                                         <Tooltip>
                                             <TooltipTrigger asChild>
@@ -340,13 +334,13 @@ const RepositoryControl: React.FC<RepositoryControlProps> = ({
                                                         checked={registeredData.is_maintenance}
                                                         onCheckedChange={() => handleToggleMaintenance(registeredData.servx_pin, registeredData.is_maintenance)}
                                                         disabled={toggling || locked}
-                                                        className="data-[state=checked]:border-redline data-[state=checked]:bg-redline"
+                                                        className="data-[state=checked]:bg-redline"
                                                     />
                                                 </div>
                                             </TooltipTrigger>
                                             {locked && (
                                                 <TooltipContent>
-                                                    <p>Pending E2E Verification Handshake</p>
+                                                    <p>Waiting for the CLI to connect</p>
                                                 </TooltipContent>
                                             )}
                                         </Tooltip>
@@ -354,21 +348,21 @@ const RepositoryControl: React.FC<RepositoryControlProps> = ({
                                 </div>
                             </div>
                             {locked && (
-                                <p className="border-t px-4 py-2 text-[13px] text-muted-foreground">
-                                    Pending E2E verification handshake. The switch unlocks once the CLI has connected this repository.
+                                <p className="border-t px-5 py-3 text-[13px] md:px-6 text-muted-foreground">
+                                    The switch unlocks once the CLI has connected this repository.
                                 </p>
                             )}
                         </div>
 
                         {/* Connection test: the CLI handshake */}
                         <div>
-                            <h3 className="mb-2 text-sm font-semibold">E2E Verification Status</h3>
-                            <ul className="grid divide-y rounded-sm border sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+                            <h3 className="mb-2 text-sm font-semibold">Connection check</h3>
+                            <ul className="grid gap-2 sm:grid-cols-3">
                                 {VERIFY_STEPS.map((step) => {
                                     const done = step.done.includes(verificationStatus);
                                     const active = verificationStatus === step.active;
                                     return (
-                                        <li key={step.label} className="flex items-center gap-2.5 px-3 py-2.5">
+                                        <li key={step.label} className="flex items-center gap-2.5 rounded-2xl bg-secondary/60 px-4 py-3">
                                             {done ? (
                                                 <CheckCircle2 className="h-4 w-4 shrink-0 text-approved" />
                                             ) : active ? (
@@ -377,7 +371,7 @@ const RepositoryControl: React.FC<RepositoryControlProps> = ({
                                                 <Circle className="h-4 w-4 shrink-0 text-muted-foreground" />
                                             )}
                                             <span className={cn('min-w-0 flex-1 text-sm', !done && !active && 'text-muted-foreground')}>{step.label}</span>
-                                            <span className="font-mono text-[11px] text-muted-foreground">{done ? 'done' : active ? 'checking' : 'waiting'}</span>
+                                            <span className="text-[13px] text-muted-foreground">{done ? 'done' : active ? 'checking' : 'waiting'}</span>
                                         </li>
                                     );
                                 })}
@@ -388,26 +382,26 @@ const RepositoryControl: React.FC<RepositoryControlProps> = ({
                         <div className="flex flex-col gap-3 border-t pt-5">
                             <div className="flex flex-wrap items-center gap-2">
                                 <Key className="h-4 w-4 text-muted-foreground" />
-                                <Caps>PIN</Caps>
-                                <code className="select-all rounded-sm border bg-secondary px-1.5 py-0.5 font-mono text-[12px] font-semibold">{registeredData.servx_pin}</code>
+                                <FieldLabel>PIN</FieldLabel>
+                                <code className="select-all rounded-lg bg-secondary px-1.5 py-0.5 font-mono text-[12.5px] font-semibold">{registeredData.servx_pin}</code>
                             </div>
                             <CodeLine
-                                label="Env Configuration"
+                                label="Environment variables"
                                 text={`NEXT_PUBLIC_SERVX_PIN=${registeredData.servx_pin}\nVITE_SERVX_PIN=${registeredData.servx_pin}`}
                                 message="Copied environment variables!"
                                 copyLabel="Copy Env String"
                             />
                             <CodeLine
-                                label="CLI Initialize"
+                                label="Connect with the CLI"
                                 text={`npx @servx/cli init --key=${registeredData.servx_pin}`}
                                 message="Copied CLI command string!"
                                 copyLabel="Copy CLI Command"
                             />
                             <CodeLine
-                                label="React SDK Install"
+                                label="Install the React SDK"
                                 text="npm install @servx/react"
                                 message="Copied React SDK install command!"
-                                copyLabel="Copy React SDK Install Command"
+                                copyLabel="Copy Install the React SDK Command"
                             />
                         </div>
                     </>
@@ -438,10 +432,10 @@ const UserCRM: React.FC<UserCRMProps> = ({
 
     return (
         <Panel
-            title="Access Preview"
+            title="Access preview"
             description="See which repositories are in a teammate's maintenance list"
             actions={<Badge variant="outline">Admin only</Badge>}
-            bodyClassName="p-0"
+            flush
         >
             {isLoading ? (
                 <div className="flex flex-col gap-3 p-4">
@@ -451,9 +445,9 @@ const UserCRM: React.FC<UserCRMProps> = ({
                 </div>
             ) : admins.length === 0 ? (
                 <div className="p-4">
-                    <EmptySheet icon={ShieldX} title="No Teammates">
+                    <EmptyState icon={ShieldX} title="No Teammates">
                         Invite teammates under Administration first.
-                    </EmptySheet>
+                    </EmptyState>
                 </div>
             ) : (
                 <ul>
@@ -465,18 +459,18 @@ const UserCRM: React.FC<UserCRMProps> = ({
                             <li
                                 key={u.id}
                                 className={cn(
-                                    'flex items-center justify-between gap-3 border-b px-4 py-2.5 last:border-b-0',
-                                    isCurrentImpersonating && 'bg-accent',
+                                    'flex items-center justify-between gap-3 border-t px-5 py-3.5 md:px-6',
+                                    isCurrentImpersonating && 'bg-secondary/70',
                                 )}
                             >
                                 <div className="flex min-w-0 items-center gap-3">
-                                    <ProfilePhoto src={u.avatarUrl} alt="" label={name} className="h-8 w-8" />
+                                    <ProfilePhoto src={u.avatarUrl} alt="" label={name} className="h-9 w-9" />
                                     <div className="min-w-0">
-                                        <p className="truncate text-sm font-medium">{name}</p>
-                                        <div className="flex items-center gap-2">
-                                            <span className="truncate font-mono text-[11px] text-muted-foreground">{u.email}</span>
-                                            <Badge variant={u.role === 'owner' ? 'default' : 'secondary'}>{roleDisplay}</Badge>
-                                        </div>
+                                        <p className="flex items-center gap-2 text-sm font-medium">
+                                            <span className="truncate">{name}</span>
+                                            <Badge variant={u.role === 'owner' ? 'default' : 'secondary'} className="h-5 px-2 text-xs">{roleDisplay}</Badge>
+                                        </p>
+                                        <p className="truncate text-[13px] text-muted-foreground">{u.email}</p>
                                     </div>
                                 </div>
                                 <Button
@@ -515,7 +509,7 @@ const TargetSelect = ({ options, value, onChange, placeholder, disabled }: any) 
         <>
             <div className="fixed inset-0 z-[100]" onClick={() => { onOpenChange(false); setSearchQuery(''); }} />
             <div
-                className="fixed z-[101] flex w-full max-w-sm origin-top flex-col overflow-hidden rounded-md border bg-popover text-popover-foreground shadow-float animate-in fade-in zoom-in-95 duration-150"
+                className="fixed z-[101] flex w-full max-w-sm origin-top flex-col overflow-hidden rounded-2xl border bg-popover text-popover-foreground shadow-float animate-in fade-in zoom-in-95 duration-150"
                 style={{
                     top: buttonRef.current ? buttonRef.current.getBoundingClientRect().bottom + 8 : 0,
                     left: buttonRef.current ? buttonRef.current.getBoundingClientRect().left : 0,
@@ -532,7 +526,7 @@ const TargetSelect = ({ options, value, onChange, placeholder, disabled }: any) 
                             aria-label="Search targets"
                             value={searchQuery}
                             onChange={e => setSearchQuery(e.target.value)}
-                            className="pl-9"
+                            className="pl-10"
                         />
                     </div>
                 </div>
@@ -548,13 +542,13 @@ const TargetSelect = ({ options, value, onChange, placeholder, disabled }: any) 
                                 type="button"
                                 onClick={() => { onChange(opt.id); onOpenChange(false); setSearchQuery(''); }}
                                 className={cn(
-                                    'flex w-full items-center gap-3 rounded-sm px-3 py-2 text-left text-sm transition-colors hover:bg-accent/60',
+                                    'flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-sm transition-colors hover:bg-accent/60',
                                     value === opt.id && 'bg-accent',
                                 )}
                             >
                                 <span className={cn(
-                                    'grid h-4 w-4 shrink-0 place-items-center rounded-[2px] border',
-                                    value === opt.id ? 'border-primary bg-primary text-primary-foreground' : 'border-line-strong',
+                                    'grid h-4 w-4 shrink-0 place-items-center rounded-full border',
+                                    value === opt.id ? 'border-brand bg-brand text-brand-foreground' : 'border-input/60',
                                 )}>
                                     {value === opt.id && <Check className="h-3 w-3" />}
                                 </span>
@@ -575,9 +569,9 @@ const TargetSelect = ({ options, value, onChange, placeholder, disabled }: any) 
                 disabled={disabled}
                 onClick={() => { onOpenChange(!open); if (!open) setSearchQuery(''); }}
                 className={cn(
-                    'flex h-10 w-full min-w-0 items-center justify-between gap-2 rounded-md border bg-card px-3 text-left text-sm transition-colors',
-                    'hover:border-line-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50',
-                    open ? 'border-foreground' : 'border-input',
+                    'flex h-11 w-full min-w-0 items-center justify-between gap-2 rounded-xl border bg-popover dark:bg-secondary/60 px-4 text-left text-sm transition-colors',
+                    'hover:border-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50',
+                    open ? 'border-brand' : 'border-input/60',
                     !selectedLabel && 'text-muted-foreground',
                 )}
             >
@@ -689,9 +683,9 @@ const TaskExecutor = () => {
 
     return (
         <Panel
-            title="Remote Tasks"
+            title="Remote tasks"
             description="Run backups, cache clears and syncs. Each task shows what it will do before it runs."
-            bodyClassName="p-0"
+            flush
             className="h-fit"
         >
             <ul>
@@ -705,13 +699,13 @@ const TaskExecutor = () => {
                     const high = taskPreflight?.impactLevel === 'high';
 
                     return (
-                        <li key={task.id} className="flex flex-col gap-3 border-b px-4 py-4 last:border-b-0">
+                        <li key={task.id} className="flex flex-col gap-3 border-t px-5 py-5 md:px-6">
                             <div className="flex items-center justify-between gap-3">
                                 <div className="flex min-w-0 items-center gap-2.5">
-                                    <span className="grid h-8 w-8 shrink-0 place-items-center rounded-sm border bg-background text-muted-foreground">
+                                    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-secondary text-muted-foreground">
                                         <task.icon className="h-4 w-4" />
                                     </span>
-                                    <span className="text-sm font-medium">{task.name}</span>
+                                    <span className="text-[15px] font-semibold">{task.name}</span>
                                 </div>
 
                                 {task.done ? (
@@ -726,7 +720,7 @@ const TaskExecutor = () => {
                             <div className="flex w-full flex-col gap-2 sm:flex-row sm:items-center">
                                 <div className="min-w-0 w-full flex-1">
                                     {loadingOptions ? (
-                                        <div className="flex h-10 w-full items-center justify-center gap-2 rounded-md border border-dashed text-[13px] text-muted-foreground">
+                                        <div className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-secondary/60 text-[13px] text-muted-foreground">
                                             <Loader2 className="h-4 w-4 animate-spin" /> Loading targets...
                                         </div>
                                     ) : (
@@ -755,7 +749,7 @@ const TaskExecutor = () => {
                             </div>
 
                             {preflightState === 'assessing' && (
-                                <div className="flex items-center gap-2 rounded-sm border border-hold-mark/60 bg-hold-mark/10 p-3 text-sm text-hold">
+                                <div className="flex items-center gap-2 rounded-2xl bg-hold-mark/10 p-4 text-sm text-hold">
                                     <Loader2 className="h-4 w-4 animate-spin" />
                                     Checking what this task will do...
                                 </div>
@@ -763,12 +757,12 @@ const TaskExecutor = () => {
 
                             {preflightState === 'preflight' && taskPreflight && (
                                 <div className={cn(
-                                    'flex flex-col gap-3 rounded-sm border p-3',
-                                    high ? 'border-redline/50 bg-redline/10' : 'border-note/50 bg-note/10',
+                                    'flex flex-col gap-3 rounded-2xl p-4',
+                                    high ? 'bg-redline/10' : 'bg-note/10',
                                 )}>
                                     <div className={cn('flex items-center gap-2', high ? 'text-redline' : 'text-note')}>
                                         {high ? <ShieldAlert className="h-4 w-4" /> : <Activity className="h-4 w-4" />}
-                                        <h4 className="text-sm font-semibold">Pre-Flight Verification</h4>
+                                        <h4 className="text-sm font-semibold">Before it runs</h4>
                                     </div>
                                     <p className="text-sm leading-relaxed text-foreground">{taskPreflight.description}</p>
                                     <div className="flex flex-wrap justify-end gap-2">
@@ -794,12 +788,12 @@ const TaskExecutor = () => {
                             )}
 
                             {preflightState === 'executing' && (
-                                <div className="flex flex-col gap-2 rounded-sm border border-hold-mark/60 bg-hold-mark/10 p-3">
+                                <div className="flex flex-col gap-2 rounded-2xl bg-hold-mark/10 p-4">
                                     <div className="flex items-center gap-2 text-sm text-hold">
                                         <Loader2 className="h-4 w-4 animate-spin" />
-                                        <span>Firing Task Action...</span>
+                                        <span>Running the task...</span>
                                     </div>
-                                    <div aria-hidden className="hatch h-1.5 w-full animate-pulse text-hold" />
+                                    <div aria-hidden className="h-1.5 w-full animate-pulse rounded-full bg-hold-mark" />
                                 </div>
                             )}
                         </li>
@@ -845,19 +839,19 @@ const IntegrationHelpCenter = () => {
         {
             title: 'Wrap your application',
             body: (
-                <p>Wrap your root component in <code className="rounded-sm border bg-secondary px-1 py-0.5 font-mono text-[12px]">&lt;ServXProvider projectKey="YOUR_PIN" /&gt;</code>. Your app then shows a maintenance screen within about 15 seconds of the switch going on.</p>
+                <p>Wrap your root component in <code className="rounded-lg bg-secondary px-1 py-0.5 font-mono text-[12.5px]">&lt;ServXProvider projectKey="YOUR_PIN" /&gt;</code>. Your app then shows a maintenance screen within about 15 seconds of the switch going on.</p>
             ),
         },
     ];
 
     return (
         <Panel
-            title="Help Center & Quick Start"
+            title="Set up and help"
             description="How the maintenance switch, the CLI check and the React SDK fit together."
             className="h-fit"
         >
             <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as 'what' | 'can' | 'do')}>
-                <TabsList className="w-full overflow-x-auto">
+                <TabsList>
                     <TabsTrigger value="what">What is this?</TabsTrigger>
                     <TabsTrigger value="can">What can it do?</TabsTrigger>
                     <TabsTrigger value="do">What do I do?</TabsTrigger>
@@ -870,9 +864,9 @@ const IntegrationHelpCenter = () => {
                     <p>
                         Your app checks the switch with a <strong>PIN</strong>. The PIN can only read the switch; flipping it takes your ServX sign-in. No tokens, passwords or server keys are shared.
                     </p>
-                    <div className="rounded-sm border bg-secondary p-3">
+                    <div className="rounded-2xl bg-secondary p-4">
                         <p className="font-medium">How it connects</p>
-                        <p className="mt-1 font-mono text-[12px] text-muted-foreground">
+                        <p className="mt-1 text-[13px] text-muted-foreground">
                             ServX ➔ status by PIN ➔ your app, checked every 15 seconds
                         </p>
                     </div>
@@ -880,7 +874,7 @@ const IntegrationHelpCenter = () => {
 
                 <TabsContent value="can" className="mt-4 flex flex-col gap-3 text-sm leading-relaxed">
                     <p>
-                        By integrating the <code className="font-mono text-[12px]">@servx/cli</code> and <code className="font-mono text-[12px]">@servx/react</code> SDK into your repository, you can:
+                        By integrating the <code className="font-mono text-[12.5px]">@servx/cli</code> and <code className="font-mono text-[12.5px]">@servx/react</code> SDK into your repository, you can:
                     </p>
                     <ul className="list-disc space-y-2 pl-5">
                         <li>
@@ -896,8 +890,8 @@ const IntegrationHelpCenter = () => {
                     <p>Follow these 4 simple steps to connect an external project to this dashboard:</p>
                     <ol className="flex flex-col">
                         {steps.map((step, i) => (
-                            <li key={step.title} className="flex items-start gap-3 border-b py-3 first:pt-0 last:border-b-0 last:pb-0">
-                                <span className="grid h-6 w-6 shrink-0 place-items-center rounded-sm border bg-background font-mono text-[11px] text-muted-foreground">{i + 1}</span>
+                            <li key={step.title} className="flex items-start gap-3 py-3 first:pt-0 last:pb-0">
+                                <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-brand/15 text-[13px] font-semibold text-brand">{i + 1}</span>
                                 <div className="min-w-0 flex-1">
                                     <h4 className="font-medium">{step.title}</h4>
                                     <div className="mt-1 text-muted-foreground [&_strong]:font-medium [&_strong]:text-foreground">{step.body}</div>
@@ -919,9 +913,8 @@ const OperationsContent = () => {
         <PageLayout
             title="Global Operations"
             subtitle="Maintenance mode and remote tasks for your connected repositories."
-            fullWidth={true}
         >
-            <div className="grid animate-sheet-in gap-5 xl:grid-cols-[minmax(0,1fr)_340px] xl:items-start">
+            <div className="grid animate-rise-in gap-5 xl:grid-cols-[minmax(0,1fr)_340px] xl:items-start">
                 {/* Main area */}
                 <div className="flex min-w-0 flex-col gap-5">
                     <RepositoryControl

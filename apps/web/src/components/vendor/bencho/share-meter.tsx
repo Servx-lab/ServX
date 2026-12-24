@@ -1,10 +1,10 @@
 // Adapted from Bencho "Context meter", bar style (https://bencho.dev/blocks/context-meter).
 // MIT License, Copyright (c) 2026 Lorenzo Cabra. See apps/web/THIRD_PARTY_NOTICES.md.
 // ServX changes: parts of any whole come in as props instead of a fixed context window; segments
-// take the drawing set's hatched markup tones and 2px corners; the dot field, Compact and sounds are gone.
+// take ServX's status colours and round ends; the dot field, Compact and sounds are gone.
 import { useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { Status } from "@/components/drawing";
+import { Status } from "@/components/kit";
 import { cn } from "@/lib/utils";
 
 export type ShareTone = "redline" | "hold" | "approved" | "note" | "neutral";
@@ -12,15 +12,15 @@ export type SharePart = { id: string; name: string; value: number; tone: ShareTo
 
 const TONE_TEXT: Record<ShareTone, string> = {
   redline: "text-redline",
-  hold: "text-hold",
+  hold: "text-hold-mark",
   approved: "text-approved",
   note: "text-note",
-  neutral: "text-muted-foreground",
+  neutral: "text-line-strong",
 };
 
-/* The bar is one shape cut into pieces: square-ish at its two ends, nearly square where two pieces meet. */
-const OUTER = 2;
-const INNER = 1;
+/* The bar is one shape cut into pieces: round at its two ends, nearly square where two pieces meet. */
+const OUTER = 999;
+const INNER = 3;
 const corners = (first: boolean, last: boolean) => ({
   borderTopLeftRadius: first ? OUTER : INNER,
   borderBottomLeftRadius: first ? OUTER : INNER,
@@ -79,19 +79,20 @@ export function ShareMeter({ parts, unit, className }: { parts: SharePart[]; uni
   return (
     <div className={cn("w-full select-none", className)} onPointerLeave={() => setHot(null)}>
       <div className="flex items-baseline gap-2" aria-live="polite">
-        <span className="relative font-mono text-[30px] font-semibold leading-8 tabular-nums">
+        <span className="figure relative text-5xl">
           <span className="sr-only">{hotPart ? `${target} ${hotPart.name}` : `${total} ${unit}`}</span>
           {reduce ? <span aria-hidden="true">{target}</span> : <Roll text={String(target)} up={up.current} />}
         </span>
-        <span className="label-caps text-muted-foreground">{hotPart ? hotPart.name : unit}</span>
+        <span className="label">{hotPart ? hotPart.name : unit}</span>
       </div>
 
-      <div className="mt-3 flex h-7 gap-[3px]" aria-hidden="true">
+      <div className="mt-5 flex h-4 gap-[3px]" aria-hidden="true">
         {parts.map((p, n) => (
           <i
             key={p.id}
+            data-segment
             className={cn(
-              "hatch block min-w-[3px] basis-0 border-[1.5px] border-current",
+              "block min-w-[6px] basis-0 bg-current",
               "[transition:flex-grow_820ms_cubic-bezier(0.65,0,0.2,1),opacity_220ms_ease] motion-reduce:[transition:none]",
               TONE_TEXT[p.tone],
               hot !== null && hot !== p.id && "opacity-[0.22]",
@@ -102,13 +103,13 @@ export function ShareMeter({ parts, unit, className }: { parts: SharePart[]; uni
         ))}
       </div>
 
-      <div className="mt-3 flex flex-wrap gap-2">
+      <div className="mt-5 flex flex-wrap gap-2">
         {parts.map((p) => (
           <button
             key={p.id}
             type="button"
             className={cn(
-              "cursor-default rounded-sm transition-transform duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1",
+              "cursor-default rounded-full transition-transform duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1",
               hot === p.id && "scale-[0.975]",
             )}
             onPointerEnter={() => setHot(p.id)}

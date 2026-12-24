@@ -3,7 +3,7 @@ import { useSearchParams, useNavigate } from 'react-router-dom';
 import { Stethoscope, Settings, RefreshCw } from 'lucide-react';
 import { Badge } from "@/components/ui/badge";
 import { Button } from '@/components/ui/button';
-import { EmptySheet, Status, toneFor } from '@/components/drawing';
+import { EmptyState, Status, toneFor } from '@/components/kit';
 import { AutoMedicPipeline } from '@/features/operations/AutoMedicPipeline';
 import { useLatestIncident } from '@/features/operations/hooks';
 import apiClient from '@/lib/apiClient';
@@ -40,7 +40,7 @@ const AutoMedic = () => {
 
   if (checking) {
     return (
-      <PageLayout title="Auto-Medic Pipeline" fullWidth={true}>
+      <PageLayout title="Auto-Medic Pipeline">
         <div className="flex items-center justify-center gap-2 py-24 text-sm text-muted-foreground" role="status">
           <RefreshCw className="h-4 w-4 animate-spin" />
           Verifying deployment status...
@@ -52,10 +52,9 @@ const AutoMedic = () => {
   if (hasDeployments === false) {
     return (
       <PageLayout title="Auto-Medic Pipeline">
-        <EmptySheet
+        <EmptyState
           icon={Stethoscope}
           title="No deployments connected yet"
-          className="mx-auto w-full max-w-xl"
           action={
             <>
               <Button onClick={() => navigate('/settings')}>
@@ -69,7 +68,7 @@ const AutoMedic = () => {
           }
         >
           The Auto-Medic Pipeline requires at least one active hosting provider deployment (Vercel or Render) to monitor infrastructure health and diagnose live server issues.
-        </EmptySheet>
+        </EmptyState>
       </PageLayout>
     );
   }
@@ -87,15 +86,14 @@ const AutoMedic = () => {
       subtitle={
         incident ? (
           <span className="inline-flex flex-wrap items-center gap-x-3 gap-y-1" title={incident.id}>
-            <span>ID: <span className="font-mono text-[12px]">{getDisplayId(incident.id)}</span></span>
+            <span>ID: <span className="font-mono text-[12.5px]">{getDisplayId(incident.id)}</span></span>
             <Status tone={toneFor(incident.severity)}>{incident.severity}</Status>
           </span>
         ) : loadingIncident ? 'Loading incidents...' : 'No incidents recorded'
       }
-      fullWidth={true}
       headerContent={incident && <Badge variant="redline">Latest Incident</Badge>}
     >
-      <div className="w-full animate-sheet-in">
+      <div className="w-full animate-rise-in">
         <AutoMedicPipeline deploymentId={deploymentId} />
       </div>
     </PageLayout>

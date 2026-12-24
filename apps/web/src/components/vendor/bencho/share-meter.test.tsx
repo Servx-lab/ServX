@@ -24,7 +24,7 @@ describe("ShareMeter", () => {
 
   it("sizes each segment by its share", () => {
     const { container } = render(<ShareMeter parts={parts} unit="Services" />);
-    const grow = [...container.querySelectorAll("i.hatch")].map((el) => (el as HTMLElement).style.flexGrow);
+    const grow = [...container.querySelectorAll("i[data-segment]")].map((el) => (el as HTMLElement).style.flexGrow);
     expect(grow).toEqual(["31", "3", "1"]);
   });
 });

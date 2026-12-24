@@ -23,7 +23,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
-import { EmptySheet, Figure, Panel, Status, toneFor, Caps } from "@/components/drawing";
+import { EmptyState, Figure, Panel, Status, toneFor, FieldLabel } from "@/components/kit";
 import { cn } from "@/lib/utils";
 import { useIntegrationRepos, useRepoDetails } from "./hooks";
 import { RepositoryAccess } from "./RepositoryAccess";
@@ -151,8 +151,8 @@ const GitHubIntegration = () => {
   const needsReconnect = error ? /not connected|expired|unauthorized/i.test(error) : false;
   const notConnected = error ? /not connected|^unauthorized$/i.test(error) : false;
   const errorPane = error ? (
-    <div className="p-5 md:p-8">
-      <EmptySheet
+    <div className="contents">
+      <EmptyState
         icon={needsReconnect ? Github : Activity}
         title={needsReconnect ? "GitHub is not connected" : "Error Loading Analysis"}
         action={
@@ -184,14 +184,14 @@ const GitHubIntegration = () => {
         }
       >
         {/^unauthorized$/i.test(error) ? "GitHub not connected. Please connect your account." : error}
-      </EmptySheet>
+      </EmptyState>
     </div>
   ) : null;
 
   if (!isAuthenticated) {
     return (
-      <div className="p-5 md:p-8">
-        <EmptySheet
+      <div className="contents">
+        <EmptyState
           icon={Github}
           title="Connect GitHub to view Analytics"
           action={
@@ -201,25 +201,25 @@ const GitHubIntegration = () => {
           }
         >
           Repositories, commits, contributors, languages and deployments show here once GitHub is connected.
-        </EmptySheet>
+        </EmptyState>
       </div>
     );
   }
 
-  // Nothing to list and GitHub said why: show the reason on the whole sheet, not beside an empty list.
+  // Nothing to list and GitHub said why: show the reason on the whole page, not beside an empty list.
   if (repos.length === 0 && error && !loadingDetails) return errorPane;
 
   const totalBytes = languageData.reduce((acc, curr) => acc + curr.bytes, 0);
 
   return (
-    <div className="flex flex-col lg:min-h-0 lg:flex-1 lg:flex-row">
+    <div className="grid items-start gap-5 lg:grid-cols-[19rem_minmax(0,1fr)]">
       {/* Repository list */}
-      <aside className="flex shrink-0 flex-col border-b lg:min-h-0 lg:w-80 lg:border-b-0 lg:border-r">
-        <div className="space-y-3 border-b px-4 py-3">
+      <aside className="flex min-w-0 flex-col overflow-hidden rounded-3xl border bg-card lg:sticky lg:top-6 lg:max-h-[calc(100dvh-3rem)]">
+        <div className="space-y-4 px-5 pb-4 pt-5">
           <div className="flex items-center justify-between gap-2">
-            <h2 className="flex items-center gap-2 text-[15px] font-semibold">
-              <Box className="h-4 w-4 text-muted-foreground" /> Repositories
-              <span className="font-mono text-[11px] font-normal text-muted-foreground">{repos.length}</span>
+            <h2 className="flex items-baseline gap-2 font-display text-lg font-bold tracking-tight">
+              Repositories
+              <span className="text-[13px] font-normal text-muted-foreground">{repos.length}</span>
             </h2>
           </div>
           <div className="relative">
@@ -249,11 +249,11 @@ const GitHubIntegration = () => {
               ))}
             </div>
           ) : filteredRepos.length === 0 ? (
-            <p className="px-4 py-6 text-sm text-muted-foreground">
+            <p className="px-5 py-6 text-sm text-muted-foreground">
               {repos.length === 0 ? "No repositories found." : "No repository matches your search."}
             </p>
           ) : (
-            <ul>
+            <ul className="space-y-0.5 px-2 pb-3">
               {filteredRepos.map((repo) => {
                 const selected = selectedRepoId === repo.id;
                 return (
@@ -266,17 +266,15 @@ const GitHubIntegration = () => {
                         setIsAccessPanelOpen(false);
                         setSelectedRepoId(repo.id);
                       }}
-                      className={cn(
-                        "flex w-full items-center gap-3 border-b border-l-2 px-3 py-2.5 text-left transition-colors duration-150",
-                        selected ? "border-l-foreground bg-accent" : "border-l-transparent hover:bg-accent/60",
-                      )}
+                      data-current={selected}
+                      className="row"
                     >
-                      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-sm border bg-background text-muted-foreground">
+                      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-muted text-muted-foreground">
                         <Github className="h-4 w-4" />
                       </span>
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm font-medium">{repo.name}</span>
-                        <span className="block truncate font-mono text-[11px] text-muted-foreground">
+                        <span className={cn("block truncate text-sm", selected ? "font-semibold" : "font-medium")}>{repo.name}</span>
+                        <span className="block truncate text-[13px] text-muted-foreground">
                           {repo.owner ? `${repo.owner.login} · ` : ""}
                           updated {format(new Date(repo.updated_at), "MMM dd")}
                         </span>
@@ -289,8 +287,8 @@ const GitHubIntegration = () => {
           )}
         </div>
         {/* Account-level action at the foot of the list: held, so a stray click cannot drop the connection */}
-        <div className="flex items-center justify-between gap-3 border-t px-4 py-3">
-          <span className="label-caps text-[10px] text-muted-foreground">GitHub access</span>
+        <div className="flex items-center justify-between gap-3 border-t px-5 py-4">
+          <span className="label">GitHub access</span>
           <HoldToConfirm
             label="Hold to disconnect"
             confirmedLabel="Disconnecting"
@@ -303,17 +301,17 @@ const GitHubIntegration = () => {
       </aside>
 
       {/* Selected repository */}
-      <section className="min-w-0 lg:flex-1 lg:overflow-y-auto">
+      <section className="min-w-0">
         {loadingDetails || (isRefreshing && repos.length === 0 && !error) ? (
           <div role="status" className="flex items-center justify-center gap-3 p-16 text-sm text-muted-foreground">
             <Loader2 className="h-4 w-4 animate-spin" />
             Fetching repositories...
           </div>
         ) : repoDetails ? (
-          <div className="space-y-5 p-5 md:p-6">
+          <div className="space-y-5">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="min-w-0">
-                <h2 className="flex flex-wrap items-center gap-3 text-xl font-semibold tracking-[-0.01em]">
+                <h2 className="flex flex-wrap items-center gap-3 font-display text-2xl font-bold tracking-tight">
                   <span className="break-all">{repoDetails.name}</span>
                   <Status tone="neutral" dot={false}>{repoDetails.private ? "Private" : "Public"}</Status>
                 </h2>
@@ -336,23 +334,23 @@ const GitHubIntegration = () => {
             </div>
 
             {/* Figures */}
-            <Panel as="div" bodyClassName="p-0">
-              <dl className="grid grid-cols-2 gap-px bg-border md:grid-cols-4 [&>div]:bg-card [&>div]:p-4">
+            <Panel as="div" flush>
+              <dl className="grid grid-cols-2 gap-y-6 p-5 md:grid-cols-4 md:divide-x md:p-6 md:[&>div:not(:first-child)]:pl-6">
                 <div>
-                  <dt><Caps>Stars</Caps></dt>
-                  <dd className="mt-1 font-mono text-xl font-semibold"><Figure value={repoDetails.stars} /></dd>
+                  <dt><FieldLabel>Stars</FieldLabel></dt>
+                  <dd className="figure mt-3 text-3xl"><Figure value={repoDetails.stars} /></dd>
                 </div>
                 <div>
-                  <dt><Caps>Forks</Caps></dt>
-                  <dd className="mt-1 font-mono text-xl font-semibold"><Figure value={repoDetails.forks} /></dd>
+                  <dt><FieldLabel>Forks</FieldLabel></dt>
+                  <dd className="figure mt-3 text-3xl"><Figure value={repoDetails.forks} /></dd>
                 </div>
                 <div>
-                  <dt><Caps>Open Issues</Caps></dt>
-                  <dd className="mt-1 font-mono text-xl font-semibold"><Figure value={repoDetails.open_issues} /></dd>
+                  <dt><FieldLabel>Open Issues</FieldLabel></dt>
+                  <dd className="figure mt-3 text-3xl"><Figure value={repoDetails.open_issues} /></dd>
                 </div>
                 <div>
-                  <dt><Caps>Created</Caps></dt>
-                  <dd className="mt-1 font-mono text-xl font-semibold">
+                  <dt><FieldLabel>Created</FieldLabel></dt>
+                  <dd className="figure mt-3 text-3xl">
                     {format(new Date(repoDetails.created_at || new Date()), "MMM yyyy")}
                   </dd>
                 </div>
@@ -361,7 +359,7 @@ const GitHubIntegration = () => {
 
             <div className="grid gap-5 xl:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
               <Panel
-                title={<span className="flex items-center gap-2"><GitCommit className="h-4 w-4 text-muted-foreground" /> Commit Activity</span>}
+                title="Commit activity"
                 description={repoDetails.commits?.length ? `From the latest ${repoDetails.commits.length} commits` : undefined}
               >
                 {repoDetails.commits?.length ? (
@@ -376,23 +374,20 @@ const GitHubIntegration = () => {
                 )}
               </Panel>
 
-              <Panel title={<span className="flex items-center gap-2"><Users className="h-4 w-4 text-muted-foreground" /> Contributor Activity</span>}>
+              <Panel title="Contributors">
                 {contributorData.length > 0 ? (
                   // A ranked list, not an area: contributors are categories, so each gets its own labelled bar.
                   <ol className="space-y-2.5" aria-label="Contributions by person">
-                    {contributorData.map((c, i) => (
+                    {contributorData.map((c) => (
                       <li key={c.name} className="grid grid-cols-[minmax(0,8.5rem)_minmax(0,1fr)_3.5rem] items-center gap-3 text-[13px]">
-                        <span className="truncate font-mono" title={c.name}>{c.name}</span>
-                        <span className="h-3 min-w-0">
+                        <span className="truncate font-medium" title={c.name}>{c.name}</span>
+                        <span className="h-2 min-w-0 rounded-full bg-muted">
                           <span
-                            className={cn(
-                              "block h-full rounded-[1px] border border-foreground",
-                              i === 0 ? "bg-foreground" : "hatch text-foreground/70",
-                            )}
+                            className="block h-full rounded-full bg-brand"
                             style={{ width: `${Math.max(2, (c.contributions / (maxContributions || 1)) * 100)}%` }}
                           />
                         </span>
-                        <span className="text-right font-mono tabular-nums text-muted-foreground">{c.contributions.toLocaleString()}</span>
+                        <span className="text-right tabular-nums text-muted-foreground">{c.contributions.toLocaleString()}</span>
                       </li>
                     ))}
                   </ol>
@@ -404,22 +399,22 @@ const GitHubIntegration = () => {
 
             <div className="grid gap-5 xl:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
               <Panel
-                title={<span className="flex items-center gap-2"><Code className="h-4 w-4 text-muted-foreground" /> Language Distribution</span>}
+                title="Languages"
                 description={languageData.length > 0 ? `Main language: ${languageData[0].name}` : undefined}
               >
                 {languageData.length > 0 ? (
                   <ul className="space-y-3">
-                    {languageData.map((entry, index) => {
+                    {languageData.map((entry) => {
                       const percentage = ((entry.bytes / totalBytes) * 100).toFixed(1);
                       return (
                         <li key={entry.name}>
                           <div className="mb-1 flex items-baseline justify-between gap-3">
                             <span className="truncate text-sm font-medium">{entry.name}</span>
-                            <span className="font-mono text-[12px] text-muted-foreground">{percentage}%</span>
+                            <span className="text-[13px] text-muted-foreground">{percentage}%</span>
                           </div>
-                          <div className="h-2 w-full overflow-hidden rounded-sm border bg-secondary">
+                          <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
                             <div
-                              className={cn("h-full", index === 0 ? "bg-foreground" : "hatch text-foreground/70")}
+                              className="h-full rounded-full bg-brand"
                               style={{ width: `${percentage}%` }}
                             />
                           </div>
@@ -433,13 +428,13 @@ const GitHubIntegration = () => {
               </Panel>
 
               <Panel
-                title={<span className="flex items-center gap-2"><Rocket className="h-4 w-4 text-muted-foreground" /> Recent Deployments</span>}
-                bodyClassName="p-0"
+                title="Recent deployments"
+                flush
               >
                 {repoDetails.deployments && repoDetails.deployments.length > 0 ? (
                   <ul className="max-h-80 overflow-y-auto">
                     {repoDetails.deployments.map((dep) => (
-                      <li key={dep.id} className="flex items-center gap-3 border-b px-4 py-2.5 last:border-b-0">
+                      <li key={dep.id} className="flex items-center gap-3 px-5 py-3 md:px-6">
                         {dep.creator_avatar && (
                           <img
                             src={dep.creator_avatar}
@@ -454,7 +449,7 @@ const GitHubIntegration = () => {
                             {dep.environment}
                             {dep.state && <Status tone={toneFor(dep.state)}>{dep.state}</Status>}
                           </p>
-                          <p className="mt-0.5 truncate font-mono text-[11px] text-muted-foreground">
+                          <p className="mt-0.5 truncate text-[13px] text-muted-foreground">
                             {format(new Date(dep.created_at), "MMM dd")} · {dep.creator || "bot"}
                           </p>
                         </div>
@@ -468,7 +463,7 @@ const GitHubIntegration = () => {
                   </ul>
                 ) : (
                   <div className="p-4">
-                    <EmptySheet icon={Rocket} title="No deployments" className="py-6" />
+                    <EmptyState icon={Rocket} title="No deployments" className="py-6" />
                   </div>
                 )}
               </Panel>
@@ -478,7 +473,7 @@ const GitHubIntegration = () => {
           errorPane
         ) : (
           <div className="p-5 md:p-8">
-            <EmptySheet icon={Search} title="Select a repository to view analytics" />
+            <EmptyState icon={Search} title="Select a repository to view analytics" />
           </div>
         )}
       </section>

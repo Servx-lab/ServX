@@ -105,6 +105,19 @@ describe('device approval', () => {
     expect(await isDeviceApproved('u1', '')).toBe(false);
   });
 
+  it('lets a waiting device in while approval is paused, but never a denied one', async () => {
+    devices = [device('new', 'PENDING'), device('bad', 'DENIED')];
+    process.env.DEVICE_APPROVAL = 'off';
+    try {
+      expect(await isDeviceApproved('u1', 'new')).toBe(true);
+      expect(await isDeviceApproved('u1', 'bad')).toBe(false);
+      expect(await isDeviceApproved('u1', '')).toBe(false);
+    } finally {
+      delete process.env.DEVICE_APPROVAL;
+    }
+    expect(await isDeviceApproved('u1', 'new')).toBe(false);
+  });
+
   it('does not let a new device approve or promote itself', async () => {
     devices = [device('main', 'APPROVED', true), device('new', 'PENDING')];
     const asNewDevice = { headers: { 'x-device-uuid': 'new', authorization: `Bearer ${tokenWith({ amr: [{ method: 'password', timestamp: NOW_S }] })}` } };

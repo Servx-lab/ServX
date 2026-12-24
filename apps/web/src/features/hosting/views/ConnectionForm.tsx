@@ -3,7 +3,7 @@ import { Globe, Key, Loader2, Shield, AlertCircle, ChevronRight, ArrowLeft, Eye,
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Panel, Status } from '@/components/drawing';
+import { Panel, Status } from '@/components/kit';
 import { cn } from '@/lib/utils';
 import { ProviderConfig } from '../types';
 import { CopyButton } from "@/components/vendor/arc/copy-button";
@@ -62,37 +62,37 @@ export const ConnectionForm: React.FC<ConnectionFormProps> = ({
       disabled={disabled}
       aria-current={activeStep === step ? 'step' : undefined}
       className={cn(
-        'flex h-8 items-center gap-2 rounded-sm border px-3 text-[13px] font-medium transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-50',
+        'flex h-8 items-center gap-2 rounded-full px-1 pr-3.5 text-[13px] font-medium transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-50',
         activeStep === step
-          ? 'border-foreground bg-primary text-primary-foreground'
-          : 'border-border bg-card text-muted-foreground hover:border-line-strong hover:text-foreground',
+          ? 'bg-brand text-brand-foreground'
+          : 'bg-secondary text-muted-foreground hover:text-foreground',
       )}
     >
-      <span className="font-mono text-[11px]">{step}</span>
+      <span className="grid h-6 w-6 place-items-center rounded-full bg-card text-xs font-semibold text-foreground">{step}</span>
       {label}
     </button>
   );
 
   return (
     <Panel
-      title={`Connect ${config.label} Account`}
-      description="Step-by-step connection wizard"
+      title={`Connect ${config.label}`}
+      description="Two steps: get a key from the provider, then paste it here."
       actions={
         <div className="flex items-center gap-2">
-          {stepButton(1, 'Get Credentials')}
+          {stepButton(1, 'Get a key')}
           <ChevronRight className="h-3 w-3 text-muted-foreground" aria-hidden />
-          {stepButton(2, 'Enter API Key', !tokenInput.trim() && activeStep === 1, () => { if (tokenInput.trim() || activeStep === 2) setActiveStep(2); })}
+          {stepButton(2, 'Paste it', !tokenInput.trim() && activeStep === 1, () => { if (tokenInput.trim() || activeStep === 2) setActiveStep(2); })}
         </div>
       }
-      bodyClassName="p-0"
+      flush
     >
-      <div className="mx-auto w-full max-w-2xl px-4 py-6 md:px-8">
+      <div className="w-full px-5 pb-8 pt-4 md:px-6">
         {activeStep === 1 ? (
           <div className="space-y-5">
             <div className="flex items-start gap-3">
-              <div className="grid h-10 w-10 shrink-0 place-items-center rounded-sm border bg-background [&>svg]:h-5 [&>svg]:w-5">{config.logoSmall}</div>
+              <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-secondary [&>svg]:h-5 [&>svg]:w-5">{config.logoSmall}</div>
               <div className="min-w-0">
-                <h3 className="text-[15px] font-semibold leading-tight">{config.guideTitle}</h3>
+                <h3 className="font-display text-lg font-bold leading-tight tracking-tight">{config.guideTitle}</h3>
                 <p className="mt-1.5 text-[13px] leading-relaxed text-muted-foreground">{config.guideSubtitle}</p>
               </div>
             </div>
@@ -109,19 +109,19 @@ export const ConnectionForm: React.FC<ConnectionFormProps> = ({
               )}
 
               {config.defaultKeyName && (
-                <div className="flex items-center gap-2 rounded-sm border bg-secondary py-1 pl-3 pr-1">
-                  <span className="label-caps text-muted-foreground">Recommended key name</span>
-                  <code className="font-mono text-[12px] font-semibold">{config.defaultKeyName}</code>
+                <div className="flex items-center gap-2 rounded-full bg-secondary py-1 pl-4 pr-1">
+                  <span className="label">Recommended key name</span>
+                  <code className="font-mono text-[12.5px] font-semibold">{config.defaultKeyName}</code>
                   <CopyButton value={config.defaultKeyName} label="Copy name" variant="plain" className="ml-auto" />
                 </div>
               )}
             </div>
 
             {/* Guide steps */}
-            <ol className="rounded-sm border">
+            <ol className="space-y-2">
               {config.steps.map((step, i) => (
-                <li key={i} className="flex items-start gap-3 border-b px-3 py-3 last:border-b-0">
-                  <span className="grid h-6 w-6 shrink-0 place-items-center rounded-sm border bg-background font-mono text-[11px] font-semibold">{i + 1}</span>
+                <li key={i} className="flex items-start gap-3 rounded-2xl bg-secondary/60 p-4">
+                  <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-brand/15 text-[13px] text-brand font-semibold">{i + 1}</span>
                   <div className="min-w-0">
                     <p className="text-sm font-medium">{step.title}</p>
                     <p className="mt-0.5 text-[13px] leading-normal text-muted-foreground">{step.detail}</p>
@@ -140,7 +140,7 @@ export const ConnectionForm: React.FC<ConnectionFormProps> = ({
         ) : (
           <div className="space-y-5">
             <div>
-              <h3 className="text-[15px] font-semibold leading-tight">Paste Credentials &amp; Connect</h3>
+              <h3 className="font-display text-lg font-bold leading-tight tracking-tight">Paste the key and connect</h3>
               <p className="mt-1.5 text-[13px] leading-relaxed text-muted-foreground">
                 Enter the generated token or key details below to establish a secure, AES-256 encrypted link with your {config.label} account.
               </p>
@@ -151,14 +151,14 @@ export const ConnectionForm: React.FC<ConnectionFormProps> = ({
                 <div className="space-y-2">
                   <Label htmlFor="hosting-instance-url">Instance URL</Label>
                   <div className="relative">
-                    <Globe className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                    <Globe className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                     <Input
                       id="hosting-instance-url"
                       type="url"
                       placeholder="https://app.coolify.io"
                       value={urlInput}
                       onChange={(e) => setUrlInput(e.target.value)}
-                      className="pl-9 font-mono text-[13px]"
+                      className="pl-11 font-mono text-[13px]"
                       required
                     />
                   </div>
@@ -168,14 +168,14 @@ export const ConnectionForm: React.FC<ConnectionFormProps> = ({
               <div className="space-y-2">
                 <Label htmlFor="hosting-token">{config.tokenLabel}</Label>
                 <div className="relative">
-                  <Key className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                  <Key className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                   <Input
                     id="hosting-token"
                     type={showToken ? 'text' : 'password'}
                     placeholder={config.placeholder}
                     value={tokenInput}
                     onChange={(e) => { setTokenInput(e.target.value); if (status === 'error') setStatus('idle'); }}
-                    className="pl-9 pr-10 font-mono text-[13px]"
+                    className="pl-11 pr-11 font-mono text-[13px]"
                     autoComplete="off"
                     required
                   />
@@ -183,7 +183,7 @@ export const ConnectionForm: React.FC<ConnectionFormProps> = ({
                     type="button"
                     onClick={() => setShowToken(!showToken)}
                     aria-label={showToken ? 'Hide token' : 'Show token'}
-                    className="absolute right-1 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-sm text-muted-foreground transition-colors duration-150 hover:bg-accent hover:text-foreground"
+                    className="absolute right-1 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-xl text-muted-foreground transition-colors duration-150 hover:bg-accent hover:text-foreground"
                   >
                     {showToken ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                   </button>
@@ -191,7 +191,7 @@ export const ConnectionForm: React.FC<ConnectionFormProps> = ({
               </div>
 
               {errorMsg && status === 'error' && (
-                <div role="alert" className="flex items-start gap-2.5 rounded-sm border border-redline/50 bg-redline/10 p-3 text-[13px] text-redline">
+                <div role="alert" className="flex items-start gap-2.5 rounded-2xl bg-redline/10 p-4 text-[13px] text-redline">
                   <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
                   <span>{errorMsg}</span>
                 </div>
@@ -231,7 +231,7 @@ export const ConnectionForm: React.FC<ConnectionFormProps> = ({
       </div>
 
       {/* Security note and state */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t px-4 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t px-5 py-4 md:px-6">
         <p className="flex items-center gap-2 text-[12px] text-muted-foreground">
           <Shield className="h-3 w-3 shrink-0" aria-hidden />
           All connection credentials are AES-256 encrypted before secure storage

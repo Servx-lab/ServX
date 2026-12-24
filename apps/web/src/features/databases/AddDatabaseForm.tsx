@@ -15,7 +15,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { EmptySheet } from '@/components/drawing';
+import { EmptyState } from '@/components/kit';
 import { DatabaseLogo } from './DatabaseLogo';
 import apiClient from '@/lib/apiClient';
 
@@ -179,7 +179,7 @@ const AddDatabaseForm = ({ onSuccess }: { onSuccess?: () => void }) => {
                 variant="outline"
                 size="sm"
                 aria-pressed={jsonMasked}
-                className={cn('h-7 gap-1.5 px-2 text-[12px]', jsonMasked && 'border-foreground bg-accent')}
+                className={cn('h-7 gap-1.5 px-2 text-[12px]', jsonMasked && 'border-brand text-brand')}
                 onClick={() => setJsonMasked(!jsonMasked)}
               >
                 {jsonMasked ? <EyeOff size={12} /> : <Eye size={12} />}
@@ -195,7 +195,7 @@ const AddDatabaseForm = ({ onSuccess }: { onSuccess?: () => void }) => {
                 rows={10}
                 spellCheck={false}
                 className={cn(
-                  "resize-none font-mono text-[12px] leading-relaxed",
+                  "resize-none font-mono text-[12.5px] leading-relaxed",
                   jsonMasked && "text-transparent caret-foreground selection:bg-highlight/40 selection:text-transparent",
                 )}
                 style={jsonMasked ? {
@@ -203,7 +203,7 @@ const AddDatabaseForm = ({ onSuccess }: { onSuccess?: () => void }) => {
                 } as React.CSSProperties : {}}
               />
               {jsonMasked && (
-                <div className="pointer-events-none absolute right-3 top-2 flex items-center gap-1 font-mono text-[10.5px] text-muted-foreground">
+                <div className="pointer-events-none absolute right-3 top-2 flex items-center gap-1 text-[13px] text-muted-foreground">
                   <ShieldCheck size={10} />
                   HIDDEN
                 </div>
@@ -317,7 +317,7 @@ const AddDatabaseForm = ({ onSuccess }: { onSuccess?: () => void }) => {
               type="button"
               onClick={() => togglePasswordVisibility(field)}
               aria-label={isVisible ? `Hide ${label}` : `Show ${label}`}
-              className="absolute right-1 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-sm text-muted-foreground transition-colors duration-150 hover:bg-accent hover:text-foreground"
+              className="absolute right-1 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-xl text-muted-foreground transition-colors duration-150 hover:bg-accent hover:text-foreground"
             >
               {isVisible ? <EyeOff size={16} /> : <Eye size={16} />}
             </button>
@@ -338,13 +338,13 @@ const AddDatabaseForm = ({ onSuccess }: { onSuccess?: () => void }) => {
                     aria-pressed={selectedProvider === p.id}
                     onClick={() => { setSelectedProvider(p.id); setFormData({}); setTestSuccess(false); setShowHelp(false); }}
                     className={cn(
-                        "relative flex flex-col items-center justify-center gap-2 rounded-sm border bg-card px-2 py-3 transition-colors duration-150",
+                        "relative flex flex-col items-center justify-center gap-2 rounded-xl border bg-card px-2 py-3 transition-colors duration-150",
                         selectedProvider === p.id 
-                            ? "border-foreground bg-accent" 
-                            : "border-border hover:border-line-strong"
+                            ? "border-brand text-brand" 
+                            : "border-border hover:border-brand"
                     )}
                 >
-                    <span className="grid h-9 w-9 place-items-center rounded-sm border bg-background">
+                    <span className="grid h-9 w-9 place-items-center rounded-xl bg-secondary">
                         <DatabaseLogo type={p.id} className="h-5 w-5" />
                     </span>
                     <span className={cn(
@@ -379,7 +379,7 @@ const AddDatabaseForm = ({ onSuccess }: { onSuccess?: () => void }) => {
                 </div>
 
                 {showHelp && (
-                    <div className="mb-4 flex items-start gap-3 rounded-sm border border-note/50 bg-note/10 p-3 text-[13px]">
+                    <div className="mb-4 flex items-start gap-3 rounded-2xl bg-note/10 p-4 text-[13px]">
                         <HelpCircle size={16} className="mt-0.5 shrink-0 text-note" />
                         <p className="break-words">{renderHelpText()}</p>
                     </div>
@@ -401,7 +401,7 @@ const AddDatabaseForm = ({ onSuccess }: { onSuccess?: () => void }) => {
                 </div>
 
                 {error && (
-                    <div role="alert" className="mb-4 rounded-sm border border-redline/50 bg-redline/10 p-3 text-[13px] text-redline">
+                    <div role="alert" className="mb-4 rounded-2xl bg-redline/10 p-4 text-[13px] text-redline">
                         {error}
                     </div>
                 )}
@@ -452,7 +452,7 @@ const AddDatabaseForm = ({ onSuccess }: { onSuccess?: () => void }) => {
                 </div>
             </section>
         ) : (
-            <EmptySheet icon={Database} title="Select a provider above to get started" className="py-6" />
+            <EmptyState icon={Database} title="Select a provider above to get started" className="py-6" />
         )}
     </div>
   );

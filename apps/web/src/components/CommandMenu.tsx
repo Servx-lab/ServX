@@ -10,20 +10,11 @@ import { PROVIDER_CONFIGS } from "@/features/hosting/constants/providerConfigs";
 import { useAuth } from "@/contexts/AuthContext";
 import { cn } from "@/lib/utils";
 
-const OPEN_EVENT = "servx-open-command";
-
-export const MOD_KEY = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl ";
-
-/** Opens the command menu from anywhere (sidebar, phone top bar). */
-export function openCommandMenu() {
-  window.dispatchEvent(new Event(OPEN_EVENT));
-}
-
-export function Kbd({ children, className }: { children: React.ReactNode; className?: string }) {
+function Kbd({ children, className }: { children: React.ReactNode; className?: string }) {
   return (
     <kbd
       className={cn(
-        "inline-flex h-5 items-center rounded-sm border border-line-strong bg-card px-1.5 font-mono text-[10.5px] font-medium leading-none text-muted-foreground",
+        "inline-flex h-6 items-center rounded-full bg-secondary px-2.5 text-xs font-medium leading-none text-muted-foreground",
         className,
       )}
     >
@@ -33,9 +24,9 @@ export function Kbd({ children, className }: { children: React.ReactNode; classN
 }
 
 const groupClass =
-  "px-2 py-1.5 [&_[cmdk-group-heading]]:label-caps [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:pb-1.5 [&_[cmdk-group-heading]]:pt-2 [&_[cmdk-group-heading]]:text-[10.5px] [&_[cmdk-group-heading]]:text-muted-foreground";
+  "px-2 py-1.5 [&_[cmdk-group-heading]]:label [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:pb-1.5 [&_[cmdk-group-heading]]:pt-2";
 const itemClass =
-  "flex h-10 cursor-pointer select-none items-center gap-2.5 rounded-sm border border-transparent px-2.5 text-[13.5px] outline-none data-[selected=true]:border-line-strong data-[selected=true]:bg-accent [&_svg]:h-4 [&_svg]:w-4 [&_svg]:shrink-0 [&_svg]:text-muted-foreground";
+  "flex h-10 cursor-pointer select-none items-center gap-2.5 rounded-xl px-3 text-sm outline-none data-[selected=true]:bg-accent [&_svg]:h-4 [&_svg]:w-4 [&_svg]:shrink-0 [&_svg]:text-muted-foreground";
 
 /**
  * ⌘K / Ctrl+K: jump to any console page or connection, switch theme, sign out.
@@ -55,12 +46,9 @@ export function CommandMenu() {
         setOpen((v) => !v);
       }
     };
-    const onOpen = () => setOpen(true);
     window.addEventListener("keydown", onKey);
-    window.addEventListener(OPEN_EVENT, onOpen);
     return () => {
       window.removeEventListener("keydown", onKey);
-      window.removeEventListener(OPEN_EVENT, onOpen);
     };
   }, []);
 
@@ -83,11 +71,11 @@ export function CommandMenu() {
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogContent className="max-w-xl gap-0 overflow-hidden p-0 [&>button]:hidden">
+      <DialogContent className="max-w-xl gap-0 overflow-hidden p-0 md:p-0 [&>button]:hidden">
         <DialogTitle className="sr-only">Jump to</DialogTitle>
         <DialogDescription className="sr-only">Search pages, connections and actions.</DialogDescription>
         <CommandPrimitive loop className="flex flex-col">
-          <div className="flex items-center gap-2.5 border-b border-line-strong px-4">
+          <div className="flex items-center gap-2.5 border-b px-5">
             <Search className="h-4 w-4 shrink-0 text-muted-foreground" />
             <CommandPrimitive.Input
               autoFocus
@@ -112,7 +100,7 @@ export function CommandMenu() {
                   >
                     <item.icon />
                     <span className="flex-1 truncate">{item.label}</span>
-                    {item.soon && <span className="label-caps text-[10px] text-muted-foreground">Soon</span>}
+                    {item.soon && <span className="label">Soon</span>}
                   </CommandPrimitive.Item>
                 ))}
               </CommandPrimitive.Group>
@@ -129,7 +117,7 @@ export function CommandMenu() {
                   >
                     <Server />
                     <span className="flex-1 truncate">{c.alias || c.name}</span>
-                    <span className="font-mono text-[11px] text-muted-foreground">{config.label}</span>
+                    <span className="text-[13px] text-muted-foreground">{config.label}</span>
                   </CommandPrimitive.Item>
                 ))}
                 {databases.map((c) => (
@@ -141,7 +129,7 @@ export function CommandMenu() {
                   >
                     <Database />
                     <span className="flex-1 truncate">{c.name}</span>
-                    <span className="font-mono text-[11px] text-muted-foreground">{c.provider}</span>
+                    <span className="text-[13px] text-muted-foreground">{c.provider}</span>
                   </CommandPrimitive.Item>
                 ))}
               </CommandPrimitive.Group>
@@ -154,7 +142,7 @@ export function CommandMenu() {
                 className={itemClass}
               >
                 {resolvedTheme === "dark" ? <Sun /> : <Moon />}
-                <span className="flex-1">Switch to {resolvedTheme === "dark" ? "light" : "dark"} sheet</span>
+                <span className="flex-1">Switch to {resolvedTheme === "dark" ? "light" : "dark"} theme</span>
               </CommandPrimitive.Item>
               <CommandPrimitive.Item value="Settings profile devices" onSelect={() => run(() => navigate("/settings"))} className={itemClass}>
                 <Settings />

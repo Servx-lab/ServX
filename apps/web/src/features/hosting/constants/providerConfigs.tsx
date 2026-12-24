@@ -38,8 +38,8 @@ export const PROVIDER_CONFIGS: Record<string, ProviderConfig> = {
     guideSubtitle: 'Follow these steps to create an API Key from your Render account. You can go directly to the API Keys section on the Render Account Settings page using the link below.',
     steps: [
       { title: 'Navigate to Account settings', detail: 'Go to dashboard.render.com, click your profile avatar in the top-right corner, and select "Account Settings" from the dropdown.' },
-      { title: 'Locate the API Keys section', detail: 'Scroll down to the "API Keys" section on the settings page, or use the direct settings link below.' },
-      { title: 'Generate & Copy Token', detail: 'Click "Create API Key", name it "ServX Connection" to track its usage, copy the generated key starting with "rnd_", and paste it in the form on the left.' },
+      { title: 'Locate the API Keys section', detail: 'Scroll down to the "API Keys" section on the settings page, or use the settings link above.' },
+      { title: 'Generate & Copy Token', detail: 'Click "Create API Key", name it "ServX Connection" to track its usage, copy the generated key starting with "rnd_", and paste it in the next step.' },
     ],
     defaultKeyName: 'ServX Connection',
     consoleUrl: 'https://dashboard.render.com',

@@ -1,7 +1,7 @@
 import { RefreshCw, Unplug, ExternalLink, Clock } from 'lucide-react';
 import { HoldToConfirm } from '@/components/vendor/arc/hold-to-confirm';
 import { Button } from '@/components/ui/button';
-import { Figure, Panel, Status } from '@/components/drawing';
+import { Figure, Panel, Status } from '@/components/kit';
 import { cn } from '@/lib/utils';
 import { ProviderConfig, ProviderUser, ServiceItem, DeploymentItem } from '../types';
 import { HostingCharts, type StateTone } from '../components/HostingCharts';
@@ -102,14 +102,14 @@ export const ConnectedDashboard: React.FC<ConnectedDashboardProps> = ({
       {/* Account bar */}
       <Panel bodyClassName="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
         <div className="flex min-w-0 items-center gap-3">
-          <div className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-sm border bg-background [&>svg]:h-5 [&>svg]:w-5">
+          <div className="grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-xl bg-secondary [&>svg]:h-5 [&>svg]:w-5">
             {resolvedAvatarUrl ? (
               <img src={resolvedAvatarUrl} alt="Avatar" className="h-full w-full object-cover" />
             ) : config.logoSmall}
           </div>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="truncate text-[15px] font-semibold leading-tight">{accountLabel}</h2>
+              <h2 className="truncate font-display text-lg font-bold leading-tight tracking-tight">{accountLabel}</h2>
               {activeAccountError ? (
                 <Status tone="redline">API error</Status>
               ) : (
@@ -129,7 +129,7 @@ export const ConnectedDashboard: React.FC<ConnectedDashboardProps> = ({
             aria-label="Force refresh"
           >
             <RefreshCw className={refreshing ? 'animate-spin' : undefined} />
-            <span className="hidden sm:inline">{refreshing ? 'Refreshing…' : 'Force Refresh'}</span>
+            <span className="hidden sm:inline">{refreshing ? 'Refreshing…' : 'Refresh'}</span>
           </Button>
 
           {config.consoleUrl && (
@@ -158,7 +158,7 @@ export const ConnectedDashboard: React.FC<ConnectedDashboardProps> = ({
 
       {activeAccountError ? (
         <Panel title="Connection failed" description={`We couldn't fetch data from ${config.label}. The provider returned the following error:`}>
-          <div role="alert" className="rounded-sm border border-redline/50 bg-redline/10 p-3 font-mono text-[12px] text-redline break-words">
+          <div role="alert" className="rounded-2xl bg-redline/10 p-4 font-mono text-[12.5px] text-redline break-words">
             {activeAccountError}
           </div>
           <p className="mt-3 text-[13px] text-muted-foreground">
@@ -167,14 +167,14 @@ export const ConnectedDashboard: React.FC<ConnectedDashboardProps> = ({
         </Panel>
       ) : (
         <>
-          {/* Quick stats: one ruled schedule, hairlines between cells */}
-          <div className="grid grid-cols-2 gap-px overflow-hidden rounded-md border bg-border md:grid-cols-4">
+          {/* Quick stats: one panel, a rule between figures */}
+          <div className="grid grid-cols-2 gap-y-6 rounded-3xl border bg-card p-5 md:grid-cols-4 md:divide-x md:p-6">
             {stats.map((stat) => (
-              <div key={stat.label} className="bg-card px-4 py-3">
-                <p className="label-caps text-muted-foreground">{stat.label}</p>
+              <div key={stat.label} className="md:[&:not(:first-child)]:pl-6">
+                <p className="label">{stat.label}</p>
                 <Figure
                   value={stat.value}
-                  className={cn('mt-1 block font-mono text-2xl font-semibold', stat.alert && 'text-redline')}
+                  className={cn('figure mt-3 block text-4xl', stat.alert && 'text-redline')}
                 />
               </div>
             ))}

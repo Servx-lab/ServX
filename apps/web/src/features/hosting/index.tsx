@@ -27,9 +27,8 @@ const HostingRender = () => {
         <PageLayout 
             title="Hosting & Servers" 
             subtitle="Connect your cloud hosting providers to manage deployments."
-            fullWidth={true}
         >
-            <div className="grid w-full animate-sheet-in gap-5 lg:grid-cols-[minmax(0,1fr)_16rem] lg:items-start">
+            <div className="grid w-full animate-rise-in gap-5 lg:grid-cols-[minmax(0,1fr)_18rem] lg:items-start">
                 <div className="min-w-0">
                     <HostingIntegrationCard 
                         key={connectionId || providerName} 

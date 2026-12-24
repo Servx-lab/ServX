@@ -26,8 +26,8 @@ export function SocialButton({
     <button
       type="button"
       className={cn(
-        "inline-flex h-9 w-full select-none items-center justify-center gap-2 overflow-hidden whitespace-nowrap rounded-sm border border-line-strong bg-card px-3 text-[13px] font-medium text-foreground",
-        "transition-[background-color,border-color] duration-150 hover:border-foreground hover:bg-accent",
+        "inline-flex h-9 w-full select-none items-center justify-center gap-2 overflow-hidden whitespace-nowrap rounded-xl border border-input/60 bg-card px-3 text-[13px] font-medium text-foreground",
+        "transition-[background-color,border-color] duration-150 hover:border-brand hover:bg-accent",
         "outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
         "disabled:cursor-not-allowed disabled:opacity-60",
         className,

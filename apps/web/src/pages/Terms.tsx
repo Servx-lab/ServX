@@ -4,7 +4,7 @@ import LegalLayout from '@/components/LegalLayout';
 const Terms = () => (
   <LegalLayout title="Terms of Service">
     <div>
-      <p className="font-mono text-xs text-muted-foreground">
+      <p className="text-[13px] text-muted-foreground">
         Last updated: December 18, 2026
       </p>
 

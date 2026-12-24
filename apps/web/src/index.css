@@ -6,142 +6,114 @@
 @tailwind utilities;
 
 /*
- * ServX drawing set.
- * Whiteprint (light): cool drafting film, blue-black ink.
- * Blueprint (dark): night cyanotype, white linework.
- * Markup colours carry status: redline = act / at risk, hold = amber, approved = green, note = blue.
+ * ServX colours, taken from the landing page (features/auth/landing/landing.css).
+ * Night (dark): pure black ground, raised near-black panels, cyan as the single accent.
+ * Day (light): cool grey-blue ground lit from one side, pale panels, deep teal accent.
+ * Red, orange, amber, green and blue only ever carry a state.
  */
 @layer base {
   :root,
   [data-sheet="white"] {
-    --background: 214 33% 96%;
-    --foreground: 214 70% 15%;
+    --background: 208 32% 92%;
+    --foreground: 215 52% 8%;
 
-    --card: 216 45% 99%;
-    --card-foreground: 214 70% 15%;
+    --card: 206 47% 97%;
+    --card-foreground: 215 52% 8%;
 
-    --popover: 216 45% 99%;
-    --popover-foreground: 214 70% 15%;
+    --popover: 206 60% 99%;
+    --popover-foreground: 215 52% 8%;
 
-    --primary: 214 70% 15%;
-    --primary-foreground: 214 33% 97%;
+    --primary: 215 52% 8%;
+    --primary-foreground: 206 47% 97%;
 
-    --secondary: 214 30% 91%;
-    --secondary-foreground: 214 70% 15%;
+    --secondary: 208 30% 91%;
+    --secondary-foreground: 215 52% 8%;
 
-    --muted: 214 30% 91%;
-    --muted-foreground: 214 26% 36%;
+    --muted: 208 30% 91%;
+    --muted-foreground: 215 23% 34%;
 
-    --accent: 214 34% 90%;
-    --accent-foreground: 214 70% 15%;
+    --accent: 208 30% 88%;
+    --accent-foreground: 215 52% 8%;
 
-    --destructive: 4 70% 42%;
+    --destructive: 350 80% 36%;
     --destructive-foreground: 0 0% 100%;
 
-    --border: 214 26% 81%;
-    --input: 214 24% 74%;
-    --ring: 214 70% 15%;
+    --border: 208 25% 84%;
+    /* Edges of fields and buttons, at least 3:1 on a panel */
+    --input: 212 14% 54%;
+    --line-strong: 212 14% 54%;
+    --ring: 185 100% 21%;
 
-    --radius: 0.125rem;
+    --radius: 0.75rem;
 
-    /* Drawing-set roles */
-    --line-strong: 214 24% 58%;
-    --grid: 214 60% 20% / 0.055;
-    --grid-major: 214 60% 20% / 0.09;
-    --redline: 4 70% 42%;
-    --hold: 36 96% 28%;
-    /* Marks need only 3:1, so bars and squares keep a brighter amber than text */
+    /* The one accent: selected, switched on, linked */
+    --brand: 185 100% 21%;
+    --brand-foreground: 206 60% 99%;
+
+    --redline: 350 80% 36%;
+    --high: 24 100% 34%;
+    --hold: 36 96% 26%;
+    /* Marks need only 3:1, so bars and dots keep a brighter amber than text */
     --hold-mark: 36 96% 36%;
-    --approved: 152 66% 26%;
+    --approved: 156 72% 24%;
     --note: 221 68% 45%;
-    --highlight: 52 96% 52%;
 
-    --sidebar-background: 214 33% 94%;
-    --sidebar-foreground: 214 70% 15%;
-    --sidebar-primary: 214 70% 15%;
-    --sidebar-primary-foreground: 214 33% 97%;
-    --sidebar-accent: 214 30% 89%;
-    --sidebar-accent-foreground: 214 70% 15%;
-    --sidebar-border: 214 26% 81%;
-    --sidebar-ring: 214 70% 15%;
-
-    /* Charts: series follow the markup colours, never a rainbow */
-    --chart-1: 4 70% 42%;
-    --chart-2: 36 96% 28%;
-    --chart-3: 221 68% 45%;
-    --chart-4: 152 66% 26%;
-    --chart-5: 214 24% 58%;
-
-    --scrim: 214 70% 15% / 0.42;
-    --shadow-float: 0 12px 32px -16px hsl(214 70% 15% / 0.35), 0 2px 6px -2px hsl(214 70% 15% / 0.12);
-    --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+    --scrim: 215 52% 8% / 0.45;
+    --shadow-float: 0 24px 60px -24px hsl(215 52% 8% / 0.35), 0 2px 8px -2px hsl(215 52% 8% / 0.1);
     color-scheme: light;
   }
 
-  .dark {
-    --background: 213 62% 16%;
-    --foreground: 213 59% 94%;
+  .dark,
+  [data-sheet="night"] {
+    --background: 0 0% 0%;
+    --foreground: 210 55% 96%;
 
-    --card: 213 58% 20%;
-    --card-foreground: 213 59% 94%;
+    --card: 216 19% 5%;
+    --card-foreground: 210 55% 96%;
 
-    --popover: 213 55% 23%;
-    --popover-foreground: 213 59% 94%;
+    --popover: 216 14% 8%;
+    --popover-foreground: 210 55% 96%;
 
-    --primary: 213 59% 94%;
-    --primary-foreground: 213 62% 16%;
+    --primary: 210 55% 96%;
+    --primary-foreground: 0 0% 0%;
 
-    --secondary: 213 48% 25%;
-    --secondary-foreground: 213 59% 94%;
+    --secondary: 216 13% 10%;
+    --secondary-foreground: 210 55% 96%;
 
-    --muted: 213 48% 25%;
-    --muted-foreground: 213 32% 76%;
+    --muted: 217 14% 14%;
+    --muted-foreground: 213 13% 70%;
 
-    --accent: 213 46% 26%;
-    --accent-foreground: 213 59% 94%;
+    --accent: 217 14% 14%;
+    --accent-foreground: 210 55% 96%;
 
-    --destructive: 5 92% 71%;
-    --destructive-foreground: 213 62% 16%;
+    --destructive: 352 95% 66%;
+    --destructive-foreground: 0 0% 0%;
 
-    --border: 214 44% 31%;
-    --input: 214 40% 39%;
-    --ring: 0 0% 100%;
+    --border: 217 14% 18%;
+    --input: 215 10% 42%;
+    --line-strong: 215 10% 42%;
+    --ring: 183 74% 51%;
 
-    --line-strong: 214 36% 50%;
-    --grid: 210 90% 92% / 0.07;
-    --grid-major: 210 90% 92% / 0.13;
-    --redline: 5 92% 71%;
-    --hold: 39 88% 60%;
-    --hold-mark: 39 88% 60%;
+    --brand: 183 74% 51%;
+    --brand-foreground: 191 69% 6%;
+
+    --redline: 352 95% 66%;
+    --high: 28 100% 60%;
+    --hold: 48 96% 68%;
+    --hold-mark: 48 96% 68%;
     --approved: 151 50% 53%;
     --note: 214 96% 75%;
-    --highlight: 52 96% 62%;
 
-    --sidebar-background: 213 64% 14%;
-    --sidebar-foreground: 213 59% 94%;
-    --sidebar-primary: 213 59% 94%;
-    --sidebar-primary-foreground: 213 62% 16%;
-    --sidebar-accent: 213 48% 23%;
-    --sidebar-accent-foreground: 213 59% 94%;
-    --sidebar-border: 214 44% 27%;
-    --sidebar-ring: 0 0% 100%;
-
-    --chart-1: 5 92% 71%;
-    --chart-2: 39 88% 60%;
-    --chart-3: 214 96% 75%;
-    --chart-4: 151 50% 53%;
-    --chart-5: 214 36% 52%;
-
-    --shadow-float: 0 16px 40px -18px hsl(212 90% 3% / 0.8), 0 2px 8px -2px hsl(212 90% 3% / 0.45);
-    --scrim: 212 90% 3% / 0.7;
+    --scrim: 0 0% 0% / 0.72;
+    --shadow-float: 0 24px 60px -20px hsl(0 0% 0% / 0.9), 0 2px 8px -2px hsl(0 0% 0% / 0.6);
     color-scheme: dark;
   }
 }
 
 /*
  * Vendored components (src/components/vendor) read their library's own token names.
- * These map them onto the drawing set. Declared on every element that redefines the
- * base tokens, so a component inside a blue sheet or the dark theme picks up that sheet.
+ * These map them onto the colours above. Declared on every element that redefines the
+ * base tokens, so a component inside a night sheet or the dark theme picks that up.
  */
 @layer base {
   :root,
@@ -151,15 +123,15 @@
     --arc-background: hsl(var(--background));
     --arc-surface: hsl(var(--card));
     --arc-surface-muted: hsl(var(--accent));
-    --arc-accent: hsl(var(--foreground)); /* emphasis is ink; note blue is a status */
-    --arc-accent-foreground: hsl(var(--background));
+    --arc-accent: hsl(var(--brand));
+    --arc-accent-foreground: hsl(var(--brand-foreground));
     --arc-border: hsl(var(--border));
     --arc-border-strong: hsl(var(--line-strong));
     --arc-text-secondary: hsl(var(--muted-foreground));
     --arc-text-muted: hsl(var(--muted-foreground));
     --arc-danger: hsl(var(--redline));
     --arc-success: hsl(var(--approved));
-    --arc-radius-control: 2px;
+    --arc-radius-control: 999px;
     --arc-shadow-raised: var(--shadow-float);
     --arc-space-2: 0.5rem;
     --arc-space-3: 0.75rem;
@@ -179,59 +151,6 @@
 }
 
 @layer base {
-  /* Landing only: saturated cyanotype sheet with white linework */
-  [data-sheet="blue"] {
-    --background: 213 72% 25%;
-    --foreground: 210 70% 97%;
-    --card: 213 66% 29%;
-    --card-foreground: 210 70% 97%;
-    --popover: 213 66% 29%;
-    --popover-foreground: 210 70% 97%;
-    --primary: 210 70% 97%;
-    --primary-foreground: 213 72% 22%;
-    --secondary: 213 60% 32%;
-    --secondary-foreground: 210 70% 97%;
-    --muted: 213 60% 32%;
-    --muted-foreground: 211 55% 84%;
-    --accent: 213 58% 34%;
-    --accent-foreground: 210 70% 97%;
-    --destructive: 5 100% 78%;
-    --destructive-foreground: 213 72% 18%;
-    --border: 212 52% 46%;
-    --input: 212 50% 58%;
-    --ring: 0 0% 100%;
-    --line-strong: 211 55% 70%;
-    --grid: 210 90% 92% / 0.07;
-    --grid-major: 210 90% 92% / 0.13;
-    --redline: 5 100% 78%;
-    --hold: 42 95% 64%;
-    --hold-mark: 42 95% 64%;
-    --approved: 150 60% 62%;
-    --note: 199 95% 78%;
-    --highlight: 52 96% 62%;
-    color-scheme: dark;
-  }
-  /* The landing page's night colours (landing.css), for the forms that sign people in */
-  [data-sheet="night"] {
-    --background: 0 0% 0%;
-    --foreground: 210 55% 96%;
-    --card: 216 19% 5%;
-    --card-foreground: 210 55% 96%;
-    --primary: 210 55% 96%;
-    --primary-foreground: 0 0% 0%;
-    --muted: 217 14% 14%;
-    --muted-foreground: 213 13% 70%;
-    --accent: 217 14% 14%;
-    --accent-foreground: 210 55% 96%;
-    --border: 217 14% 18%;
-    /* Edges of fields and buttons, at least 3:1 on the card */
-    --input: 215 10% 42%;
-    --line-strong: 215 10% 42%;
-    --ring: 183 74% 51%;
-    --redline: 5 92% 71%;
-    --radius: 0.625rem;
-    color-scheme: dark;
-  }
   /* A browser paints a saved email or password its own colour otherwise */
   [data-sheet="night"] input:-webkit-autofill {
     -webkit-text-fill-color: hsl(var(--foreground));
@@ -261,9 +180,14 @@
     font-feature-settings: "ss01", "cv11";
   }
 
+  :root:not(.dark) body {
+    background-image: radial-gradient(75vmax 60vmax at 72% 0%, #f8fbfd, transparent 70%);
+    background-attachment: fixed;
+  }
+
   ::selection {
-    background: hsl(var(--highlight) / 0.55);
-    color: hsl(var(--foreground));
+    background: hsl(var(--brand));
+    color: hsl(var(--brand-foreground));
   }
 
   :focus-visible {
@@ -273,7 +197,7 @@
 
   input,
   textarea {
-    caret-color: hsl(var(--redline));
+    caret-color: hsl(var(--brand));
   }
 
   a {
@@ -281,10 +205,10 @@
     text-decoration-thickness: 1px;
   }
 
-  /* Thin drafting-rule scrollbars instead of hidden ones */
+  /* Thin scrollbars instead of hidden ones */
   * {
     scrollbar-width: thin;
-    scrollbar-color: hsl(var(--line-strong)) transparent;
+    scrollbar-color: hsl(var(--line-strong) / 0.7) transparent;
   }
   ::-webkit-scrollbar {
     width: 8px;
@@ -295,7 +219,7 @@
   }
   ::-webkit-scrollbar-thumb {
     background: hsl(var(--line-strong) / 0.7);
-    border: 2px solid hsl(var(--background));
+    border-radius: 999px;
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -311,35 +235,41 @@
 }
 
 @layer components {
-  /* Drafting grid: fine 24px squares with a major line every 120px */
-  .sheet-grid {
-    background-image:
-      linear-gradient(hsl(var(--grid-major)) 1px, transparent 1px),
-      linear-gradient(90deg, hsl(var(--grid-major)) 1px, transparent 1px),
-      linear-gradient(hsl(var(--grid)) 1px, transparent 1px),
-      linear-gradient(90deg, hsl(var(--grid)) 1px, transparent 1px);
-    background-size: 120px 120px, 120px 120px, 24px 24px, 24px 24px;
-    background-position: -1px -1px;
+  /* The landing page's headline: very wide, very heavy, tightly set */
+  .display {
+    font-family: theme("fontFamily.display");
+    font-stretch: 125%;
+    font-weight: 800;
+    letter-spacing: -0.035em;
+    line-height: 1;
+    text-wrap: balance;
   }
 
-  /* 45-degree section hatch, the only fill texture in the system */
-  .hatch {
-    background-image: repeating-linear-gradient(
-      -45deg,
-      currentColor 0 1px,
-      transparent 1px 7px
-    );
+  /* A figure that is the point of its panel */
+  .figure {
+    font-family: theme("fontFamily.display");
+    font-stretch: 116%;
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
   }
 
-  /* Small caps label used in title blocks, table headers and callouts */
-  .label-caps {
-    font-family: theme("fontFamily.mono");
-    font-size: 0.6875rem;
-    line-height: 1rem;
+  /* One choice in a list of accounts, databases, repositories or tables */
+  .row {
+    @apply flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-left transition-colors duration-150 hover:bg-secondary/70;
+  }
+
+  .row[data-current="true"] {
+    @apply bg-accent;
+  }
+
+  /* Small label above a value or a list */
+  .label {
+    font-size: 0.8125rem;
+    line-height: 1.125rem;
     font-weight: 500;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    font-stretch: 87.5%;
+    color: hsl(var(--muted-foreground));
   }
 
   .tabular {

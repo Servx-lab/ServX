@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, XAxis, YAxis } from 'recharts';
 import { ChartTooltip, ChartTooltipContent, TOOLTIP_GLIDE_MS } from '@/components/vendor/evilcharts/chart-tooltip';
 import { PageLayout } from '@/components/layout/PageLayout';
-import { Caps, EmptySheet, Figure, Panel, Status } from '@/components/drawing';
+import { FieldLabel, EmptyState, Figure, Panel, Status } from '@/components/kit';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -119,17 +119,17 @@ const weightTone = (weight: number) => (weight >= 18 ? 'text-redline' : weight >
 
 // ─── Open findings over time ─────────────────────────────────────────────────
 
-const axisTick = { fontSize: 11, fill: 'hsl(var(--muted-foreground))', fontFamily: 'Martian Mono Variable, monospace' };
+const axisTick = { fontSize: 12, fill: 'hsl(var(--muted-foreground))' };
 
-/** Step area, hatched in ink: every severity is in this count, so redline stays for critical alone. */
+/** Step area in the accent: every severity is in this count, so red stays for critical alone. */
 const OpenFindingsChart: React.FC<{ history: FindingSpan[]; range: TimeRange }> = ({ history, range }) => {
   const points = useMemo(() => openFindingsTrend(history, RANGE_MS[range], Date.now()), [history, range]);
 
   if (!points.length) {
     return (
-      <EmptySheet icon={LineChart} title="No findings recorded yet." className="py-12">
+      <EmptyState icon={LineChart} title="No findings recorded yet" className="py-12">
         Open findings appear here over time once a scan has found something.
-      </EmptySheet>
+      </EmptyState>
     );
   }
 
@@ -146,9 +146,10 @@ const OpenFindingsChart: React.FC<{ history: FindingSpan[]; range: TimeRange }> 
       <ResponsiveContainer width="100%" height="100%" minHeight={240}>
         <AreaChart data={points} margin={{ top: 8, right: 24, left: 0, bottom: 0 }}>
           <defs>
-            <pattern id="open-findings-hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-              <line x1="0" y1="0" x2="0" y2="6" stroke="hsl(var(--foreground))" strokeWidth={1.25} strokeOpacity={0.45} />
-            </pattern>
+            <linearGradient id="open-findings-fill" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stopColor="hsl(var(--brand))" stopOpacity={0.28} />
+              <stop offset="1" stopColor="hsl(var(--brand))" stopOpacity={0.02} />
+            </linearGradient>
           </defs>
           <CartesianGrid stroke="hsl(var(--border))" vertical={false} />
           <XAxis
@@ -160,7 +161,7 @@ const OpenFindingsChart: React.FC<{ history: FindingSpan[]; range: TimeRange }> 
             tickMargin={8}
             tick={axisTick}
             tickLine={false}
-            axisLine={{ stroke: 'hsl(var(--line-strong))' }}
+            axisLine={{ stroke: 'hsl(var(--border))' }}
           />
           <YAxis allowDecimals={false} width={32} tick={axisTick} tickLine={false} axisLine={false} />
           <ChartTooltip
@@ -179,9 +180,9 @@ const OpenFindingsChart: React.FC<{ history: FindingSpan[]; range: TimeRange }> 
             type="stepAfter"
             dataKey="open"
             name="Open findings"
-            stroke="hsl(var(--foreground))"
-            strokeWidth={1.5}
-            fill="url(#open-findings-hatch)"
+            stroke="hsl(var(--brand))"
+            strokeWidth={2}
+            fill="url(#open-findings-fill)"
             fillOpacity={1}
             isAnimationActive={false}
           />
@@ -298,12 +299,11 @@ const ExposureAnalysis = () => {
     <PageLayout
       title="Exposure Analysis"
       subtitle="Discovery and risk scoring for the domains and servers you expose to the internet."
-      fullWidth
       headerContent={
-        <div role="status" className="inline-flex items-center gap-2 font-mono text-[11px] text-muted-foreground">
+        <div role="status" className="inline-flex items-center gap-2 text-[13px] text-muted-foreground">
           <span
             aria-hidden
-            className={cn('h-2 w-2 shrink-0', loadFailed ? 'bg-redline' : lastUpdated ? 'bg-approved' : 'bg-muted-foreground')}
+            className={cn('h-2 w-2 shrink-0 rounded-full', loadFailed ? 'bg-redline' : lastUpdated ? 'bg-approved' : 'bg-muted-foreground')}
           />
           {loadFailed
             ? 'Could not load the latest data'
@@ -313,14 +313,14 @@ const ExposureAnalysis = () => {
         </div>
       }
     >
-      <div className="animate-sheet-in space-y-5">
+      <div className="animate-rise-in space-y-5">
         {/* ─── Overview: score, assets, open findings ───────────────────── */}
-        <Panel bodyClassName="p-0">
+        <Panel flush>
           <div className="grid grid-cols-1 divide-y sm:grid-cols-3 sm:divide-x sm:divide-y-0">
-            <div className="p-4 sm:p-5">
-              <h2><Caps>Exposure score</Caps></h2>
-              <div className="mt-2 flex flex-wrap items-center gap-3">
-                <span className="font-mono text-5xl font-semibold leading-none tabular-nums">
+            <div className="p-5 md:p-6">
+              <h2><FieldLabel>Exposure score</FieldLabel></h2>
+              <div className="mt-4 flex flex-wrap items-center gap-3">
+                <span className="figure text-6xl">
                   <Figure value={scanned ? summary?.score.score ?? null : null} />
                 </span>
                 {scanned && summary && (
@@ -334,24 +334,24 @@ const ExposureAnalysis = () => {
               </p>
             </div>
 
-            <div className="p-4 sm:p-5">
-              <h2><Caps>Assets you monitor</Caps></h2>
-              <div className="mt-2 font-mono text-5xl font-semibold leading-none tabular-nums">
+            <div className="p-5 md:p-6">
+              <h2><FieldLabel>Assets you monitor</FieldLabel></h2>
+              <div className="figure mt-4 text-6xl">
                 <Figure value={summary?.assets.total ?? null} />
               </div>
-              <p className="mt-3 font-mono text-[12px] text-muted-foreground">
+              <p className="mt-3 text-[13px] text-muted-foreground">
                 {summary
                   ? `${summary.assets.domains} Domains · ${summary.assets.ips} IPs · ${summary.assets.buckets} Buckets`
                   : '–'}
               </p>
             </div>
 
-            <div className="p-4 sm:p-5">
-              <h2><Caps>Open findings</Caps></h2>
-              <div className="mt-2 font-mono text-5xl font-semibold leading-none tabular-nums">
+            <div className="p-5 md:p-6">
+              <h2><FieldLabel>Open findings</FieldLabel></h2>
+              <div className="figure mt-4 text-6xl">
                 <Figure value={summary?.openFindings.total ?? null} />
               </div>
-              <p className="mt-3 font-mono text-[12px] text-muted-foreground">
+              <p className="mt-3 text-[13px] text-muted-foreground">
                 {summary
                   ? severityParts.map((part, i) => (
                       // A count never wraps away from its label
@@ -373,7 +373,7 @@ const ExposureAnalysis = () => {
             className="flex flex-col"
             bodyClassName="flex min-h-0 flex-1 flex-col"
             actions={
-              <div role="group" aria-label="Time range" className="inline-flex rounded-sm border border-line-strong bg-card p-0.5">
+              <div role="group" aria-label="Time range" className="inline-flex rounded-full bg-secondary p-1">
                 {TIME_RANGES.map((range) => (
                   <button
                     key={range}
@@ -381,9 +381,9 @@ const ExposureAnalysis = () => {
                     aria-pressed={timeRange === range}
                     onClick={() => setTimeRange(range)}
                     className={cn(
-                      'h-7 min-w-9 rounded-sm px-2 font-mono text-[11px] uppercase transition-colors duration-150',
+                      'h-8 min-w-10 rounded-full px-3 text-[13px] font-medium uppercase transition-colors duration-150',
                       timeRange === range
-                        ? 'bg-primary text-primary-foreground'
+                        ? 'bg-brand text-brand-foreground'
                         : 'text-muted-foreground hover:bg-accent hover:text-foreground',
                     )}
                   >
@@ -396,7 +396,7 @@ const ExposureAnalysis = () => {
             {summary ? (
               <OpenFindingsChart history={summary.history} range={timeRange} />
             ) : (
-              <EmptySheet icon={LineChart} title={loadFailed ? 'Could not load findings.' : 'Loading…'} className="py-12" />
+              <EmptyState icon={LineChart} title={loadFailed ? 'Could not load findings.' : 'Loading…'} className="py-12" />
             )}
           </Panel>
 
@@ -404,10 +404,10 @@ const ExposureAnalysis = () => {
             <Panel title="Manual scan" description="Checks web headers, and open ports when a Shodan key is set.">
               <div className="space-y-3">
                 <div>
-                  <Caps>Target</Caps>
+                  <FieldLabel>Target</FieldLabel>
                   <Popover open={targetOpen} onOpenChange={setTargetOpen}>
                     <PopoverTrigger asChild>
-                      <Button variant="outline" aria-label="Choose a domain to scan" className="mt-1.5 w-full justify-between font-mono text-[13px]">
+                      <Button variant="outline" aria-label="Choose a domain to scan" className="mt-2 w-full justify-between">
                         <span className="flex min-w-0 items-center gap-2">
                           <Globe className="text-muted-foreground" />
                           <span className="truncate">{selectedTarget || 'Choose a domain'}</span>
@@ -430,8 +430,8 @@ const ExposureAnalysis = () => {
                               setTargetOpen(false);
                             }}
                             className={cn(
-                              'block w-full truncate rounded-sm px-2 py-1.5 text-left font-mono text-[12px] transition-colors duration-150 hover:bg-accent',
-                              domain === selectedTarget && 'bg-accent',
+                              'block w-full truncate rounded-xl px-2 py-1.5 text-left text-[13px] transition-colors duration-150 hover:bg-accent',
+                              domain === selectedTarget && 'bg-accent font-semibold',
                             )}
                           >
                             {domain}
@@ -444,7 +444,7 @@ const ExposureAnalysis = () => {
                           onChange={(e) => setNewDomain(e.target.value)}
                           placeholder="yourcompany.com"
                           aria-label="Domain to scan"
-                          className="h-8 min-w-0 flex-1 font-mono text-[12px]"
+                          className="h-9 min-w-0 flex-1"
                         />
                         <Button type="submit" size="sm">Use</Button>
                       </form>
@@ -466,24 +466,24 @@ const ExposureAnalysis = () => {
             <Panel
               title="Attack surface health"
               description={scanned ? `${summary?.score.score}% overall` : 'Not scanned yet'}
-              bodyClassName="p-0"
+              flush
             >
-              <ul>
+              <ul className="space-y-5 px-5 pb-6 md:px-6">
                 {healthRows.map(({ cat, val, checked, tone }) => (
-                  <li key={cat} className="border-b px-4 py-2.5 last:border-b-0">
+                  <li key={cat}>
                     <div className="flex items-baseline justify-between gap-3">
                       <span className="text-sm">{CATEGORY_LABEL[cat]}</span>
-                      <span className={cn('font-mono text-[12px]', checked ? (tone === 'approved' ? 'text-approved' : tone === 'hold' ? 'text-hold' : 'text-redline') : 'text-muted-foreground')}>
+                      <span className={cn('text-[13px]', checked ? (tone === 'approved' ? 'text-approved' : tone === 'hold' ? 'text-hold' : 'text-redline') : 'text-muted-foreground')}>
                         {checked ? `${val}%` : scanned ? 'Not checked' : '–'}
                       </span>
                     </div>
                     <div
-                      className={cn('mt-1.5 h-2 border', checked ? 'border-line-strong' : 'border-dashed border-line-strong')}
+                      className="mt-2 h-2 overflow-hidden rounded-full bg-muted"
                       aria-hidden
                     >
                       {checked && (
                         <div
-                          className={cn('h-full', tone === 'approved' ? 'bg-approved' : tone === 'hold' ? 'bg-hold-mark' : 'bg-redline')}
+                          className={cn('h-full rounded-full', tone === 'approved' ? 'bg-approved' : tone === 'hold' ? 'bg-hold-mark' : 'bg-redline')}
                           style={{ width: `${Math.max(0, Math.min(100, val))}%` }}
                         />
                       )}
@@ -495,11 +495,11 @@ const ExposureAnalysis = () => {
           </div>
         </div>
 
-        {/* ─── Exposed assets: ruled schedule ────────────────────────────── */}
+        {/* ─── Exposed assets: worst first ────────────────────────────── */}
         <Panel
           title="Top exposed assets"
           description="Open findings, worst first. Score impact is what each one takes off the score."
-          bodyClassName="p-0"
+          flush
         >
           <Tabs
             value={filter}
@@ -509,12 +509,12 @@ const ExposureAnalysis = () => {
               setExpandedId(null);
             }}
           >
-            <div className="overflow-x-auto">
-              <TabsList className="h-10 w-full justify-start px-3">
+            <div className="px-5 pb-4 md:px-6">
+              <TabsList>
                 {FILTERS.map((f) => (
                   <TabsTrigger key={f} value={f} aria-controls={undefined /* a filter: no panel to point at */}>
                     {f === 'all' ? 'All' : STATUS_STYLES[f].label}
-                    <span className="font-mono text-[11px] text-muted-foreground">{filterCounts[f]}</span>
+                    <span className="text-[13px] opacity-90">{filterCounts[f]}</span>
                   </TabsTrigger>
                 ))}
               </TabsList>
@@ -523,20 +523,20 @@ const ExposureAnalysis = () => {
 
           {!loading && !loadFailed && filtered.length === 0 ? (
             <div className="p-4">
-              <EmptySheet icon={ShieldCheck} title={scanned ? (filter === 'all' ? 'No open findings.' : `No ${STATUS_STYLES[filter].label.toLowerCase()} findings.`) : 'Nothing scanned yet.'}>
+              <EmptyState icon={ShieldCheck} title={scanned ? (filter === 'all' ? 'No open findings.' : `No ${STATUS_STYLES[filter].label.toLowerCase()} findings.`) : 'Nothing scanned yet.'}>
                 {scanned ? null : 'Run a scan to discover exposed assets.'}
-              </EmptySheet>
+              </EmptyState>
             </div>
           ) : (
             <Table className="min-w-[760px]">
               <TableHeader>
                 <TableRow className="hover:bg-transparent">
-                  <TableHead className="px-4">Asset</TableHead>
+                  <TableHead>Asset</TableHead>
                   <TableHead>Category</TableHead>
                   <TableHead>Status</TableHead>
                   <TableHead className="whitespace-nowrap">Score impact</TableHead>
                   <TableHead>Detected</TableHead>
-                  <TableHead className="px-4 text-right">Action</TableHead>
+                  <TableHead className="text-right">Action</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -548,13 +548,13 @@ const ExposureAnalysis = () => {
                   return (
                     <React.Fragment key={finding.id}>
                       <TableRow data-state={expanded ? 'selected' : undefined}>
-                        <TableCell className="px-4 py-2.5">
+                        <TableCell className="py-3">
                           <div className="flex items-center gap-3">
-                            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-sm border bg-background text-muted-foreground">
+                            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-secondary text-muted-foreground">
                               <Icon className="h-4 w-4" />
                             </span>
                             <div className="min-w-0">
-                              <p className="truncate font-mono text-[12px] font-medium">{finding.asset_value}</p>
+                              <p className="truncate font-mono text-[12.5px] font-medium">{finding.asset_value}</p>
                               <p className="truncate text-[13px] text-muted-foreground">{finding.title}</p>
                             </div>
                           </div>
@@ -564,14 +564,14 @@ const ExposureAnalysis = () => {
                           <Status tone={status.tone}>{status.label}</Status>
                         </TableCell>
                         <TableCell className="py-2.5">
-                          <span className={cn('font-mono text-[13px] font-semibold tabular-nums', weightTone(weight))}>
+                          <span className={cn('text-sm font-semibold tabular-nums', weightTone(weight))}>
                             {weight ? `-${weight}` : '0'}
                           </span>
                         </TableCell>
-                        <TableCell className="whitespace-nowrap py-2.5 font-mono text-[12px] text-muted-foreground">
+                        <TableCell className="whitespace-nowrap py-2.5 text-[13px] text-muted-foreground">
                           {timeAgo(finding.created_at)}
                         </TableCell>
-                        <TableCell className="px-4 py-2.5 text-right">
+                        <TableCell className="py-3 text-right">
                           <Button
                             variant="ghost"
                             size="sm"
@@ -589,13 +589,13 @@ const ExposureAnalysis = () => {
                             {/* Sticky so the text stays on screen when a phone scrolls the wide table sideways */}
                             <div className="sticky left-4 grid w-[min(calc(100vw-4.5rem),44rem)] gap-4 md:w-[min(calc(100vw-20rem),44rem)] md:grid-cols-2">
                               <div>
-                                <Caps>Description</Caps>
+                                <FieldLabel>Description</FieldLabel>
                                 <p className="mt-1.5 text-sm">{finding.description || 'No description recorded.'}</p>
                               </div>
                               {finding.remediation && (
                                 <div>
-                                  <Caps>How to fix</Caps>
-                                  <p className="mt-1.5 border-l-2 border-foreground pl-3 text-sm">{finding.remediation}</p>
+                                  <FieldLabel>How to fix</FieldLabel>
+                                  <p className="mt-1.5 text-sm">{finding.remediation}</p>
                                 </div>
                               )}
                             </div>
@@ -610,8 +610,8 @@ const ExposureAnalysis = () => {
           )}
 
           {filtered.length > TOP_N && (
-            <div className="flex items-center justify-between gap-3 border-t px-4 py-2.5">
-              <span className="font-mono text-[12px] text-muted-foreground">
+            <div className="flex items-center justify-between gap-3 border-t px-5 py-4 md:px-6">
+              <span className="text-[13px] text-muted-foreground">
                 {visibleFindings.length} of {filtered.length}
               </span>
               <Button variant="outline" size="sm" onClick={() => setShowAll((v) => !v)}>

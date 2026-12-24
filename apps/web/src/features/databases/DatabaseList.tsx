@@ -21,7 +21,7 @@ import { DatabaseLogo } from './DatabaseLogo';
 import DataGrid from './DataGrid';
 import { StatsPanel } from './StatsPanel';
 import apiClient from '@/lib/apiClient';
-import { EmptySheet, Panel } from '@/components/drawing';
+import { EmptyState, Panel } from '@/components/kit';
 import { cn } from '@/lib/utils';
 
 interface DatabaseControllerProps {
@@ -38,6 +38,7 @@ export const DatabaseController = ({ initialSource }: DatabaseControllerProps) =
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
   const [connections, setConnections] = useState<any[]>([]);
   const [loadingConnections, setLoadingConnections] = useState(false);
+  const [connectionsFailed, setConnectionsFailed] = useState(false);
 
   // Explorer State
   const [databases, setDatabases] = useState<{name: string; sizeOnDisk: number}[]>([]);
@@ -153,9 +154,11 @@ export const DatabaseController = ({ initialSource }: DatabaseControllerProps) =
     try {
         setLoadingConnections(true);
         const res = await apiClient.get('/connections');
+        setConnectionsFailed(false);
         setConnections(res.data);
     } catch (err) {
         console.error("Failed to fetch connections", err);
+        setConnectionsFailed(true);
     } finally {
         setLoadingConnections(false);
     }
@@ -203,11 +206,11 @@ export const DatabaseController = ({ initialSource }: DatabaseControllerProps) =
 
 
   return (
-    <div className="grid min-w-0 items-start gap-5 lg:grid-cols-[16rem_minmax(0,1fr)]">
+    <div className="grid min-w-0 items-start gap-5 lg:grid-cols-[19rem_minmax(0,1fr)]">
       {/* Connections */}
       <Panel
         title="Connections"
-        bodyClassName="p-0"
+        flush
         actions={
           <>
             <Button
@@ -242,39 +245,37 @@ export const DatabaseController = ({ initialSource }: DatabaseControllerProps) =
       >
         {connectionOptions.length === 0 && !loadingConnections ? (
           <div className="p-4">
-            <EmptySheet icon={Database} title="No databases connected">
-              Add a connection to explore its schemas and rows here.
-            </EmptySheet>
+            <EmptyState icon={connectionsFailed ? AlertTriangle : Database} title={connectionsFailed ? "Could not load your databases" : "No databases connected"}>
+              {connectionsFailed ? "Your connections are safe. Use the refresh button to try again." : "Add a connection to explore its schemas and rows here."}
+            </EmptyState>
           </div>
         ) : (
-          <ul>
+          <ul className="space-y-0.5 px-2 pb-3 md:px-3">
             {connectionOptions.map((option) => {
               const active = selectedSource === option.id;
               return (
                 <li
                   key={option.id}
-                  className={cn(
-                    'group/item flex items-center border-b border-l-2 transition-colors duration-150 last:border-b-0',
-                    active ? 'border-l-foreground bg-accent' : 'border-l-transparent hover:bg-accent/60',
-                  )}
+                  data-current={active}
+                  className="group/item row p-0"
                 >
                   <button
                     type="button"
                     aria-pressed={active}
-                    className="flex min-w-0 flex-1 items-center gap-3 px-4 py-2.5 text-left"
+                    className="flex min-w-0 flex-1 items-center gap-3 px-3 py-2.5 text-left"
                     onClick={() => handleSourceSelect(option)}
                   >
-                    <span className="grid h-8 w-8 shrink-0 place-items-center rounded-sm border bg-background">
+                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-muted">
                       <DatabaseLogo type={option.provider} className="h-4 w-4" />
                     </span>
                     <span className="min-w-0">
                       <span className={cn('block truncate text-sm', active ? 'font-semibold' : 'text-muted-foreground group-hover/item:text-foreground')}>{option.label}</span>
-                      <span className="block truncate font-mono text-[11px] text-muted-foreground">{option.provider}</span>
+                      <span className="block truncate text-[13px] text-muted-foreground">{option.provider}</span>
                     </span>
                   </button>
 
                   {option.shared ? (
-                    <span className="label-caps shrink-0 pr-3 text-muted-foreground" title="A team owner shared this database with you">
+                    <span className="label shrink-0 pr-3" title="A team owner shared this database with you">
                       Shared
                     </span>
                   ) : (
@@ -296,15 +297,15 @@ export const DatabaseController = ({ initialSource }: DatabaseControllerProps) =
       </Panel>
 
       {/* Explorer */}
-      <Panel bodyClassName="p-0" className="min-w-0">
+      <Panel flush className="min-w-0">
          {selectedSource ? (
              <>
                  {/* Stats Panel */}
                  <StatsPanel key={selectedSource} connectionId={selectedSource} />
                  
                  {/* Database Selection Bar */}
-                 <div className="flex items-center gap-2 overflow-x-auto border-b px-4 py-2.5">
-                     <span className="label-caps flex shrink-0 items-center gap-1.5 text-muted-foreground">
+                 <div className="flex items-center gap-2 overflow-x-auto border-b px-5 py-3 md:px-6">
+                     <span className="label mr-2 flex shrink-0 items-center gap-1.5">
                         <HardDrive className="h-3 w-3" /> Databases
                         {loadingDatabases && <Loader2 className="h-3 w-3 animate-spin" aria-label="Loading databases" />}
                      </span>
@@ -315,8 +316,8 @@ export const DatabaseController = ({ initialSource }: DatabaseControllerProps) =
                             size="sm" 
                             aria-pressed={selectedDatabase === db.name}
                             className={cn(
-                              'h-7 shrink-0 px-3 font-mono text-[12px]',
-                              selectedDatabase === db.name ? 'border-foreground bg-accent' : 'border-border text-muted-foreground',
+                              'h-8 shrink-0 px-3.5 text-[13px]',
+                              selectedDatabase === db.name ? 'border-brand bg-brand text-brand-foreground hover:text-brand-foreground' : 'border-border text-muted-foreground',
                             )}
                             onClick={() => handleDatabaseSelect(db.name)}
                          >
@@ -332,11 +333,11 @@ export const DatabaseController = ({ initialSource }: DatabaseControllerProps) =
                      {/* Collections Sidebar */}
                      {selectedDatabase && (
                          <div className="max-h-60 flex-none overflow-y-auto border-b md:max-h-[60vh] md:w-56 md:border-b-0 md:border-r">
-                             <div className="label-caps flex items-center justify-between px-4 py-2.5 text-muted-foreground">
+                             <div className="label flex items-center justify-between px-5 pb-2 pt-4">
                                 <span>Tables / Collections</span>
                                 {loadingCollections && <Loader2 className="h-3 w-3 animate-spin" aria-label="Loading collections" />}
                              </div>
-                             <ul>
+                             <ul className="space-y-0.5 px-2 pb-3">
                                  {collections.map(col => {
                                      const active = selectedCollection === col.name;
                                      return (
@@ -344,18 +345,13 @@ export const DatabaseController = ({ initialSource }: DatabaseControllerProps) =
                                          <button
                                             type="button"
                                             aria-pressed={active}
-                                            className={cn(
-                                              'flex w-full items-center gap-2 border-l-2 px-4 py-2 text-left text-[13px] transition-colors duration-150',
-                                              active
-                                                ? 'border-l-foreground bg-accent font-medium'
-                                                : 'border-l-transparent text-muted-foreground hover:bg-accent/60 hover:text-foreground',
-                                            )}
+                                            className={cn('row gap-2 rounded-xl py-2 text-sm', active ? 'bg-secondary font-semibold' : 'text-muted-foreground hover:text-foreground')}
                                             onClick={() => handleCollectionSelect(col.name)}
                                          >
                                              <TableIcon className="h-3.5 w-3.5 shrink-0" aria-hidden />
                                              <span className="truncate" title={col.name}>{col.name}</span>
                                              {col.rowCount !== undefined && (
-                                                <span className="ml-auto font-mono text-[11px] text-muted-foreground">{col.rowCount}</span>
+                                                <span className="ml-auto text-[13px] text-muted-foreground">{col.rowCount}</span>
                                              )}
                                          </button>
                                        </li>
@@ -380,7 +376,7 @@ export const DatabaseController = ({ initialSource }: DatabaseControllerProps) =
                              )
                          ) : (
                              <div className="p-4">
-                                 <EmptySheet icon={Database} title={!selectedDatabase ? 'Select a database' : 'Select a table to view data'} />
+                                 <EmptyState icon={Database} title={!selectedDatabase ? 'Select a database' : 'Select a table to view data'} />
                              </div>
                          )}
                      </div>
@@ -388,9 +384,9 @@ export const DatabaseController = ({ initialSource }: DatabaseControllerProps) =
              </>
          ) : (
              <div className="p-4">
-                 <EmptySheet icon={Database} title="Select a connection">
+                 <EmptyState icon={Database} title="Select a connection">
                      Pick a connection to see its live stats, schemas and rows. Data is read-only.
-                 </EmptySheet>
+                 </EmptyState>
              </div>
          )}
       </Panel>

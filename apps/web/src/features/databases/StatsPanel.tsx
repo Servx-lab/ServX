@@ -43,7 +43,7 @@ export function StatsPanel({ connectionId }: StatsPanelProps) {
 
   if (loading && !stats) {
     return (
-      <div className="flex items-center gap-2 border-b px-4 py-2.5 text-[13px] text-muted-foreground" role="status">
+      <div className="flex items-center gap-2 border-b px-5 py-3.5 md:px-6 text-[13px] text-muted-foreground" role="status">
         <Activity className="h-3.5 w-3.5" aria-hidden /> Fetching server metrics…
       </div>
     );
@@ -51,7 +51,7 @@ export function StatsPanel({ connectionId }: StatsPanelProps) {
 
   if (!stats) {
     return (
-      <div className="border-b px-4 py-2.5 text-[13px] text-muted-foreground">Could not load server metrics.</div>
+      <div className="border-b px-5 py-3.5 md:px-6 text-[13px] text-muted-foreground">Could not load server metrics.</div>
     );
   }
 
@@ -89,18 +89,18 @@ export function StatsPanel({ connectionId }: StatsPanelProps) {
   if (stats.queryCount !== undefined) metrics.push({ label: 'Queries', value: stats.queryCount.toLocaleString(), title: 'Queries Processed' });
 
   return (
-    <div className="flex flex-wrap items-center gap-x-6 gap-y-2 border-b bg-secondary/40 px-4 py-2.5">
+    <div className="flex flex-wrap items-center gap-x-6 gap-y-2 border-b px-5 py-3.5 md:px-6">
       {hasNumbers && (
         <span className="flex items-center gap-2 text-[13px] font-medium">
-          <span aria-hidden className={cn('h-2 w-2', failed ? 'bg-hold-mark' : 'bg-approved')} />
+          <span aria-hidden className={cn('h-2 w-2 rounded-full', failed ? 'bg-hold-mark' : 'bg-approved')} />
           {failed ? 'Last refresh failed' : 'Server metrics'}
         </span>
       )}
 
       {metrics.map((m) => (
         <span key={m.label} className="flex items-baseline gap-2" title={m.title}>
-          <span className="label-caps text-muted-foreground">{m.label}</span>
-          <span className="font-mono text-[12px]">{m.value}</span>
+          <span className="label">{m.label}</span>
+          <span className="text-sm font-semibold">{m.value}</span>
         </span>
       ))}
 

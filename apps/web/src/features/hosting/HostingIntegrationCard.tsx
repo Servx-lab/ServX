@@ -1,12 +1,13 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { Loader2 } from 'lucide-react';
+import { AlertTriangle, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useNavigate } from 'react-router-dom';
 import apiClient from '@/lib/apiClient';
 import { useLocalCache } from '@/hooks/useLocalCache';
 import { useConnections } from '@/features/databases/hooks';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Panel } from '@/components/drawing';
+import { EmptyState, Panel } from '@/components/kit';
+import { Button } from '@/components/ui/button';
 import type { StateTone } from './components/HostingCharts';
 
 import { 
@@ -47,7 +48,7 @@ const HostingIntegrationCard: React.FC<HostingIntegrationCardProps> = ({
   React.useEffect(() => { statusRef.current = status; }, [status]);
   const { data: cachedData, updateCache } = useLocalCache();
   const navigate = useNavigate();
-  const { connections: globalConnections, refetch: refetchGlobalConnections } = useConnections();
+  const { connections: globalConnections, loading: loadingConnections, failed: connectionsFailed, refetch: refetchGlobalConnections } = useConnections();
 
   useEffect(() => {
     const handleUpdate = () => {
@@ -59,8 +60,7 @@ const HostingIntegrationCard: React.FC<HostingIntegrationCardProps> = ({
 
   const config = useMemo(() => PROVIDER_CONFIGS[provider] || PROVIDER_CONFIGS.Render, [provider]);
 
-  const isConnectedInCache = useMemo(() => {
-    if (!cachedData?.connections) return false;
+  const isKnownConnected = useMemo(() => {
     const dbName = {
       'vercel': 'Vercel',
       'render': 'Render',
@@ -70,8 +70,10 @@ const HostingIntegrationCard: React.FC<HostingIntegrationCardProps> = ({
       'aws': 'AWS',
       'coolify': 'Coolify'
     }[config.key];
-    return cachedData.connections.some((c: any) => c.provider === dbName);
-  }, [cachedData, config.key, config.label]);
+    // The browser cache is empty on a first visit, so the live list counts too
+    return [...(cachedData?.connections ?? []), ...globalConnections].some((c: any) => c.provider === dbName);
+  }, [cachedData, globalConnections, config.key]);
+  const stillUnknown = !isKnownConnected && loadingConnections && globalConnections.length === 0;
 
   const accountsWithAvatars = useMemo(() => {
     return accounts.map(acc => {
@@ -197,7 +199,7 @@ const HostingIntegrationCard: React.FC<HostingIntegrationCardProps> = ({
 
     // 1. Check for cached data (SWR Pattern)
     const cachedProviderData = cachedData?.hostingStatuses?.[config.key];
-    const knownConnected = isConnectedInCache;
+    const knownConnected = isKnownConnected;
 
     // Artificial brief delay to allow entry animations to trigger (the "vibe" the user wants)
     const MIN_LOADING_MS = 500;
@@ -236,7 +238,8 @@ const HostingIntegrationCard: React.FC<HostingIntegrationCardProps> = ({
     }
 
     if (!knownConnected) {
-        setStatus('idle');
+        // Wait for the live list before offering the connect form
+        setStatus(stillUnknown ? 'loading' : 'idle');
         return;
     }
 
@@ -254,7 +257,7 @@ const HostingIntegrationCard: React.FC<HostingIntegrationCardProps> = ({
       cancelled = true; 
       if (loadingTimeoutRef.current) clearTimeout(loadingTimeoutRef.current);
     };
-  }, [provider, config.key, isConnectedInCache, fetchData]);
+  }, [provider, config.key, isKnownConnected, stillUnknown, fetchData]);
 
   useEffect(() => {
     if (accounts.length > 0 && selectedAccountId) {
@@ -290,7 +293,7 @@ const HostingIntegrationCard: React.FC<HostingIntegrationCardProps> = ({
         await refetchGlobalConnections();
         window.dispatchEvent(new Event('servx-connection-updated'));
         
-        // Optimistically update the cache so `isConnectedInCache` becomes true instantly
+        // Optimistically update the cache so `isKnownConnected` becomes true instantly
         if (cachedData && updateCache) {
             const newConn = {
                 id: res.data.connection._id,
@@ -309,7 +312,7 @@ const HostingIntegrationCard: React.FC<HostingIntegrationCardProps> = ({
         setStatus('loading');
         
         if (res.data.connection && res.data.connection._id) {
-            // Because isConnectedInCache is now true, navigate won't cause it to fall back to 'idle'
+            // Because isKnownConnected is now true, navigate won't cause it to fall back to 'idle'
             navigate(`/hosting/${config.key}/${res.data.connection._id}`);
         } else {
             await fetchData();
@@ -423,6 +426,19 @@ const HostingIntegrationCard: React.FC<HostingIntegrationCardProps> = ({
             timeAgo={timeAgo}
             getStateTone={getStateTone}
         />
+    );
+  }
+
+  // An account was asked for by id, but the list it is on did not load
+  if (connectionsFailed && !isKnownConnected && connectionId && connectionId !== 'new') {
+    return (
+      <EmptyState
+        icon={AlertTriangle}
+        title="Could not load this account"
+        action={<Button variant="outline" onClick={() => refetchGlobalConnections()}>Try again</Button>}
+      >
+        Your connection is safe. ServX could not reach its own server.
+      </EmptyState>
     );
   }
 

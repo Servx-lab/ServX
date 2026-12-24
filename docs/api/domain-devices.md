@@ -5,6 +5,10 @@
 
 Every request that uses `requireAuth` must come from a device its user has approved. The browser sends a random id in the `x-device-uuid` header; event streams send it as `?device=`. Without an approved device the API answers `403 device_not_approved`. Approvals are stored in `public.user_devices`, which only the API can read or write.
 
+## Pausing approval
+
+Set `DEVICE_APPROVAL=off` on the API to pause the approval step. Any signed-in device then gets in without approval, except one the user has denied. Sign-in is protected by the Google, GitHub or email account alone while it is paused. Devices are still recorded with their real status, so removing the variable brings the approval step back and nothing is approved silently in the meantime.
+
 ## Endpoints
 
 | Method | Path | Auth | Description |

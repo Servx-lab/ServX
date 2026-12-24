@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { ArrowRight, GitBranch, Activity } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import { Panel, Status } from '@/components/drawing';
+import { Panel, Status } from '@/components/kit';
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { DeploymentItem } from '../types';
@@ -24,7 +24,7 @@ export const DeploymentsTable: React.FC<DeploymentsTableProps> = ({
   return (
     <Panel
       title="Recent Deployments"
-      bodyClassName="p-0"
+      flush
       actions={
         deployments.length > 4 ? (
           <Button variant="link" size="sm" className="h-auto px-0 py-0.5" onClick={() => setShowAll(!showAll)}>
@@ -36,10 +36,10 @@ export const DeploymentsTable: React.FC<DeploymentsTableProps> = ({
       <Table>
         <TableHeader>
           <TableRow className="hover:bg-transparent">
-            <TableHead className="px-4">Deployment</TableHead>
+            <TableHead>Deployment</TableHead>
             <TableHead>Commit</TableHead>
             <TableHead>Created</TableHead>
-            <TableHead className="px-4 text-right">State</TableHead>
+            <TableHead className="text-right">State</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -51,10 +51,10 @@ export const DeploymentsTable: React.FC<DeploymentsTableProps> = ({
             const tone = getStateTone(dep.state);
             return (
               <TableRow key={dep.id}>
-                <TableCell className="px-4">
+                <TableCell>
                   <span className="block max-w-[200px] truncate font-medium">{dep.name}</span>
                 </TableCell>
-                <TableCell className="font-mono text-[12px] text-muted-foreground">
+                <TableCell className="text-[13px] text-muted-foreground">
                   {dep.commit ? (
                     <span className="flex max-w-[140px] items-center gap-1">
                       <GitBranch className="h-3 w-3 shrink-0" aria-hidden />
@@ -62,8 +62,8 @@ export const DeploymentsTable: React.FC<DeploymentsTableProps> = ({
                     </span>
                   ) : '-'}
                 </TableCell>
-                <TableCell className="whitespace-nowrap font-mono text-[12px] text-muted-foreground">{timeAgo(dep.created)}</TableCell>
-                <TableCell className="px-4">
+                <TableCell className="whitespace-nowrap text-[13px] text-muted-foreground">{timeAgo(dep.created)}</TableCell>
+                <TableCell>
                   <div className="flex items-center justify-end gap-2">
                     {tone === 'redline' && (
                       <Button
@@ -83,7 +83,7 @@ export const DeploymentsTable: React.FC<DeploymentsTableProps> = ({
                         href={dep.url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="grid h-7 w-7 place-items-center rounded-sm text-muted-foreground transition-colors duration-150 hover:bg-accent hover:text-foreground"
+                        className="grid h-7 w-7 place-items-center rounded-xl text-muted-foreground transition-colors duration-150 hover:bg-accent hover:text-foreground"
                         aria-label={`Open ${dep.name} deployment`}
                       >
                         <ArrowRight size={14} />

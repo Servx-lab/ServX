@@ -9,7 +9,7 @@ import { prefetchHostingStatuses } from '../connections/service';
 import { cacheDelPattern, getRedisClient } from '../../core/services/redisCache';
 import { isIP } from 'node:net';
 import { userGhCachePattern } from '../github/controller';
-import { getDeviceFingerprint } from '../../core/services/deviceTrust';
+import { getDeviceFingerprint, isDeviceApprovalPaused } from '../../core/services/deviceTrust';
 
 function isMissingNetHttpPostError(error: unknown): boolean {
   const err = error as { code?: string; message?: string };
@@ -110,7 +110,7 @@ export async function syncUser(req: any, res: any, next: any): Promise<void> {
 
     if (upsertError) throw upsertError;
 
-    if (!isApproved) {
+    if (!isApproved && !isDeviceApprovalPaused()) {
       if (!devices.some((d: any) => d.status === 'APPROVED')) {
         // The user's first device: nothing can approve it, so they set it up themselves
         res.status(202).json({ error: 'device_setup_required' });

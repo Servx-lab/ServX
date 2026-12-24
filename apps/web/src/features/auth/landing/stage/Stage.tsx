@@ -19,15 +19,17 @@ export function useStage() {
 /**
  * One fixed canvas behind the whole page. Sections mark where their model belongs with <StageSlot>,
  * and the engine keeps it there as the page scrolls.
+ * `still` is for the console, which stays open all day: models stand still, and frames are drawn only when something changes.
  */
-export function Stage({ children }: { children: ReactNode }) {
+export function Stage({ children, still = false }: { children: ReactNode; still?: boolean }) {
   const engine = useMemo(() => new StageEngine(), []);
   const canvas = useRef<HTMLCanvasElement>(null);
   const reduced = !!useReducedMotion();
   const [off, setOff] = useState(false);
 
-  engine.reduced = reduced;
-  engine.snaps = useFits();
+  const fits = useFits();
+  engine.reduced = reduced || still;
+  engine.snaps = fits && !still;
 
   useEffect(() => {
     // Let the headline paint first

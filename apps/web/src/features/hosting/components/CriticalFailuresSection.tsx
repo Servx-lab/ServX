@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Activity, ShieldAlert, Clock } from 'lucide-react';
 import { useGlobalFailures } from '../hooks';
 import { useNavigate } from 'react-router-dom';
-import { EmptySheet, Panel, Status, toneFor } from '@/components/drawing';
+import { EmptyState, Panel, Status, toneFor } from '@/components/kit';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
@@ -53,7 +53,7 @@ export const CriticalFailuresSection: React.FC<CriticalFailuresSectionProps> = (
     <Panel
       title="Incident Records"
       description="Failed deployments and API errors across your hosting accounts"
-      bodyClassName="p-0"
+      flush
       actions={
         <Status tone={failures.length > 0 ? 'redline' : 'neutral'} dot={false}>
           <ShieldAlert className="h-3 w-3" aria-hidden /> {failures.length}
@@ -68,10 +68,10 @@ export const CriticalFailuresSection: React.FC<CriticalFailuresSectionProps> = (
       ) : isError ? (
         <p className="p-4 text-sm text-muted-foreground">Could not load incidents.</p>
       ) : failures.length === 0 ? (
-        <div className="p-4">
-          <EmptySheet icon={Activity} title="No incidents">
+        <div className="px-5 pb-5 md:px-6 md:pb-6">
+          <EmptyState icon={Activity} title="No incidents">
             No failed deployments or critical errors recorded.
-          </EmptySheet>
+          </EmptyState>
         </div>
       ) : (
         <ul>
@@ -80,20 +80,20 @@ export const CriticalFailuresSection: React.FC<CriticalFailuresSectionProps> = (
             return (
               <li
                 key={fail.id}
-                className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 gap-y-2 border-b px-4 py-3 last:border-b-0 sm:grid-cols-[auto_minmax(0,1fr)_auto]"
+                className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 gap-y-2 border-t px-5 py-4 md:px-6 sm:grid-cols-[auto_minmax(0,1fr)_auto]"
               >
-                <span className="grid h-8 w-8 place-items-center rounded-sm border bg-background">
+                <span className="grid h-10 w-10 place-items-center rounded-xl bg-secondary">
                   {getProviderIcon(provider)}
                 </span>
 
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                    <span className="truncate font-mono text-[12px] font-medium">{name}</span>
-                    <span className="font-mono text-[11px] text-muted-foreground">{provider}</span>
+                    <span className="truncate text-[15px] font-semibold">{name}</span>
+                    <span className="text-[13px] text-muted-foreground">{provider}</span>
                     <Status tone={toneFor(fail.severity || 'CRITICAL')}>{fail.severity || 'CRITICAL'}</Status>
                   </div>
                   <p className="mt-1 line-clamp-2 break-words text-[13px] text-muted-foreground">{fail.error_message}</p>
-                  <p className="mt-1 flex items-center gap-1.5 font-mono text-[11px] text-muted-foreground">
+                  <p className="mt-1 flex items-center gap-1.5 text-[13px] text-muted-foreground">
                     <Clock className="h-3 w-3" aria-hidden /> {timeAgo(new Date(fail.timestamp).getTime())}
                   </p>
                 </div>
@@ -115,7 +115,7 @@ export const CriticalFailuresSection: React.FC<CriticalFailuresSectionProps> = (
       )}
 
       {failures.length > 4 && (
-        <div className="flex justify-center border-t px-4 py-2.5">
+        <div className="flex justify-center border-t px-5 py-3">
           <Button variant="link" size="sm" className="h-auto px-0 py-0.5" onClick={() => setShowAll(!showAll)}>
             {showAll ? 'Show fewer' : `Show all ${failures.length}`}
           </Button>

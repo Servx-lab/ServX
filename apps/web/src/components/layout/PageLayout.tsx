@@ -1,49 +1,32 @@
 import React from 'react';
-import { cn } from '@/lib/utils';
 
 interface PageLayoutProps {
   title: string;
   subtitle?: React.ReactNode;
   children: React.ReactNode;
   headerContent?: React.ReactNode;
-  fullWidth?: boolean;
-  noPadding?: boolean;
 }
 
 /**
- * One console sheet: a title strip on the drafting grid, closed by a double rule,
- * and a body that owns its own scroll.
+ * One console page: the landing page's headline, one line under it, and the work below.
+ * The page owns its scroll, so the headline gives way to the work as you go down.
  */
-export const PageLayout: React.FC<PageLayoutProps> = ({
-  title,
-  subtitle,
-  children,
-  headerContent,
-  fullWidth = false,
-  noPadding = false,
-}) => (
-  <div className="flex h-full min-h-0 w-full flex-col overflow-hidden bg-background text-foreground">
-    <header className="sheet-grid relative flex flex-none flex-wrap items-end justify-between gap-x-6 gap-y-3 border-b border-line-strong px-5 pb-4 pt-5 md:px-8 md:pt-7">
+export const PageLayout: React.FC<PageLayoutProps> = ({ title, subtitle, children, headerContent }) => (
+  <PageScroll>
+    <header className="flex flex-wrap items-end justify-between gap-x-8 gap-y-5 pb-8 md:pb-10">
       <div className="min-w-0">
-        <h1 className="font-display text-[22px] font-bold leading-[1.1] tracking-[-0.02em] [font-stretch:108%] md:text-[26px]">
-          {title}
-        </h1>
-        {subtitle && <div className="mt-1.5 max-w-[70ch] text-sm text-muted-foreground">{subtitle}</div>}
+        <h1 className="display text-[clamp(2rem,3.6vw,3.25rem)]">{title}</h1>
+        {subtitle && <div className="mt-4 max-w-[62ch] text-[15px] leading-relaxed text-muted-foreground md:text-base">{subtitle}</div>}
       </div>
       {headerContent && <div className="flex flex-none flex-wrap items-center gap-2">{headerContent}</div>}
-      {/* Second rule of the double border */}
-      <span aria-hidden className="pointer-events-none absolute inset-x-0 -bottom-[4px] h-px bg-border" />
     </header>
+    {children}
+  </PageScroll>
+);
 
-    <div
-      className={cn(
-        'mt-[4px] flex min-h-0 flex-1 flex-col overflow-y-auto',
-        !noPadding && 'px-5 py-6 md:px-8',
-      )}
-    >
-      <div className={cn('flex min-h-0 flex-1 flex-col', fullWidth ? 'w-full' : 'mx-auto w-full max-w-6xl')}>
-        {children}
-      </div>
-    </div>
+/** The scrolling page area by itself. The bottom space on phones clears the floating dock. */
+export const PageScroll = ({ children }: { children: React.ReactNode }) => (
+  <div className="h-full min-h-0 w-full overflow-y-auto overflow-x-clip">
+    <div className="mx-auto w-full max-w-[1320px] px-4 pb-32 pt-8 sm:px-6 md:pb-16 md:pl-6 md:pr-10 md:pt-12">{children}</div>
   </div>
 );

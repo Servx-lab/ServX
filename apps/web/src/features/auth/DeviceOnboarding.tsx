@@ -5,7 +5,7 @@ import { setMainDevice } from './api';
 import { getDeviceUUID } from '@/lib/deviceUtils';
 import { ArrowRight, ShieldCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Status } from '@/components/drawing';
+import { Status } from '@/components/kit';
 import { toast } from 'sonner';
 import { AuthSheet, KeyRows } from './AuthSheet';
 
@@ -63,7 +63,7 @@ const DeviceOnboarding = () => {
         setIsLoading(true);
         try {
             await setMainDevice(deviceUUID);
-            toast.success("Master Authenticator Set!");
+            toast.success("Main device set");
             setTimeout(() => window.location.reload(), 1000);
         } catch (err: any) {
             toast.error(err.response?.data?.message || "Failed to setup device");
@@ -82,7 +82,7 @@ const DeviceOnboarding = () => {
             <div className="grid md:grid-cols-2">
                 {/* This device */}
                 <section className="min-w-0 space-y-4 border-b p-5 md:border-b-0 md:border-r md:p-6">
-                    <h2 className="text-[15px] font-semibold leading-tight">Use this device</h2>
+                    <h2 className="font-display text-lg font-bold leading-tight tracking-tight">Use this device</h2>
                     <p className="text-sm leading-relaxed text-muted-foreground">
                         This browser will approve every new device that signs in to your account.
                     </p>
@@ -92,7 +92,7 @@ const DeviceOnboarding = () => {
                         size="lg"
                         className="w-full"
                     >
-                        {isLoading ? "Setting up..." : "Set as Master Authenticator"}
+                        {isLoading ? "Setting up..." : "Make this the main device"}
                         {!isLoading && <ArrowRight />}
                     </Button>
                     <KeyRows
@@ -106,10 +106,10 @@ const DeviceOnboarding = () => {
                 {/* Phone */}
                 <section className="min-w-0 space-y-4 p-5 md:p-6">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                        <h2 className="text-[15px] font-semibold leading-tight">Use your phone's browser</h2>
+                        <h2 className="font-display text-lg font-bold leading-tight tracking-tight">Use your phone's browser</h2>
                         <Status tone="approved">Recommended</Status>
                     </div>
-                    <div className="grid h-[200px] w-[200px] place-items-center border border-line-strong">
+                    <div className="grid h-[200px] w-[200px] place-items-center overflow-hidden rounded-2xl border bg-white">
                         {qrUrl && (
                             <img
                                 src={`https://api.qrserver.com/v1/create-qr-code/?size=180x180&qzone=2&data=${encodeURIComponent(qrUrl)}`}
@@ -118,10 +118,10 @@ const DeviceOnboarding = () => {
                             />
                         )}
                     </div>
-                    <ol className="divide-y border text-sm">
+                    <ol className="space-y-3 text-sm">
                         {PHONE_STEPS.map((t, i) => (
-                            <li key={t} className="flex items-center gap-3 px-3 py-2">
-                                <span className="grid h-5 w-5 shrink-0 place-items-center border border-foreground font-mono text-[11px] font-semibold">{i + 1}</span>
+                            <li key={t} className="flex items-center gap-3">
+                                <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-brand/15 text-brand text-[13px] font-semibold">{i + 1}</span>
                                 <span>{t}</span>
                             </li>
                         ))}

@@ -3,7 +3,7 @@ import { Search, UserPlus } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { Caps, Panel } from "@/components/drawing";
+import { FieldLabel, Panel } from "@/components/kit";
 import {
   Select,
   SelectContent,
@@ -106,12 +106,12 @@ const UserSearchInviteBar: React.FC<UserSearchInviteBarProps> = ({ onInvite, inv
 
             {open && query.trim().length >= 3 && (
               <ul
-                className="absolute z-50 mt-1 max-h-64 w-full overflow-auto rounded-md border border-line-strong bg-popover py-1 shadow-float"
+                className="absolute z-50 mt-1 max-h-64 w-full overflow-auto rounded-2xl border bg-popover py-1 shadow-float"
                 role="listbox"
               >
                 {loading ? (
                   <li className="flex items-center gap-2 px-4 py-3 text-sm text-muted-foreground">
-                    <div className="h-4 w-4 animate-spin rounded-full border-2 border-foreground border-t-transparent"></div>
+                    <div className="h-4 w-4 animate-spin rounded-full border-2 border-brand border-t-transparent"></div>
                     Searching...
                   </li>
                 ) : results.length === 0 ? (
@@ -134,7 +134,7 @@ const UserSearchInviteBar: React.FC<UserSearchInviteBarProps> = ({ onInvite, inv
                           <div className="truncate text-sm font-medium">
                             {u.name || u.username || "—"}
                           </div>
-                          <div className="truncate font-mono text-[11px] text-muted-foreground">{u.email || "No email"}</div>
+                          <div className="truncate text-[13px] text-muted-foreground">{u.email || "No email"}</div>
                         </div>
                       </button>
                     </li>
@@ -146,15 +146,15 @@ const UserSearchInviteBar: React.FC<UserSearchInviteBarProps> = ({ onInvite, inv
 
           <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
             <div className="min-w-0 flex-1 space-y-2">
-              <Label htmlFor="invite-role"><Caps>Global role</Caps></Label>
+              <Label htmlFor="invite-role"><FieldLabel>Global role</FieldLabel></Label>
               <Select value={role} onValueChange={(v: AdminRole) => setRole(v)}>
                 <SelectTrigger id="invite-role">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="owner">Owner — full administrative control</SelectItem>
-                  <SelectItem value="editor">Editor — full read/write on repos & deployment servers</SelectItem>
-                  <SelectItem value="viewer">Viewer — global read-only</SelectItem>
+                  <SelectItem value="owner">Owner: full administrative control</SelectItem>
+                  <SelectItem value="editor">Editor: full read/write on repos & deployment servers</SelectItem>
+                  <SelectItem value="viewer">Viewer: global read-only</SelectItem>
                 </SelectContent>
               </Select>
               {role === "viewer" && (

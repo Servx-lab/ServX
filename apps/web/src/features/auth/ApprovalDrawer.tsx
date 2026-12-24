@@ -4,7 +4,7 @@ import apiClient, { buildEventStreamUrl } from '@/lib/apiClient';
 import { useAuth } from './hooks';
 import { ShieldAlert, Check, X, Smartphone, Laptop } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Status } from '@/components/drawing';
+import { Status } from '@/components/kit';
 import { KeyRows } from './AuthSheet';
 import { toast } from 'sonner';
 
@@ -123,25 +123,23 @@ const ApprovalDrawer = () => {
             key={req.device_fingerprint}
             role="group"
             aria-label={`Login request from ${name}`}
-            className="pointer-events-auto w-full max-w-md animate-sheet-in"
+            className="pointer-events-auto w-full max-w-md animate-rise-in"
           >
-            <div className="border-[1.5px] border-foreground bg-card shadow-float">
-              {/* Title strip, closed by a double rule */}
-              <div className="relative flex items-start gap-3 border-b border-line-strong px-4 pb-3 pt-4">
-                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-sm border border-redline/50 bg-background text-redline">
+            <div className="overflow-clip rounded-3xl border bg-popover shadow-float">
+              <div className="flex items-start gap-3 px-5 pt-5">
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-redline/10 text-redline">
                   <ShieldAlert className="h-4 w-4" />
                 </span>
                 <div className="min-w-0 flex-1">
-                  <h3 className="font-display text-lg font-bold leading-tight tracking-[-0.01em] [font-stretch:108%]">Login Attempt Blocked</h3>
+                  <h3 className="font-display text-lg font-bold leading-tight tracking-tight">New sign-in blocked</h3>
                   <p className="mt-0.5 text-[13px] leading-snug text-muted-foreground">Needs your approval</p>
                 </div>
                 <Status tone="hold">Pending</Status>
-                <span aria-hidden className="pointer-events-none absolute inset-x-0 -bottom-[4px] h-px bg-border" />
               </div>
 
-              <div className="mt-[4px] space-y-4 p-4">
+              <div className="space-y-4 p-5">
                 <div className="flex items-center gap-3">
-                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-sm border bg-background text-muted-foreground">
+                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-secondary text-muted-foreground">
                     <DeviceIcon className="h-5 w-5" />
                   </span>
                   <p className="min-w-0 truncate text-sm font-semibold">{name}</p>

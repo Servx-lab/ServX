@@ -2,7 +2,7 @@ import React from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ExternalLink, Shield, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Status } from '@/components/drawing';
+import { Status } from '@/components/kit';
 import { getCollaborators } from './api';
 
 interface RepositoryAccessProps {
@@ -19,12 +19,12 @@ export const RepositoryAccess: React.FC<RepositoryAccessProps> = ({ repoName, on
 
   return (
     <div className="flex h-full flex-col bg-card">
-      <div className="flex items-start justify-between gap-3 border-b px-4 py-3">
+      <div className="flex items-start justify-between gap-3 border-b px-5 py-4">
         <div className="min-w-0">
           <h3 className="flex items-center gap-2 text-[15px] font-semibold">
             <Shield className="h-4 w-4 text-muted-foreground" /> Who has access
           </h3>
-          <p className="mt-1 truncate font-mono text-[11px] text-muted-foreground">{repoName}</p>
+          <p className="mt-1 truncate text-[13px] text-muted-foreground">{repoName}</p>
         </div>
         <Button variant="ghost" size="icon" onClick={onClose} aria-label="Close" className="h-8 w-8 shrink-0">
           <X className="h-4 w-4" />
@@ -36,7 +36,7 @@ export const RepositoryAccess: React.FC<RepositoryAccessProps> = ({ repoName, on
         {isError && <p className="px-4 py-8 text-center text-sm text-muted-foreground">GitHub did not return the access list.</p>}
         <ul>
           {people.map((person) => (
-            <li key={person.login} className="flex items-center gap-3 border-b px-4 py-2.5 last:border-b-0">
+            <li key={person.login} className="flex items-center gap-3 px-5 py-3">
               <img
                 src={person.avatar_url}
                 alt=""

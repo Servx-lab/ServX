@@ -10,6 +10,14 @@ export function getDeviceFingerprint(req: Request): string {
   return String(req.headers['x-device-uuid'] || req.query.device || '').trim();
 }
 
+/**
+ * DEVICE_APPROVAL=off pauses the approval step: any device may sign in unless it was denied.
+ * Devices keep their real status, so turning it back on asks for approval again.
+ */
+export function isDeviceApprovalPaused(): boolean {
+  return process.env.DEVICE_APPROVAL?.trim().toLowerCase() === 'off';
+}
+
 export async function isDeviceApproved(userId: string, fingerprint: string): Promise<boolean> {
   if (!fingerprint) return false;
 
@@ -23,6 +31,7 @@ export async function isDeviceApproved(userId: string, fingerprint: string): Pro
     .eq('device_fingerprint', fingerprint)
     .maybeSingle();
   if (error) throw error;
+  if (isDeviceApprovalPaused()) return data?.status !== 'DENIED';
   if (data?.status !== 'APPROVED') return false;
 
   if (approvedUntil.size > 5000) approvedUntil.clear();

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Github, Shield, LogOut } from 'lucide-react';
 import { Button } from "@/components/ui/button";
-import { Status } from "@/components/drawing";
+import { Status } from "@/components/kit";
 import { ProfilePhoto } from "@/components/ProfilePhoto";
 import { useAuth } from './hooks';
 import { useToast } from "@/components/ui/use-toast";
@@ -43,7 +43,7 @@ const Bridge = () => {
             <div className="space-y-5 p-5 md:p-6">
                 {/* Account on the left of the line, GitHub (not drawn yet) below it */}
                 <div>
-                    <div className="flex items-center gap-3 border p-3">
+                    <div className="flex items-center gap-3 rounded-2xl bg-secondary/60 p-4">
                         <ProfilePhoto
                             src={user?.photoURL}
                             alt="User"
@@ -52,13 +52,13 @@ const Bridge = () => {
                         />
                         <div className="min-w-0 flex-1">
                             <p className="truncate text-sm font-medium">{user?.displayName || user?.email}</p>
-                            <p className="truncate font-mono text-[12px] text-muted-foreground">{user?.email}</p>
+                            <p className="truncate text-[13px] text-muted-foreground">{user?.email}</p>
                         </div>
                         <Status tone="approved">Signed in</Status>
                     </div>
-                    <span aria-hidden className="ml-[30px] block h-4 w-px bg-line-strong" />
-                    <div className="flex items-center gap-3 border border-dashed border-line-strong p-3">
-                        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-sm border bg-background text-muted-foreground">
+                    <span aria-hidden className="ml-[34px] block h-4 w-px bg-brand" />
+                    <div className="flex items-center gap-3 rounded-2xl bg-secondary/60 p-4">
+                        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-secondary text-muted-foreground">
                             <Github className="h-5 w-5" />
                         </span>
                         <p className="min-w-0 flex-1 text-sm font-medium">GitHub</p>

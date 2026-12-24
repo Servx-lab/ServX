@@ -8,7 +8,7 @@ import {
   SiVercel,
 } from 'react-icons/si';
 import type { IconType } from 'react-icons';
-import { Panel } from '@/components/drawing';
+import { Panel } from '@/components/kit';
 import { cn } from '@/lib/utils';
 
 /** Brand colour only where the mark has one; the black marks follow the ink colour so they show in both themes. */
@@ -27,24 +27,19 @@ const providers: {
 
 const HostingSidebar = () => {
   return (
-    <Panel title="Providers" bodyClassName="p-0">
-      <nav>
+    <Panel title="Providers" flush>
+      <nav aria-label="Hosting providers" className="space-y-0.5 px-2 pb-3 md:px-3">
         {providers.map(({ name, path, Icon, brandColor }) => (
           <NavLink
             key={name}
             to={path}
             aria-label={`${name} hosting`}
             className={({ isActive }) =>
-              cn(
-                'flex items-center gap-3 border-b border-l-2 px-4 py-2.5 text-sm transition-colors duration-150 last:border-b-0',
-                isActive
-                  ? 'border-l-foreground bg-accent font-medium text-foreground'
-                  : 'border-l-transparent text-muted-foreground hover:bg-accent/60 hover:text-foreground',
-              )
+              cn('row text-[15px]', isActive ? 'bg-secondary font-semibold' : 'text-muted-foreground hover:text-foreground')
             }
           >
             <span
-              className="grid h-8 w-8 shrink-0 place-items-center rounded-sm border bg-background text-foreground"
+              className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-secondary text-foreground"
               aria-hidden
             >
               <Icon className="h-4 w-4" style={brandColor ? { color: brandColor } : undefined} />
