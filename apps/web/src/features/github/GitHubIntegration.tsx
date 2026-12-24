@@ -235,7 +235,7 @@ const GitHubIntegration = () => {
           </div>
         </div>
 
-        <div className="max-h-64 overflow-y-auto lg:max-h-none lg:min-h-0 lg:flex-1">
+        <div className="no-scrollbar max-h-64 overflow-y-auto lg:max-h-none lg:min-h-0 lg:flex-1">
           {isRefreshing && repos.length === 0 && !error ? (
             <div className="space-y-4 p-4">
               {[1, 2, 3, 4, 5].map((i) => (
@@ -303,7 +303,7 @@ const GitHubIntegration = () => {
       </aside>
 
       {/* Selected repository */}
-      <section className="min-w-0 lg:flex-1 lg:overflow-y-auto">
+      <section className="min-w-0 no-scrollbar lg:flex-1 lg:overflow-y-auto">
         {loadingDetails || (isRefreshing && repos.length === 0 && !error) ? (
           <div role="status" className="flex items-center justify-center gap-3 p-16 text-sm text-muted-foreground">
             <Loader2 className="h-4 w-4 animate-spin" />

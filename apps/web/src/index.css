@@ -23,8 +23,8 @@
     --popover: 216 45% 99%;
     --popover-foreground: 214 70% 15%;
 
-    --primary: 214 70% 15%;
-    --primary-foreground: 214 33% 97%;
+    --primary: 185 100% 21%;
+    --primary-foreground: 206 60% 99%;
 
     --secondary: 214 30% 91%;
     --secondary-foreground: 214 70% 15%;
@@ -88,8 +88,8 @@
     --popover: 213 55% 23%;
     --popover-foreground: 213 59% 94%;
 
-    --primary: 213 59% 94%;
-    --primary-foreground: 213 62% 16%;
+    --primary: 183 74% 51%;
+    --primary-foreground: 191 69% 6%;
 
     --secondary: 213 48% 25%;
     --secondary-foreground: 213 59% 94%;
@@ -209,6 +209,27 @@
     --approved: 150 60% 62%;
     --note: 199 95% 78%;
     --highlight: 52 96% 62%;
+    color-scheme: dark;
+  }
+  /* The console sidebar: black in both themes, the current page in the landing page's cyan */
+  [data-sheet="sidebar"] {
+    --background: 0 0% 0%;
+    --foreground: 210 55% 96%;
+    --card: 216 14% 8%;
+    --card-foreground: 210 55% 96%;
+    --primary: 183 74% 51%;
+    --primary-foreground: 191 69% 6%;
+    --muted-foreground: 213 22% 76%;
+    --accent: 217 14% 14%;
+    --accent-foreground: 210 55% 96%;
+    --border: 217 14% 18%;
+    --line-strong: 215 10% 42%;
+    --redline: 352 95% 66%;
+    --ring: 183 74% 51%;
+    --sidebar-background: 0 0% 0%;
+    --sidebar-foreground: 210 55% 96%;
+    --sidebar-accent: 217 14% 14%;
+    --sidebar-border: 217 14% 18%;
     color-scheme: dark;
   }
   /* The landing page's night colours (landing.css), for the forms that sign people in */

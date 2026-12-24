@@ -11,7 +11,7 @@ interface PageLayoutProps {
 }
 
 /**
- * One console sheet: a title strip on the drafting grid, closed by a double rule,
+ * One console sheet: a title strip closed by a double rule,
  * and a body that owns its own scroll.
  */
 export const PageLayout: React.FC<PageLayoutProps> = ({
@@ -23,7 +23,7 @@ export const PageLayout: React.FC<PageLayoutProps> = ({
   noPadding = false,
 }) => (
   <div className="flex h-full min-h-0 w-full flex-col overflow-hidden bg-background text-foreground">
-    <header className="sheet-grid relative flex flex-none flex-wrap items-end justify-between gap-x-6 gap-y-3 border-b border-line-strong px-5 pb-4 pt-5 md:px-8 md:pt-7">
+    <header className="relative flex flex-none flex-wrap items-end justify-between gap-x-6 gap-y-3 border-b border-line-strong px-5 pb-4 pt-5 md:px-8 md:pt-7">
       <div className="min-w-0">
         <h1 className="font-display text-[22px] font-bold leading-[1.1] tracking-[-0.02em] [font-stretch:108%] md:text-[26px]">
           {title}
@@ -37,7 +37,7 @@ export const PageLayout: React.FC<PageLayoutProps> = ({
 
     <div
       className={cn(
-        'mt-[4px] flex min-h-0 flex-1 flex-col overflow-y-auto',
+        'mt-[4px] flex min-h-0 flex-1 flex-col overflow-y-auto no-scrollbar',
         !noPadding && 'px-5 py-6 md:px-8',
       )}
     >

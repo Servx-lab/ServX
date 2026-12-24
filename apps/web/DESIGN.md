@@ -17,7 +17,7 @@ colors:
   approved: "hsl(152 66% 26%)"
   note: "hsl(221 68% 45%)"
   highlighter: "hsl(52 96% 52%)"
-  index-rail: "hsl(214 33% 94%)"
+  index-rail: "hsl(0 0% 0%)"
   night-ground: "hsl(213 62% 16%)"
   night-sheet: "hsl(213 58% 20%)"
   night-ink: "hsl(213 59% 94%)"
@@ -224,14 +224,14 @@ Each tone has a night value (`night-redline`, `night-hold`, `night-approved`, `n
 - **Hairline** (`hairline`): The default 1px border on every frame.
 - **Field Rule** (`field-rule`): Input borders.
 - **Line Strong** (`line-strong`): Heavy rules (table head, page-title rule, outline buttons), empty-state dashes, scrollbars and de-energised schematic lines.
-- **Index Rail** (`index-rail`): The sidebar ground.
+- **Index Rail** (`index-rail`): The sidebar ground, black in both themes.
 - **Night Ground / Night Sheet / Night Hairline**: The night blueprint versions of film, sheet and hairline.
 - **Cyanotype Ground / Sheet / Rule**: The landing cyanotype versions.
 
 The drafting grid uses ink at 5.5% (fine) and 9% (major) alpha in whiteprint. In blue sheets it uses near-white at 7% and 13%.
 
 ### Named Rules
-**The Markup Rule.** Chromatic colour means status. Redline, hold, approved and note appear only when they mean something about the data. Pair a tone with a word or a square mark; never use colour alone. Chart series follow the same four tones plus line-strong, never a rainbow. Amber comes in two strengths: `hold` for words, which need 4.5:1, and the brighter `hold-mark` for bars, squares and tints, which need 3:1, so marks stay amber rather than brown. A count that mixes severities (open findings over time) is drawn in ink: redline means critical.
+**The Markup Rule.** Chromatic colour means status, except for the landing page's cyan (`primary`), which marks the main action and the current page. Redline, hold, approved and note appear only when they mean something about the data. Pair a tone with a word or a square mark; never use colour alone. Chart series follow the same four tones plus line-strong, never a rainbow. Amber comes in two strengths: `hold` for words, which need 4.5:1, and the brighter `hold-mark` for bars, squares and tints, which need 3:1, so marks stay amber rather than brown. A count that mixes severities (open findings over time) is drawn in ink: redline means critical.
 
 **The Strongest Ink Rule.** Mark selection and focus with full ink weight, not a hue. Examples: the active nav item (sheet-white fill, strong border, square ink mark), the active tab (2px ink underline), checked controls (solid ink) and the 2px ink focus outline.
 
@@ -262,7 +262,7 @@ The drafting grid uses ink at 5.5% (fine) and 9% (major) alpha in whiteprint. In
 
 ## Layout
 
-The console is a drawing index and a working sheet. The index is a 240px sidebar rail at `md` and up. Below `md`, it becomes a 48px top bar with a 280px left drawer. Each console page is one sheet: a title strip on the drafting grid, closed by a double rule (a line-strong border, a 4px gap and a hairline), above a body that owns its scroll. Body padding is 20px on mobile and 32px from `md`, with content capped at `max-w-6xl` unless full width is needed.
+The console is a drawing index and a working sheet. The index is a 240px sidebar rail at `md` and up. Below `md`, it becomes a 48px top bar with a 280px left drawer. Each console page is one sheet: a title strip closed by a double rule (a line-strong border, a 4px gap and a hairline), above a body that owns its scroll, with no visible scroll bar. Body padding is 20px on mobile and 32px from `md`, with content capped at `max-w-6xl` unless full width is needed.
 
 The drafting grid uses 24px fine squares with a major line every 120px (5 squares). It sits behind page-title strips, auth screens and landing sections, never behind panel content. Panels pad 16px; cards and landing articles pad 20px. Landing sections use `max-w-7xl` with 20/40px gutters and 80px/112px vertical rhythm. Two-column landing sections split about 0.9 : 1.1.
 
@@ -326,7 +326,7 @@ The header row uses tag-style mono caps in graphite and closes with a line-stron
 Underline tabs on a hairline baseline. The active tab gets a 2px ink rule and ink text; inactive tabs are graphite.
 
 ### Navigation
-The sidebar is a drawing index. Group labels are 10px mono caps. Items are 36px rows with a 16px icon and 13.5px text. Inactive items are graphite with a sidebar-accent wash on hover. The active item gets a sheet-white fill, a line-strong border, a 1px under-rule, semibold ink text and a 6px square ink mark at the right. Coming-soon items keep full-strength labels under their "Coming soon" heading; only their icons fade, to 60%. When the index is taller than the window it scrolls, and an 8px strip of hatch just outside the scroll box marks each end that has more, so it never crosses a row. The foot is a title block with the signed-in user, sign-out (hover redline) and the sheet toggle. On mobile, the same nav opens in a left drawer from a 48px top bar.
+The sidebar is a drawing index. Group labels are 10px mono caps. Items are 36px rows with a 16px icon and 13.5px text. Inactive items are graphite with a sidebar-accent wash on hover. The sidebar is black in both themes (`[data-sheet="sidebar"]`). The active item gets a cyan fill, semibold near-black text and a 6px square mark at the right. Coming-soon items keep full-strength labels under their "Coming soon" heading; only their icons fade, to 60%. When the index is taller than the window it scrolls, and an 8px strip of hatch just outside the scroll box marks each end that has more, so it never crosses a row. The foot is a title block with the signed-in user, sign-out (hover redline) and the sheet toggle. On mobile, the same nav opens in a left drawer from a 48px top bar.
 
 ### Schematic and flow drawings (signature)
 SVG one-line diagrams draw systems as framed boxes. Each box has a 1.25px ink frame, a 4px inset hairline, a mono caps title and a semibold sans name. Live lines are 2px ink with a slow dash animation; de-energised lines are dashed line-strong. Callouts are circled numerals. On the landing page, knife switch S1 is a real control: throwing it rotates the blade with a 420ms ease-out, turns the blade redline, dims the downstream nodes, hatches the maintenance state and writes a row in the revision table. The console's exposure flow uses the same grammar, with severity routes drawn in markup tones and unchecked categories dashed.

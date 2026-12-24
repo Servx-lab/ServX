@@ -10,16 +10,7 @@ import { PROVIDER_CONFIGS } from "@/features/hosting/constants/providerConfigs";
 import { useAuth } from "@/contexts/AuthContext";
 import { cn } from "@/lib/utils";
 
-const OPEN_EVENT = "servx-open-command";
-
-export const MOD_KEY = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl ";
-
-/** Opens the command menu from anywhere (sidebar, phone top bar). */
-export function openCommandMenu() {
-  window.dispatchEvent(new Event(OPEN_EVENT));
-}
-
-export function Kbd({ children, className }: { children: React.ReactNode; className?: string }) {
+function Kbd({ children, className }: { children: React.ReactNode; className?: string }) {
   return (
     <kbd
       className={cn(
@@ -55,12 +46,9 @@ export function CommandMenu() {
         setOpen((v) => !v);
       }
     };
-    const onOpen = () => setOpen(true);
     window.addEventListener("keydown", onKey);
-    window.addEventListener(OPEN_EVENT, onOpen);
     return () => {
       window.removeEventListener("keydown", onKey);
-      window.removeEventListener(OPEN_EVENT, onOpen);
     };
   }, []);
 

@@ -20,7 +20,6 @@ import { useConnections } from "@/features/databases/hooks";
 import { useAuth } from "@/contexts/AuthContext";
 import ServXLogo from "@/components/ServXLogo";
 import { ThemeToggle } from "@/components/drawing";
-import { Kbd, MOD_KEY, openCommandMenu } from "@/components/CommandMenu";
 import { cn } from "@/lib/utils";
 import { useFluidHover, useRegisterFluidHoverItem } from "@/components/vendor/fluid/use-fluid-hover";
 import { FluidHoverHighlight } from "@/components/vendor/fluid/fluid-hover-highlight";
@@ -81,7 +80,7 @@ function NavItem({ item, onNavigate, index, registerItem }: { item: Item; onNavi
         cn(
           "group relative z-10 flex h-9 items-center gap-2.5 rounded-sm border px-2.5 text-[13.5px] transition-colors duration-150",
           isActive
-            ? "border-line-strong bg-card font-semibold text-foreground shadow-[0_1px_0_hsl(var(--line-strong)/0.4)]"
+            ? "border-primary bg-primary font-semibold text-primary-foreground"
             : cn("border-transparent text-muted-foreground hover:text-foreground", !registerItem && "hover:bg-sidebar-accent"),
           // The "Coming soon" heading says it; fading the words too dropped them below AA contrast
           item.soon && "[&>svg]:opacity-60",
@@ -90,9 +89,9 @@ function NavItem({ item, onNavigate, index, registerItem }: { item: Item; onNavi
     >
       {({ isActive }) => (
         <>
-          <item.icon className={cn("h-4 w-4 shrink-0", isActive ? "text-foreground" : "text-muted-foreground group-hover:text-foreground")} />
+          <item.icon className={cn("h-4 w-4 shrink-0", isActive ? "text-primary-foreground" : "text-muted-foreground group-hover:text-foreground")} />
           <span className="truncate">{item.label}</span>
-          {isActive && <span aria-hidden className="ml-auto h-1.5 w-1.5 bg-foreground" />}
+          {isActive && <span aria-hidden className="ml-auto h-1.5 w-1.5 bg-primary-foreground" />}
         </>
       )}
     </NavLink>
@@ -138,23 +137,8 @@ export function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
         </NavLink>
       </div>
 
-      <div className="shrink-0 px-3 pt-3">
-        <button
-          type="button"
-          onClick={() => {
-            onNavigate?.();
-            openCommandMenu();
-          }}
-          className="flex h-9 w-full items-center gap-2.5 rounded-sm border border-sidebar-border bg-background/60 px-2.5 text-[13px] text-muted-foreground transition-colors hover:border-line-strong hover:text-foreground"
-        >
-          <Search className="h-4 w-4" />
-          <span className="flex-1 text-left">Jump to…</span>
-          <Kbd>{MOD_KEY}K</Kbd>
-        </button>
-      </div>
-
       <div aria-hidden className={cn("h-2 shrink-0 text-line-strong", more.up && "hatch")} />
-      <nav ref={navRef} aria-label="Console" className="relative flex-1 overflow-y-auto px-3 py-2" {...hover.handlers}>
+      <nav ref={navRef} aria-label="Console" className="no-scrollbar relative flex-1 overflow-y-auto px-3 py-2" {...hover.handlers}>
         <FluidHoverHighlight hover={hover} className="rounded-sm bg-sidebar-accent" />
         {groups.map((group) => {
           const items = group.items.filter((i) => !i.needsDeploys || hasDeployments);
@@ -198,7 +182,7 @@ export function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
 }
 
 const Sidebar = () => (
-  <aside className="hidden h-full w-60 shrink-0 border-r border-sidebar-border bg-sidebar text-sidebar-foreground md:block">
+  <aside data-sheet="sidebar" className="hidden h-full w-60 shrink-0 border-r border-sidebar-border bg-sidebar text-sidebar-foreground md:block">
     <SidebarNav />
   </aside>
 );
