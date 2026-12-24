@@ -14,6 +14,7 @@ import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { EmptySheet } from '@/components/drawing';
 import { DatabaseLogo } from './DatabaseLogo';
@@ -23,7 +24,7 @@ import { reason } from './hooks';
 type Provider = 'Firebase' | 'MongoDB' | 'Supabase' | 'MySQL' | 'PostgreSQL' | 'AWS RDS' | 'Oracle' | 'Redis' | 'MariaDB';
 
 type DatabaseConfig = Partial<Record<
-  'projectUrl' | 'serviceRoleKey' | 'connectionUri' | 'endpoint' | 'port' | 'dbName' | 'username' | 'password' | 'host' | 'serviceName' | 'serviceAccountJson',
+  'projectUrl' | 'serviceRoleKey' | 'connectionUri' | 'endpoint' | 'port' | 'dbName' | 'username' | 'password' | 'host' | 'serviceName' | 'serviceAccountJson' | 'engine',
   string
 >>;
 
@@ -181,9 +182,19 @@ const AddDatabaseForm = ({ onSaved, onCancel }: { onSaved: () => void; onCancel:
       case 'AWS RDS':
         return (
           <>
+            <div className="space-y-1.5">
+              <Label htmlFor="db-field-engine">Engine</Label>
+              <Select value={formData.engine || 'postgresql'} onValueChange={(engine) => handleInputChange('engine', engine)}>
+                <SelectTrigger id="db-field-engine"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="postgresql">PostgreSQL or Aurora PostgreSQL</SelectItem>
+                  <SelectItem value="mysql">MySQL, MariaDB or Aurora MySQL</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
             <div className="grid grid-cols-2 gap-4">
                 {renderInput({ label: "Endpoint", field: "endpoint", placeholder: "rds-endpoint.amazonaws.com" })}
-                {renderInput({ label: "Port", field: "port", placeholder: "5432" })}
+                {renderInput({ label: "Port", field: "port", placeholder: formData.engine === 'mysql' ? '3306' : '5432' })}
             </div>
             {renderInput({ label: "Database Name", field: "dbName" })}
             {renderInput({ label: "Master Username", field: "username" })}
@@ -233,7 +244,7 @@ const AddDatabaseForm = ({ onSaved, onCancel }: { onSaved: () => void; onCancel:
         case 'PostgreSQL':
         case 'MariaDB': return `Format: ${selectedProvider.toLowerCase()}://username:password@hostname:port/database_name. ServX uses SSL when the server offers it; add ?sslmode=verify-full to also check the certificate. A user with read-only rights is enough.`;
         case 'Redis': return 'Format: redis://:password@hostname:port/db_number, or rediss:// for SSL';
-        case 'AWS RDS': return 'For PostgreSQL on RDS. If yours runs MySQL or MariaDB, choose that tile instead and use the RDS endpoint as the host. Public access has to be on.';
+        case 'AWS RDS': return 'Copy the endpoint from RDS → Databases → your database → Connectivity & security. "Publicly accessible" has to be on, and the security group has to let the port in. For Oracle on RDS, use the Oracle tile.';
         default: return 'Fill in the connection details provided by your database host.';
      }
   };

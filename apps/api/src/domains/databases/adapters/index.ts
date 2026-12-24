@@ -10,6 +10,7 @@ import { RedisAdapter } from './redis.adapter';
 import { FirebaseAdapter } from './firebase.adapter';
 import { SupabaseAdapter } from './supabase.adapter';
 import { OracleAdapter } from './oracle.adapter';
+import { sqlEngine } from './shared';
 
 export function resolveAdapter(provider: UserConnectionProvider, config: Record<string, unknown>): IDbAdapter {
   switch (provider) {
@@ -17,10 +18,9 @@ export function resolveAdapter(provider: UserConnectionProvider, config: Record<
       return new MongoDbAdapter(config);
     case 'PostgreSQL':
     case 'AWS RDS':
-      return new PostgresAdapter(config);
     case 'MySQL':
     case 'MariaDB':
-      return new MySqlAdapter(config);
+      return sqlEngine(provider, config) === 'mysql' ? new MySqlAdapter(config) : new PostgresAdapter(config);
     case 'Oracle':
       return new OracleAdapter(config);
     case 'Redis':

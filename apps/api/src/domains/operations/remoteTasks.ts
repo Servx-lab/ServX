@@ -13,7 +13,7 @@ import { databaseAddress } from '../../utils/publicNetwork';
 import { getBackupStorage, uploadBackup } from '../../utils/s3Upload';
 import { RedisAdapter } from '../databases/adapters/redis.adapter';
 import { createMongoClient } from '../databases/adapters/mongodb.adapter';
-import { resolvePostgresUri } from '../databases/adapters/postgres.adapter';
+import { resolveSqlUri, sqlEngine } from '../databases/adapters/shared';
 import { toDatabaseError } from '../databases/errors';
 import { getDecryptedConfig } from '../databases/service';
 import { syncRepoDetails } from '../github/controller';
@@ -49,18 +49,16 @@ export function buildDumpCommand(provider: string, config: Record<string, unknow
     };
   }
 
-  const isPostgres = provider === 'PostgreSQL' || provider === 'AWS RDS';
-  if (!isPostgres && provider !== 'MySQL' && provider !== 'MariaDB') {
-    throw new ValidationError(`Backups are not supported for ${provider} connections.`);
-  }
+  const engine = sqlEngine(provider, config);
+  if (!engine) throw new ValidationError(`Backups are not supported for ${provider} connections.`);
 
-  const url = new URL(isPostgres ? resolvePostgresUri(config) : String(config.connectionUri));
+  const url = new URL(resolveSqlUri(config, engine));
   const host = url.hostname.replace(/^\[|\]$/g, '');
   const user = decodeURIComponent(url.username);
   const password = decodeURIComponent(url.password);
   const database = decodeURIComponent(url.pathname.slice(1));
 
-  if (isPostgres) {
+  if (engine === 'postgresql') {
     const sslmode = url.searchParams.get('sslmode');
     return {
       command: 'pg_dump',
@@ -145,7 +143,7 @@ async function assertDumpTarget(provider: string, config: Record<string, unknown
     const hosts =
       provider === 'MongoDB'
         ? createMongoClient(config.connectionUri).options.hosts.map((h) => h.toString().replace(/:\d+$/, ''))
-        : [new URL(provider === 'PostgreSQL' || provider === 'AWS RDS' ? resolvePostgresUri(config) : String(config.connectionUri)).hostname];
+        : [new URL(resolveSqlUri(config, sqlEngine(provider, config) ?? 'postgresql')).hostname];
     await Promise.all(hosts.map((host) => databaseAddress(host.replace(/^\[|\]$/g, ''))));
   } catch (err) {
     throw toDatabaseError(err);
