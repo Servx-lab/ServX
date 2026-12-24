@@ -10,6 +10,7 @@ const allSources = [
   { key: "dns", name: "DNS & email" },
   { key: "cloud_storage", name: "Cloud storage" },
   { key: "iam", name: "Identity & access" },
+  { key: "codebase", name: "Code & secrets" },
 ];
 
 const severities = [
@@ -37,7 +38,7 @@ const FlowVisualization = () => {
   const [hovered, setHovered] = useState<string | null>(null);
   const reduce = useReducedMotion();
   const { data } = useExposureSummary();
-  const scanned = Boolean(data?.assets.total);
+  const scanned = Boolean(data?.checkedCategories.length);
   const open = scanned ? data!.openFindings : undefined;
   const checked = new Set(data?.checkedCategories ?? []);
 
@@ -57,7 +58,7 @@ const FlowVisualization = () => {
         const routeX = 300 + i * 14;
         return (
           <g key={s.key} onMouseEnter={() => setHovered(s.key)} onMouseLeave={() => setHovered(null)} className="cursor-default">
-            <rect x={8} y={y - 20} width={232} height={40} fill="hsl(var(--card))" stroke={isChecked ? (hot ? ink : line) : line} strokeDasharray={isChecked ? undefined : "4 4"} />
+            <rect x={8} y={y - 20} width={232} height={40} rx={7} fill="hsl(var(--card))" stroke={isChecked ? (hot ? ink : line) : line} strokeDasharray={isChecked ? undefined : "4 4"} />
             <text x={20} y={y + 5} fontSize={15.5} fill={isChecked ? ink : muted} fontFamily="Archivo Variable, sans-serif" fontWeight={isChecked ? 500 : 400}>
               {s.name}
             </text>
@@ -78,8 +79,7 @@ const FlowVisualization = () => {
       })}
 
       {/* Junction: double frame holding the open-findings count */}
-      <rect x={CX - 92} y={CY - 62} width={184} height={124} fill="hsl(var(--card))" stroke={ink} strokeWidth={1.5} />
-      <rect x={CX - 86} y={CY - 56} width={172} height={112} fill="none" stroke={line} />
+      <rect x={CX - 92} y={CY - 62} width={184} height={124} rx={10} fill="hsl(var(--card))" stroke={ink} strokeWidth={1.5} />
       <text x={CX} y={CY + 8} textAnchor="middle" fontSize={54} fontWeight={800} fill={ink} fontFamily="Archivo Variable, sans-serif" style={{ fontStretch: "112%" }}>
         {open ? open.total : "–"}
       </text>
@@ -106,7 +106,7 @@ const FlowVisualization = () => {
               strokeLinejoin="miter"
               {...draw(i + 5)}
             />
-            <rect x={850} y={y - 19} width={142} height={38} fill={live ? `hsl(${sev.color} / 0.1)` : "hsl(var(--card))"} stroke={live ? `hsl(${sev.color})` : line} />
+            <rect x={850} y={y - 19} width={142} height={38} rx={7} fill={live ? `hsl(${sev.color} / 0.1)` : "hsl(var(--card))"} stroke={live ? `hsl(${sev.color})` : line} />
             <text x={862} y={y + 5} fontSize={15} fill={live ? ink : muted} fontFamily="Archivo Variable, sans-serif" fontWeight={500}>
               {sev.label}
             </text>
@@ -126,7 +126,7 @@ const FlowVisualization = () => {
  */
 export const FlowList = ({ className }: { className?: string }) => {
   const { data } = useExposureSummary();
-  const scanned = Boolean(data?.assets.total);
+  const scanned = Boolean(data?.checkedCategories.length);
   const open = scanned ? data!.openFindings : undefined;
   const checked = new Set(data?.checkedCategories ?? []);
   const row = "flex items-center justify-between gap-3 rounded-sm border px-3 py-2 text-[13px]";

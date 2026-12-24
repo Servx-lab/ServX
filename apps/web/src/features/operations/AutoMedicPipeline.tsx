@@ -76,9 +76,11 @@ export const AutoMedicPipeline = ({ deploymentId }: { deploymentId?: string | nu
         return (
             <EmptySheet
                 icon={isError ? AlertTriangle : CheckCircle2}
-                title={isError ? 'Could not load incidents.' : 'No incidents recorded.'}
+                title={isError ? 'Could not load incidents.' : 'No incidents'}
                 className="mx-auto w-full max-w-xl"
-            />
+            >
+                {isError ? 'Reload the page to try again.' : 'When a deployment or service fails, its error, cause and suggested fix appear here.'}
+            </EmptySheet>
         );
     }
 

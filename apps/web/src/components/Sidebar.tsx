@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { NavLink } from "react-router-dom";
+import { NavLink, useLocation } from "react-router-dom";
 import {
   LayoutDashboard,
   Search,
@@ -79,10 +79,10 @@ function NavItem({ item, onNavigate, index, registerItem }: { item: Item; onNavi
       onClick={onNavigate}
       className={({ isActive }) =>
         cn(
-          "group relative z-10 flex h-9 items-center gap-2.5 rounded-sm border px-2.5 text-[13.5px] transition-colors duration-150",
+          "group relative z-10 flex h-9 items-center gap-2.5 rounded-md px-2.5 text-[13.5px] transition-colors duration-150",
           isActive
-            ? "border-line-strong bg-card font-semibold text-foreground shadow-[0_1px_0_hsl(var(--line-strong)/0.4)]"
-            : cn("border-transparent text-muted-foreground hover:text-foreground", !registerItem && "hover:bg-sidebar-accent"),
+            ? "bg-accent font-semibold text-foreground"
+            : cn("text-muted-foreground hover:text-foreground", !registerItem && "hover:bg-accent"),
           // The "Coming soon" heading says it; fading the words too dropped them below AA contrast
           item.soon && "[&>svg]:opacity-60",
         )
@@ -92,7 +92,7 @@ function NavItem({ item, onNavigate, index, registerItem }: { item: Item; onNavi
         <>
           <item.icon className={cn("h-4 w-4 shrink-0", isActive ? "text-foreground" : "text-muted-foreground group-hover:text-foreground")} />
           <span className="truncate">{item.label}</span>
-          {isActive && <span aria-hidden className="ml-auto h-1.5 w-1.5 bg-foreground" />}
+          {isActive && <span aria-hidden className="ml-auto h-1.5 w-1.5 rounded-full bg-brand" />}
         </>
       )}
     </NavLink>
@@ -103,36 +103,33 @@ function NavItem({ item, onNavigate, index, registerItem }: { item: Item; onNavi
 export function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
   const { connections } = useConnections();
   const { user, logout } = useAuth();
+  const { pathname } = useLocation();
 
   // One hover fill glides between rows (Fluid Functionalism) instead of each row blinking on its own.
   const navRef = useRef<HTMLElement>(null);
   const hover = useFluidHover(navRef);
   let row = 0;
 
-  // When the index is taller than the window, a strip of hatch outside the scroll box marks each end with more
-  const [more, setMore] = useState({ up: false, down: false });
-  useEffect(() => {
-    const nav = navRef.current;
-    if (!nav) return;
-    const measure = () =>
-      setMore({ up: nav.scrollTop > 1, down: nav.scrollTop + nav.clientHeight < nav.scrollHeight - 1 });
-    measure();
-    nav.addEventListener("scroll", measure, { passive: true });
-    const ro = new ResizeObserver(measure);
-    ro.observe(nav);
-    return () => {
-      nav.removeEventListener("scroll", measure);
-      ro.disconnect();
-    };
-  }, []);
-
   const hasDeployments = connections.some(
     (c) => c.provider && ["vercel", "render"].includes(c.provider.toLowerCase()),
   );
 
+  // A line under the search field once rows have scrolled beneath it
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    const nav = navRef.current;
+    if (!nav) return;
+    // On a short window the open page can be below the fold of the list
+    nav.querySelector('[aria-current="page"]')?.scrollIntoView?.({ block: "nearest" });
+    const measure = () => setScrolled(nav.scrollTop > 1);
+    measure();
+    nav.addEventListener("scroll", measure, { passive: true });
+    return () => nav.removeEventListener("scroll", measure);
+  }, [pathname, hasDeployments]);
+
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex h-14 shrink-0 items-center border-b border-sidebar-border px-4">
+      <div className="flex h-14 shrink-0 items-center border-b border-border px-4">
         <NavLink to="/dashboard" onClick={onNavigate} aria-label="ServX dashboard">
           <ServXLogo size="sm" wordmark className="items-start" />
         </NavLink>
@@ -145,7 +142,7 @@ export function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
             onNavigate?.();
             openCommandMenu();
           }}
-          className="flex h-9 w-full items-center gap-2.5 rounded-sm border border-sidebar-border bg-background/60 px-2.5 text-[13px] text-muted-foreground transition-colors hover:border-line-strong hover:text-foreground"
+          className="flex h-9 w-full items-center gap-2.5 rounded-md border border-border px-2.5 text-[13px] text-muted-foreground transition-colors hover:border-line-strong hover:text-foreground"
         >
           <Search className="h-4 w-4" />
           <span className="flex-1 text-left">Jump to…</span>
@@ -153,9 +150,9 @@ export function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
         </button>
       </div>
 
-      <div aria-hidden className={cn("h-2 shrink-0 text-line-strong", more.up && "hatch")} />
+      <div aria-hidden className={cn("mt-3 h-px shrink-0", scrolled && "bg-border")} />
       <nav ref={navRef} aria-label="Console" className="relative flex-1 overflow-y-auto px-3 py-2" {...hover.handlers}>
-        <FluidHoverHighlight hover={hover} className="rounded-sm bg-sidebar-accent" />
+        <FluidHoverHighlight hover={hover} className="rounded-md bg-accent" />
         {groups.map((group) => {
           const items = group.items.filter((i) => !i.needsDeploys || hasDeployments);
           if (!items.length) return null;
@@ -171,12 +168,11 @@ export function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
           );
         })}
       </nav>
-      <div aria-hidden className={cn("h-2 shrink-0 text-line-strong", more.down && "hatch")} />
 
-      {/* Title block: who is signed in, sheet switch, settings, sign out */}
-      <div className="shrink-0 border-t border-sidebar-border p-3">
+      {/* Who is signed in, light or dark, settings, sign out */}
+      <div className="shrink-0 border-t p-3">
         <NavItem item={{ icon: Settings, label: "Settings", to: "/settings" }} onNavigate={onNavigate} />
-        <div className="mt-3 grid grid-cols-[1fr_auto] items-center gap-2 rounded-sm border border-sidebar-border bg-background/60 p-2">
+        <div className="mt-3 grid grid-cols-[1fr_auto] items-center gap-2 rounded-md border border-border p-2">
           <div className="min-w-0">
             <div className="truncate text-[13px] font-semibold">{user?.displayName || "Signed in"}</div>
             <div className="truncate font-mono text-[10.5px] text-muted-foreground">{user?.email}</div>
@@ -184,7 +180,7 @@ export function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
           <button
             type="button"
             onClick={() => void logout()}
-            className="grid h-8 w-8 place-items-center rounded-sm text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-redline"
+            className="grid h-8 w-8 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-redline"
             aria-label="Sign out"
             title="Sign out"
           >
@@ -198,7 +194,7 @@ export function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
 }
 
 const Sidebar = () => (
-  <aside className="hidden h-full w-60 shrink-0 border-r border-sidebar-border bg-sidebar text-sidebar-foreground md:block">
+  <aside data-sheet="night" className="hidden h-full w-60 shrink-0 border-r border-border bg-background text-foreground md:block">
     <SidebarNav />
   </aside>
 );

@@ -92,7 +92,7 @@ export function Steps() {
       <div className="landing-swap grid gap-x-10 gap-y-8 lg:grid-cols-12">
         <div className="landing-stays lg:col-span-6">
           <Heading enter="right" title="Three steps to total control.">One flow, from the first key to the finished fix.</Heading>
-          <StageSlot id="radar" className="h-[340px] lg:sticky lg:top-[calc(50vh-290px)] lg:h-[580px]" />
+          <StageSlot id="radar" className="h-[260px] lg:sticky lg:top-[calc(50vh-290px)] lg:h-[580px]" />
         </div>
         <ol ref={list} className="flex flex-col gap-6 lg:col-span-6 lg:gap-0 lg:group-data-[models=off]/stage:col-span-12">
           {STEPS.map(({ title, text }, i) => (

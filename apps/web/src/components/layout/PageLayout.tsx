@@ -1,5 +1,9 @@
-import React from 'react';
+import React, { lazy, Suspense, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { cn } from '@/lib/utils';
+import { sceneFor } from './pageScenes';
+
+const PageModel = lazy(() => import('@/components/PageModel'));
 
 interface PageLayoutProps {
   title: string;
@@ -10,10 +14,7 @@ interface PageLayoutProps {
   noPadding?: boolean;
 }
 
-/**
- * One console sheet: a title strip on the drafting grid, closed by a double rule,
- * and a body that owns its own scroll.
- */
+/** One console page: a title strip with the page's own model, and a body that owns its own scroll. */
 export const PageLayout: React.FC<PageLayoutProps> = ({
   title,
   subtitle,
@@ -21,29 +22,37 @@ export const PageLayout: React.FC<PageLayoutProps> = ({
   headerContent,
   fullWidth = false,
   noPadding = false,
-}) => (
-  <div className="flex h-full min-h-0 w-full flex-col overflow-hidden bg-background text-foreground">
-    <header className="sheet-grid relative flex flex-none flex-wrap items-end justify-between gap-x-6 gap-y-3 border-b border-line-strong px-5 pb-4 pt-5 md:px-8 md:pt-7">
-      <div className="min-w-0">
-        <h1 className="font-display text-[22px] font-bold leading-[1.1] tracking-[-0.02em] [font-stretch:108%] md:text-[26px]">
-          {title}
-        </h1>
-        {subtitle && <div className="mt-1.5 max-w-[70ch] text-sm text-muted-foreground">{subtitle}</div>}
-      </div>
-      {headerContent && <div className="flex flex-none flex-wrap items-center gap-2">{headerContent}</div>}
-      {/* Second rule of the double border */}
-      <span aria-hidden className="pointer-events-none absolute inset-x-0 -bottom-[4px] h-px bg-border" />
-    </header>
+}) => {
+  const { from, model } = sceneFor(useLocation().pathname);
+  // Phones need the room for the page itself
+  const [wide] = useState(() => window.matchMedia('(min-width: 768px)').matches);
+  return (
+    <div className="flex h-full min-h-0 w-full flex-col overflow-hidden bg-background text-foreground">
+      <header className="flex flex-none flex-wrap items-center gap-x-6 gap-y-3 border-b px-5 py-4 md:min-h-[104px] md:px-8">
+        <div className="min-w-0 flex-1 basis-64">
+          <h1
+            style={{ '--from': from } as React.CSSProperties}
+            className="origin-left animate-title-in font-display text-[22px] font-extrabold leading-[1.1] tracking-[-0.025em] [font-stretch:115%] md:text-[28px]"
+          >
+            {title}
+          </h1>
+          {subtitle && <div className="mt-1.5 max-w-[70ch] text-sm text-muted-foreground">{subtitle}</div>}
+        </div>
+        {headerContent && <div className="flex flex-none flex-wrap items-center gap-2">{headerContent}</div>}
+        {wide && model && (
+          <div className="-my-2 h-[88px] w-[88px] flex-none">
+            <Suspense fallback={null}>
+              <PageModel id={model} />
+            </Suspense>
+          </div>
+        )}
+      </header>
 
-    <div
-      className={cn(
-        'mt-[4px] flex min-h-0 flex-1 flex-col overflow-y-auto',
-        !noPadding && 'px-5 py-6 md:px-8',
-      )}
-    >
-      <div className={cn('flex min-h-0 flex-1 flex-col', fullWidth ? 'w-full' : 'mx-auto w-full max-w-6xl')}>
-        {children}
+      <div className={cn('flex min-h-0 flex-1 animate-page-in flex-col overflow-y-auto', !noPadding && 'px-5 py-6 md:px-8')}>
+        <div className={cn('flex min-h-0 flex-1 flex-col', fullWidth ? 'w-full' : 'mx-auto w-full max-w-6xl')}>
+          {children}
+        </div>
       </div>
     </div>
-  </div>
-);
+  );
+};

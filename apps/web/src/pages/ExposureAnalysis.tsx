@@ -21,6 +21,7 @@ import {
   ChevronDown,
   Lock,
   KeyRound,
+  FileCode,
   Wallet,
   RefreshCw,
   LineChart,
@@ -30,7 +31,7 @@ import {
 
 type TimeRange = '1h' | '24h' | '1w' | '1m' | '6m' | '1y';
 type AssetStatus = 'critical' | 'warning' | 'info';
-type ExposureCategory = 'network' | 'cloud_storage' | 'dns' | 'iam' | 'web_headers';
+type ExposureCategory = 'network' | 'cloud_storage' | 'dns' | 'iam' | 'web_headers' | 'codebase';
 type ExposureSeverity = 'CRITICAL' | 'HIGH' | 'MEDIUM' | 'LOW' | 'INFO';
 
 /** Real shape returned by GET /api/exposure/summary */
@@ -79,6 +80,7 @@ const CATEGORY_ICON: Record<ExposureCategory, React.ElementType> = {
   dns: Globe,
   iam: KeyRound,
   web_headers: Lock,
+  codebase: FileCode,
 };
 
 const CATEGORY_LABEL: Record<ExposureCategory, string> = {
@@ -87,6 +89,7 @@ const CATEGORY_LABEL: Record<ExposureCategory, string> = {
   dns: 'DNS',
   iam: 'IAM',
   web_headers: 'Web Headers',
+  codebase: 'Code & Secrets',
 };
 
 function severityToStatus(severity: ExposureSeverity): AssetStatus {
@@ -265,7 +268,7 @@ const ExposureAnalysis = () => {
   };
 
   // With nothing scanned the API has no findings to subtract, so its score is a meaningless 100
-  const scanned = (summary?.assets.total ?? 0) > 0;
+  const scanned = (summary?.checkedCategories.length ?? 0) > 0;
   const bySeverity = summary?.openFindings.bySeverity ?? {};
   // The same five levels the Dashboard counts by; Info only when there is any
   const severityParts = (['CRITICAL', 'HIGH', 'MEDIUM', 'LOW', 'INFO'] as const)
@@ -287,7 +290,7 @@ const ExposureAnalysis = () => {
   );
   const visibleFindings = showAll ? filtered : filtered.slice(0, TOP_N);
 
-  const healthRows = (['network', 'cloud_storage', 'web_headers'] as ExposureCategory[]).map((cat) => {
+  const healthRows = (['network', 'cloud_storage', 'web_headers', 'codebase'] as ExposureCategory[]).map((cat) => {
     const val = summary?.score.breakdown[cat] ?? 0;
     const checked = Boolean(scanned && summary?.checkedCategories.includes(cat));
     const tone = val >= 80 ? 'approved' : val >= 50 ? 'hold' : 'redline';

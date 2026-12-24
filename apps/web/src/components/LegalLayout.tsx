@@ -22,12 +22,12 @@ const footerLink =
   'underline decoration-line-strong underline-offset-4 transition-colors duration-150 hover:decoration-foreground hover:text-foreground';
 
 /**
- * A public legal document: one whiteprint sheet on the drafting grid, read at a
+ * A public legal document: one page, read at a
  * 70-character measure. The text itself lives in the page; this only sets it.
  */
 const LegalLayout: React.FC<LegalLayoutProps> = ({ title, children }) => (
-  <div className="sheet-grid flex min-h-screen flex-col bg-background text-foreground">
-    <header className="border-b border-line-strong bg-background">
+  <div className="flex min-h-screen flex-col bg-background text-foreground">
+    <header className="border-b bg-background">
       <div className="mx-auto flex max-w-3xl items-center justify-between gap-3 px-4 py-3 sm:px-5">
         <Link to="/" aria-label="ServX home" className="rounded-sm">
           <ServXLogo wordmark size="sm" />
@@ -45,13 +45,11 @@ const LegalLayout: React.FC<LegalLayoutProps> = ({ title, children }) => (
     </header>
 
     <main className="mx-auto w-full max-w-3xl flex-1 px-3 py-8 sm:px-5 md:py-12">
-      <article className="rounded-md border bg-card px-5 py-8 sm:px-12 md:py-12">
-        <header className="relative border-b border-line-strong pb-5">
+      <article className="rounded-2xl border bg-card px-5 py-8 sm:px-12 md:py-12">
+        <header className="border-b pb-5">
           <h1 className="font-display text-[28px] font-bold leading-[1.1] tracking-[-0.02em] [font-stretch:108%] sm:text-[34px]">
             {title}
           </h1>
-          {/* Second rule of the double border, as on every console sheet */}
-          <span aria-hidden className="pointer-events-none absolute inset-x-0 -bottom-[4px] h-px bg-border" />
         </header>
 
         <div
@@ -72,7 +70,7 @@ const LegalLayout: React.FC<LegalLayoutProps> = ({ title, children }) => (
       </article>
     </main>
 
-    <footer className="border-t border-line-strong bg-background">
+    <footer className="border-t bg-background">
       <div className="mx-auto flex max-w-3xl flex-wrap items-center justify-between gap-x-6 gap-y-3 px-4 py-6 text-sm text-muted-foreground sm:px-5">
         <Link to="/" className={cn(footerLink, 'inline-flex items-center gap-1.5')}>
           <ArrowLeft className="h-3.5 w-3.5" /> Back to home

@@ -313,7 +313,7 @@ const RepositoryControl: React.FC<RepositoryControlProps> = ({
                             )}
                         >
                             {maintenanceOn && (
-                                <span aria-hidden className="hatch pointer-events-none absolute inset-x-0 top-0 h-2 text-redline/70" />
+                                <span aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-redline" />
                             )}
                             <div className={cn('flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between', maintenanceOn && 'pt-5')}>
                                 <div className="min-w-0" aria-live="polite">
@@ -451,7 +451,7 @@ const UserCRM: React.FC<UserCRMProps> = ({
                 </div>
             ) : admins.length === 0 ? (
                 <div className="p-4">
-                    <EmptySheet icon={ShieldX} title="No Teammates">
+                    <EmptySheet icon={ShieldX} title="No teammates yet">
                         Invite teammates under Administration first.
                     </EmptySheet>
                 </div>

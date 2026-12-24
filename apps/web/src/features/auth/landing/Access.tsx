@@ -97,7 +97,7 @@ export function Access() {
         <Heading className="lg:col-span-6" title="A password alone does not get in.">
           A new device waits until your main device lets it through. Try it: answer the request, and watch the vault.
         </Heading>
-        <StageSlot id="vault" className="h-[340px] lg:col-span-6 lg:h-[540px]" />
+        <StageSlot id="vault" className="h-[250px] lg:col-span-6 lg:h-[540px]" />
       </div>
       <div className="mt-8 grid items-stretch gap-4 md:grid-cols-2 lg:gap-6">
         <div className={device}>

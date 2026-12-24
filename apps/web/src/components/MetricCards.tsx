@@ -12,15 +12,15 @@ const SEVERITIES = [
   { key: "INFO", label: "Info", mark: "bg-line-strong" },
 ] as const;
 
-/** Findings schedule: one ruled row per severity, read like a drawing's door schedule. */
+/** Open findings, one row per severity. */
 const MetricCards = () => {
   const { data: summary, isError, isLoading } = useExposureSummary();
-  const notScanned = summary?.assets.total === 0;
+  const notScanned = summary?.checkedCategories.length === 0;
   const data = notScanned ? undefined : summary;
 
   return (
     <Panel
-      title="Findings schedule"
+      title="Open findings"
       description={
         isError
           ? "Could not load your findings."
@@ -48,7 +48,7 @@ const MetricCards = () => {
               <tr key={key} className="border-b last:border-b-0">
                 <td className="px-4 py-2.5">
                   <span className="flex items-center gap-2.5">
-                    <span aria-hidden className={cn("h-2.5 w-2.5", mark)} />
+                    <span aria-hidden className={cn("h-2.5 w-2.5 rounded-full", mark)} />
                     {label}
                   </span>
                 </td>

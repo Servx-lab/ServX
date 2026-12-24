@@ -154,7 +154,7 @@ const GitHubIntegration = () => {
     <div className="p-5 md:p-8">
       <EmptySheet
         icon={needsReconnect ? Github : Activity}
-        title={needsReconnect ? "GitHub is not connected" : "Error Loading Analysis"}
+        title={needsReconnect ? "GitHub is not connected" : "Could not load this repository"}
         action={
           <>
             {needsReconnect ? (
@@ -468,7 +468,9 @@ const GitHubIntegration = () => {
                   </ul>
                 ) : (
                   <div className="p-4">
-                    <EmptySheet icon={Rocket} title="No deployments" className="py-6" />
+                    <EmptySheet icon={Rocket} title="No deployments" className="py-6">
+                      Deployments that GitHub records for this repository appear here.
+                    </EmptySheet>
                   </div>
                 )}
               </Panel>
@@ -478,7 +480,9 @@ const GitHubIntegration = () => {
           errorPane
         ) : (
           <div className="p-5 md:p-8">
-            <EmptySheet icon={Search} title="Select a repository to view analytics" />
+            <EmptySheet icon={Search} title="Pick a repository">
+              Choose one from the list to see its languages, commits and people.
+            </EmptySheet>
           </div>
         )}
       </section>

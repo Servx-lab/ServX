@@ -3,25 +3,25 @@
    graphics card changes. Do not animate the colours themselves: that restyles every element, every frame. */
 .landing, .landing section[data-tone="night"] {
   --l-bg: #000000;
-  --l-fg: #eef4fa;
-  --l-muted: #a9b2bd;
-  --l-line: #282d35;
+  --l-fg: #f5f5f5;
+  --l-muted: #a8a8a8;
+  --l-line: #292929;
   --l-accent: #24d5de;
-  --l-panel: #0b0d10;
+  --l-panel: #0a0a0a;
   color: var(--l-fg);
 }
 .landing { background: #000000; }
 .landing section[data-tone="day"] {
-  --l-bg: #e4ebf1;
-  --l-fg: #0a1320;
-  --l-muted: #43536a;
-  --l-line: #b9c6d3;
+  --l-bg: #ffffff;
+  --l-fg: #0a0a0a;
+  --l-muted: #525252;
+  --l-line: #dedede;
   --l-accent: #00646d;
-  --l-panel: #f4f8fb;
+  --l-panel: #ffffff;
   color: var(--l-fg);
 }
 .landing[data-alarm="true"] #global-ops {
-  --l-bg: #1a0305;
+  --l-bg: #000000;
   --l-fg: #fff1f0;
   --l-muted: #f0b4b1;
   --l-line: #6b2226;
@@ -31,9 +31,9 @@
 .landing :focus-visible { outline: 2px solid var(--l-accent); outline-offset: 3px; }
 
 .landing-ground { opacity: 0; transition: opacity 0.5s; will-change: opacity; }
-.landing-day { background: radial-gradient(75vmax 60vmax at 72% 38%, #f8fbfd, transparent 70%), #e4ebf1; }
-.landing-red { background: #1a0305; }
-.landing-red::after { content: ""; position: absolute; inset: 0; background: radial-gradient(75vmax 60vmax at 72% 38%, #6d0d12, transparent 70%); }
+.landing-day { background: #fff; }
+/* The alarm glows behind the demo alone. The rest of the page stays black. */
+.landing-red::after { content: ""; position: absolute; inset: 0; background: radial-gradient(48vw 38vh at 54% 64%, #7a0f15, transparent 72%); }
 .landing[data-tone="day"] .landing-day { opacity: 1; }
 .landing[data-alarm="true"] .landing-red { opacity: 1; transition-duration: 0.25s; }
 .landing[data-alarm="true"] .landing-red::after { animation: landing-siren 1.2s ease-in-out infinite; }

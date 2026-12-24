@@ -27,9 +27,9 @@ export function AutoMedicScene() {
         ships.
       </Heading>
       <div className="landing-swap mt-10 grid items-center gap-6 lg:mt-14 lg:grid-cols-12 lg:gap-8">
-        <StageSlot id="automedic" className="h-[340px] lg:col-span-4 lg:h-[540px]" />
+        <StageSlot id="automedic" className="h-[260px] lg:col-span-3 lg:h-[540px]" />
         <DemoFrame
-          className="lg:col-span-8 group-data-[models=off]/stage:lg:col-span-12"
+          className="lg:col-span-9 group-data-[models=off]/stage:lg:col-span-12"
           turn={-14}
           width={860}
           height={500}
@@ -50,7 +50,7 @@ export function DatabaseScene() {
           Paste a connection string, give it a name, and look through its tables. PostgreSQL, MySQL, MongoDB, Supabase,
           Firebase, Oracle and Redis sit side by side.
         </Heading>
-        <StageSlot id="database" className="h-[320px] lg:col-span-5 lg:h-[460px]" />
+        <StageSlot id="database" className="h-[250px] lg:col-span-5 lg:h-[460px]" />
       </div>
       <DemoFrame
         enter="shutter"
@@ -73,7 +73,7 @@ export function HostingScene() {
         Works with Render, Vercel, Railway, Fly.io and DigitalOcean.
       </Heading>
       <DemoFrame
-        className="order-last self-center lg:order-none lg:col-span-8 group-data-[models=off]/stage:lg:col-span-12"
+        className="order-last self-center lg:order-none lg:col-span-9 group-data-[models=off]/stage:lg:col-span-12"
         turn={14}
         width={860}
         height={600}
@@ -81,7 +81,7 @@ export function HostingScene() {
       >
         <Hosting />
       </DemoFrame>
-      <StageSlot id="hosting" className="h-[340px] lg:col-span-4 lg:h-[600px]" />
+      <StageSlot id="hosting" className="h-[260px] lg:col-span-3 lg:h-[600px]" />
     </Section>
   );
 }
@@ -114,7 +114,7 @@ export function GlobalOpsScene({ onLockdown }: { onLockdown: (on: boolean) => vo
         className="mt-10"
         width={1180}
         height={520}
-        label="Demo of global operations. A teammate is chosen, their session is viewed, then a lockdown is started and the page turns red."
+        label="Demo of global operations. A teammate is chosen, their session is viewed, then a lockdown is started and red light glows behind the demo."
       >
         <GlobalOps onLockdown={onLockdown} />
       </DemoFrame>
@@ -126,7 +126,7 @@ export function KillSwitchScene() {
   return (
     <Section id="kill-switch" tone="day" inner="landing-beside landing-swap">
       <div className="landing-swap grid items-center gap-4 lg:grid-cols-12">
-        <StageSlot id="vscode" className="order-last h-[320px] lg:order-none lg:col-span-5 lg:h-[460px]" />
+        <StageSlot id="vscode" className="order-last h-[250px] lg:order-none lg:col-span-5 lg:h-[460px]" />
         <Heading enter="right" className="lg:col-span-7" title="Wire the kill switch into your repo.">
           Install the React SDK, add one key and run the CLI. Your app then asks ServX about every 15 seconds whether it
           should be open, so closing it takes no deploy.
@@ -152,7 +152,7 @@ export function GitHubScene() {
         Languages, commits, contributors and deployments for every repository you connect, and a switch beside each
         person who has access.
       </Heading>
-      <StageSlot id="github" className="h-[300px] lg:col-span-3 lg:h-[600px]" />
+      <StageSlot id="github" className="h-[260px] lg:col-span-3 lg:h-[600px]" />
       <DemoFrame
         enter="slide"
         className="self-center lg:col-span-9 group-data-[models=off]/stage:lg:col-span-12"
@@ -174,7 +174,7 @@ export function AttackPathScene() {
           Queue a deep scan of a repository. Gitleaks, Semgrep, Trivy and Syft look for leaked secrets, unsafe code and
           vulnerable packages.
         </Heading>
-        <StageSlot id="attackpath" className="mt-6 h-[340px] lg:h-[460px]" />
+        <StageSlot id="attackpath" className="mt-6 h-[250px] lg:h-[460px]" />
       </div>
       <DemoFrame
         enter="flip"
@@ -198,14 +198,14 @@ export function DeployScene() {
       </Heading>
       <DemoFrame
         enter="lift"
-        className="order-last self-center lg:order-none lg:col-span-7 group-data-[models=off]/stage:lg:col-span-12"
+        className="order-last self-center lg:order-none lg:col-span-8 group-data-[models=off]/stage:lg:col-span-12"
         width={760}
         height={500}
         label="Demo of a deployment. The first build fails because a setting is missing, and the rocket on the pad turns red and comes apart. The next build succeeds, and the rocket is put back together and launches."
       >
         <Deploy />
       </DemoFrame>
-      <StageSlot id="rocket" className="h-[380px] lg:col-span-5 lg:h-[600px]" />
+      <StageSlot id="rocket" className="h-[300px] lg:col-span-4 lg:h-[600px]" />
     </Section>
   );
 }
