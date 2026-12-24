@@ -9,8 +9,6 @@ export const HOSTING_PROVIDERS: Record<string, HostingProviderInfo> = {
 	railway: { dbName: 'Railway', label: 'Railway' },
 	digitalocean: { dbName: 'DigitalOcean', label: 'DigitalOcean' },
 	fly: { dbName: 'Fly.io', label: 'Fly.io' },
-	aws: { dbName: 'AWS', label: 'AWS' },
-	coolify: { dbName: 'Coolify', label: 'Coolify' },
 };
 
 export type HostingProviderKey = keyof typeof HOSTING_PROVIDERS;

@@ -351,7 +351,7 @@ const GranularAccessPanel: React.FC<GranularAccessPanelProps> = ({
           {/* Right column: standalone deployments, databases, maintenance */}
           <div className="min-w-0 space-y-5">
             {resources.standaloneDeployments.length > 0 && (
-              <Group icon={Globe} title="Standalone Deployments">
+              <Group icon={Globe} title="Hosting accounts">
                 <div className="max-h-64 overflow-y-auto rounded-md border bg-card">
                   {resources.standaloneDeployments.map((depl) => (
                     <SwitchRow key={depl.id} label={depl.name} detail={depl.provider}>

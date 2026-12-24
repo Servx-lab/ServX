@@ -4,55 +4,39 @@ import { EmptySheet, Panel, Status } from '@/components/drawing';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
-import { ServiceItem } from '../types';
+import type { HostingService, ProviderConfig } from '../types';
 import type { StateTone } from './HostingCharts';
 import { HostingEnvDialog } from '../HostingEnvDialog';
 import apiClient from '@/lib/apiClient';
 
 interface ServicesTableProps {
-  services: ServiceItem[];
-  providerKey: string;
+  services: HostingService[];
+  provider: ProviderConfig;
   connectionId: string;
-  supportsEnvManager: boolean;
-  timeAgo: (ts: number) => string;
+  /** Of a team owner, who shares services and logs but not the variables */
+  shared: boolean;
+  timeAgo: (ts?: number) => string;
   getStateTone: (state: string) => StateTone;
 }
 
-const getProjectConsoleUrl = (provider: string, serviceName: string, serviceId: string) => {
-  const p = provider.toLowerCase();
-  if (p === 'vercel') {
-    return `https://vercel.com/dashboard/projects/${serviceName}`;
-  }
-  if (p === 'render') {
-    // If it's render, let's link to the render dashboard
-    return `https://dashboard.render.com`;
-  }
-  if (p === 'railway') {
-    return `https://railway.app/project/${serviceId}`;
-  }
-  if (p === 'fly') {
-    return `https://fly.io/apps/${serviceName}`;
-  }
-  if (p === 'digitalocean') {
-    return `https://cloud.digitalocean.com/apps/${serviceId}`;
-  }
-  return null;
-};
+const SHOWN = 10;
 
 export const ServicesTable: React.FC<ServicesTableProps> = ({
   services,
-  providerKey,
+  provider,
   connectionId,
-  supportsEnvManager,
+  shared,
   timeAgo,
   getStateTone
 }) => {
+  const providerKey = provider.key;
+  const [showAll, setShowAll] = useState(false);
   const [preferredTab, setActiveTab] = useState<'services' | 'logs'>(() => {
     return (localStorage.getItem('servx_preferred_dashboard_view') as 'services' | 'logs') || 'services';
   });
-  // Render is the only provider whose logs the API can read
-  const supportsLogs = providerKey === 'render';
+  const supportsLogs = provider.supports.includes('logs');
   const activeTab = supportsLogs ? preferredTab : 'services';
 
   const handleTabChange = (tab: 'services' | 'logs') => {
@@ -60,8 +44,8 @@ export const ServicesTable: React.FC<ServicesTableProps> = ({
     localStorage.setItem('servx_preferred_dashboard_view', tab);
   };
 
-  // Filter out suspended projects from logs UI
-  const activeLogServices = services.filter(s => s.status.toLowerCase() !== 'suspended');
+  // Nothing runs in these, and droplets keep their logs to themselves
+  const activeLogServices = services.filter(s => !['suspended', 'stopped', 'not deployed'].includes(s.status) && !s.type.startsWith('droplet'));
 
   const [selectedLogService, setSelectedLogService] = useState<string>(activeLogServices[0]?.id || '');
   const [logs, setLogs] = useState<string[]>([]);
@@ -89,9 +73,9 @@ export const ServicesTable: React.FC<ServicesTableProps> = ({
         if (res.data && res.data.logs) {
           setLogs(res.data.logs);
         }
-      } catch (err) {
-        console.error('Failed to fetch logs', err);
-        setLogs((shown) => shown.length ? shown : ['[error] The logs could not be loaded. Trying again every 10 seconds.']);
+      } catch (err: any) {
+        const reason = err.response?.data?.message || 'The logs could not be loaded.';
+        setLogs((shown) => shown.length && !shown[0].startsWith('[error]') ? shown : [`[error] ${reason} Trying again every 10 seconds.`]);
       } finally {
         setIsFetchingLogs(false);
       }
@@ -138,6 +122,7 @@ export const ServicesTable: React.FC<ServicesTableProps> = ({
       </Tabs>
 
       {activeTab === 'services' ? (
+        <>
         <Table>
           <TableHeader>
             <TableRow className="hover:bg-transparent">
@@ -153,23 +138,22 @@ export const ServicesTable: React.FC<ServicesTableProps> = ({
               <TableRow className="hover:bg-transparent">
                 <TableCell colSpan={5} className="py-8 text-center text-sm text-muted-foreground">No services found</TableCell>
               </TableRow>
-            ) : services.map(svc => {
-              const consoleLink = getProjectConsoleUrl(providerKey, svc.name, svc.id);
+            ) : services.slice(0, showAll ? undefined : SHOWN).map(svc => {
               return (
                 <TableRow key={svc.id}>
                   <TableCell className="px-4">
                     <span className="block max-w-[200px] truncate font-medium">{svc.name}</span>
                   </TableCell>
                   <TableCell className="whitespace-nowrap font-mono text-[12px] text-muted-foreground">{svc.type || 'Unknown'}</TableCell>
-                  <TableCell className="whitespace-nowrap font-mono text-[12px] text-muted-foreground">{svc.updatedAt ? timeAgo(svc.updatedAt) : '-'}</TableCell>
+                  <TableCell className="whitespace-nowrap font-mono text-[12px] text-muted-foreground">{timeAgo(svc.updatedAt)}</TableCell>
                   <TableCell>
                     <Status tone={getStateTone(svc.status)}>{svc.status}</Status>
                   </TableCell>
                   <TableCell className="px-4">
                     <div className="flex items-center justify-end gap-1">
-                      {supportsEnvManager ? (
+                      {provider.supports.includes('variables') && !shared ? (
                         <HostingEnvDialog
-                          providerKey={providerKey}
+                          provider={provider}
                           connectionId={connectionId}
                           serviceId={svc.id}
                           serviceName={svc.name}
@@ -191,14 +175,14 @@ export const ServicesTable: React.FC<ServicesTableProps> = ({
                         <span aria-hidden className="h-7 w-7" />
                       )}
 
-                      {consoleLink ? (
+                      {svc.consoleUrl ? (
                         <a
-                          href={consoleLink}
+                          href={svc.consoleUrl}
                           target="_blank"
                           rel="noopener noreferrer"
                           className={iconLink}
-                          title={`Open project in ${providerKey} dashboard`}
-                          aria-label={`Open ${svc.name} in ${providerKey} dashboard`}
+                          title={`Open in ${provider.label}`}
+                          aria-label={`Open ${svc.name} in ${provider.label}`}
                         >
                           <ExternalLink size={14} />
                         </a>
@@ -212,10 +196,18 @@ export const ServicesTable: React.FC<ServicesTableProps> = ({
             })}
           </TableBody>
         </Table>
+        {services.length > SHOWN && (
+          <div className="flex justify-center border-t px-4 py-2.5">
+            <Button variant="link" size="sm" className="h-auto px-0 py-0.5" onClick={() => setShowAll(!showAll)}>
+              {showAll ? 'Show fewer' : `Show all ${services.length}`}
+            </Button>
+          </div>
+        )}
+        </>
       ) : activeLogServices.length === 0 ? (
         <div className="p-4">
           <EmptySheet icon={Terminal} title="No active services available for logging.">
-            Suspended projects do not emit logs.
+            Services that are not running do not write logs.
           </EmptySheet>
         </div>
       ) : (
@@ -240,7 +232,7 @@ export const ServicesTable: React.FC<ServicesTableProps> = ({
 
           {/* Terminal body */}
           <div className="max-h-[400px] min-h-[200px] space-y-1.5 overflow-y-auto rounded-sm border bg-secondary p-3 font-mono text-[12px]">
-            <div className="font-medium text-note">$ Logs for {currentServiceName}, last 7 days, refreshed every 10 seconds</div>
+            <div className="font-medium text-note">$ Logs for {currentServiceName}, refreshed every 10 seconds</div>
 
             {logs.length === 0 && !isFetchingLogs ? (
               <div className="mt-2 text-muted-foreground">No logs loaded.</div>

@@ -5,7 +5,7 @@ import { AuthContextValue, AuthUser } from './types';
 import { syncUser } from './api';
 import { useLocalCache } from '@/hooks/useLocalCache';
 import { getRepos, getGitHubStatus, saveGitHubInstallationToken, disconnectGitHub as apiDisconnectGitHub } from '@/features/github/api';
-import { getHostingStatus, getConnections } from '@/features/hosting/api';
+import { getConnections } from '@/features/hosting/api';
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
@@ -41,32 +41,11 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     const prefetchUserData = useCallback(async (skipGitHub: boolean) => {
         await new Promise(resolve => setTimeout(resolve, 300));
         try {
-            // 1. Fetch connections first to know what to prefetch
-            const connections = await getConnections().catch(() => []);
-            
-            const hasVercel = connections.some(c => c.provider === 'Vercel');
-            const hasRender = connections.some(c => c.provider === 'Render');
-
-            // 2. Fetch statuses only for connected providers
-            const result = await Promise.allSettled([
-                skipGitHub ? Promise.reject('skipped') : getRepos(),
-                hasVercel ? getHostingStatus('vercel') : Promise.reject('not_connected'),
-                hasRender ? getHostingStatus('render') : Promise.reject('not_connected'),
+            const [connections, githubRepos] = await Promise.all([
+                getConnections().catch(() => []),
+                skipGitHub ? null : getRepos().catch(() => []),
             ]);
-
-            const [githubRepos, vercelStatus, renderStatus] = result;
-
-            const cacheUpdate: Record<string, any> = {
-                connections,
-                vercelStatus: vercelStatus.status === 'fulfilled' ? vercelStatus.value : null,
-                renderStatus: renderStatus.status === 'fulfilled' ? renderStatus.value : null,
-            };
-
-            if (!skipGitHub) {
-                cacheUpdate.githubRepos = githubRepos.status === 'fulfilled' ? githubRepos.value : [];
-            }
-
-            updateCache(cacheUpdate);
+            updateCache({ connections, ...(githubRepos && { githubRepos }) });
         } catch (err) {
             console.error('[Auth] Failed to prefetch user data:', err);
         }

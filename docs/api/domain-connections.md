@@ -12,6 +12,6 @@ Generic **UserConnection** documents linking the workspace to databases and host
 | DELETE | `/api/connections/:id` | requireAuth | Delete |
 | GET | `/api/connections/hosting/:provider/env/:serviceId` | requireAuth | Env vars for a hosted service (encrypted tokens server-side) |
 | GET | `/api/connections/hosting/:provider/status` | requireAuth | Provider connection status |
-| POST | `/api/connections/hosting/:provider` | requireAuth | Save hosting OAuth/token payload |
-| GET | `/api/connections/vercel/status` | requireAuth | Legacy alias → Vercel |
-| POST | `/api/connections/vercel` | requireAuth | Legacy alias → Vercel |
+| POST | `/api/connections/hosting/:provider` | requireAuth | Check an API key with the provider, then save it (`token`, optional `alias`) |
+| GET | `/api/connections/hosting/:provider/logs/:serviceId?connectionId=` | requireAuth | Runtime log of a service |
+| GET | `/api/connections/hosting/:provider/deployments/:deploymentId/logs?connectionId=&serviceId=` | requireAuth | Build log of a deployment |

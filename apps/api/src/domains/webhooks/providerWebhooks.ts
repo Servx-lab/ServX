@@ -14,6 +14,7 @@ type SignatureCheck = (headers: Headers, rawBody: string, secret: string) => boo
 
 interface StoredConfig {
   token?: string;
+  edgeConfigId?: string;
   webhookId?: string;
   webhookSecret?: string;
 }
@@ -50,8 +51,10 @@ export const isSignedByVercel: SignatureCheck = (headers, rawBody, secret) =>
     crypto.createHmac('sha1', secret).update(rawBody).digest('hex')
   );
 
-function readConfig(row: { encrypted_config: string; iv?: string | null }): StoredConfig {
-  return JSON.parse(row.iv ? decrypt({ iv: row.iv, content: row.encrypted_config }) : row.encrypted_config);
+/** What is stored about a hosting account. */
+export function readVaultConfig(row: { encrypted_config: string; iv?: string | null }): StoredConfig {
+  const { apiKey, ...config } = JSON.parse(row.iv ? decrypt({ iv: row.iv, content: row.encrypted_config }) : row.encrypted_config);
+  return { ...config, token: config.token ?? apiKey };
 }
 
 /** The connection whose webhook secret signed this request, or null if none did. */
@@ -71,7 +74,7 @@ export async function findSigningConnection(
 
   for (const row of data || []) {
     try {
-      const { token = '', webhookSecret } = readConfig(row);
+      const { token = '', webhookSecret } = readVaultConfig(row);
       if (webhookSecret && isSigned(req.headers, rawBody, webhookSecret)) {
         return { id: row.id, user_id: row.user_id, token };
       }
@@ -125,7 +128,7 @@ export async function registerProviderWebhook(
 /** Best effort: the key may already be revoked at the provider. */
 export async function removeProviderWebhook(row: { encrypted_config: string; iv?: string | null; provider: string }): Promise<void> {
   try {
-    const { token, webhookId } = readConfig(row);
+    const { token, webhookId } = readVaultConfig(row);
     if (!webhookId) return;
     const base = row.provider === 'Vercel' ? 'https://api.vercel.com' : 'https://api.render.com';
     await axios.delete(`${base}/v1/webhooks/${encodeURIComponent(webhookId)}`, {
