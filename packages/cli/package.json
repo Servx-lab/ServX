@@ -15,7 +15,7 @@
   "author": "ServX Labs",
   "license": "MIT",
   "dependencies": {
-    "axios": "^1.16.1",
+    "axios": "^1.23.0",
     "ora": "^5.4.1"
   }
 }

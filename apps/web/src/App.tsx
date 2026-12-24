@@ -69,7 +69,7 @@ const App = () => (
   <MotionConfig reducedMotion="user">
     <ThemeProvider attribute="class" storageKey="servx-theme" defaultTheme="system" enableSystem disableTransitionOnChange>
     <TooltipProvider>
-      <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+      <BrowserRouter>
           <Toaster />
           <Sonner />
           <AuthProvider>
