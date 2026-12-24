@@ -1,4 +1,4 @@
-import { google } from 'googleapis';
+import { gmail as createGmail, auth as googleAuth } from 'googleapis/build/src/apis/gmail';
 
 const CLIENT_ID = process.env.GOOGLE_CLIENT_ID || process.env.VERCEL_CLIENT_ID;
 const CLIENT_SECRET = process.env.GOOGLE_CLIENT_SECRET || process.env.VERCEL_CLIENT_SECRET;
@@ -6,7 +6,7 @@ const REFRESH_TOKEN = process.env.GOOGLE_REFRESH_TOKEN || process.env.refresh_to
 const ACCESS_TOKEN = process.env.GOOGLE_ACCESS_TOKEN || process.env.access_token || process.env['access_token '];
 
 function getOAuth2Client() {
-  const oauth2Client = new google.auth.OAuth2(CLIENT_ID, CLIENT_SECRET);
+  const oauth2Client = new googleAuth.OAuth2(CLIENT_ID, CLIENT_SECRET);
   oauth2Client.setCredentials({
     refresh_token: REFRESH_TOKEN,
     access_token: ACCESS_TOKEN,
@@ -25,7 +25,7 @@ export async function sendServXAlertService(to: string, subject: string, htmlBod
 
   try {
     const auth = getOAuth2Client();
-    const gmail = google.gmail({ version: 'v1', auth });
+    const gmail = createGmail({ version: 'v1', auth });
 
     const raw = Buffer.from(
       [

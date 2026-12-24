@@ -15,16 +15,14 @@ jest.mock('../src/domains/gmail/model', () => ({
     updateOne: async (_q: unknown, update: Record<string, unknown>) => (stored = { ...stored, ...update }),
   },
 }));
-jest.mock('googleapis', () => ({
-  google: {
-    auth: {
-      OAuth2: class {
-        getToken = async () => ({ tokens: { refresh_token: 'refresh-secret' } });
-        setCredentials = (c: { refresh_token?: string }) => (credentials = c);
-      },
+jest.mock('googleapis/build/src/apis/gmail', () => ({
+  auth: {
+    OAuth2: class {
+      getToken = async () => ({ tokens: { refresh_token: 'refresh-secret' } });
+      setCredentials = (c: { refresh_token?: string }) => (credentials = c);
     },
-    gmail: () => ({ users: { messages: { list: async () => ({ data: { messages: [] } }) } } }),
   },
+  gmail: () => ({ users: { messages: { list: async () => ({ data: { messages: [] } }) } } }),
 }));
 
 import { connectGmail, getInboxMessages } from '../src/domains/gmail/service';

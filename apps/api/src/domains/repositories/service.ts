@@ -1,5 +1,5 @@
 import crypto from 'crypto';
-import { NotFoundError } from '@servx/errors';
+import { ConflictError, NotFoundError } from '@servx/errors';
 import { supabaseAdmin } from '../../utils/supabaseAdmin';
 import { encryptToken } from '../../utils/crypto';
 import { getGithubToken } from '../github/service';
@@ -41,7 +41,7 @@ export async function registerRepository(
 
   if (error) {
     if (error.code === '23505') {
-       throw new Error('This repository is already registered to your account.');
+       throw new ConflictError('This repository already has a maintenance switch.');
     }
     throw error;
   }

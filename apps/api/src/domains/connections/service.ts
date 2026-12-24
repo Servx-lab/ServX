@@ -15,7 +15,7 @@ import type {
 } from '@servx/types';
 import { NotFoundError, ValidationError } from '@servx/errors';
 import { supabaseAdmin } from '../../utils/supabaseAdmin';
-import { cacheGet, cacheSet, cacheDel } from '../../core/services/redisCache';
+import { cacheGet, cacheSet, cacheDel, cacheDelPattern } from '../../core/services/redisCache';
 import { encrypt, decrypt } from '@servx/crypto';
 import cloudinary from '../../config/cloudinary';
 import { registerProviderWebhook, removeProviderWebhook } from '../webhooks/providerWebhooks';
@@ -26,6 +26,9 @@ const HOSTING_CACHE_TTL = 300; // 5 minutes
 const AXIOS_TIMEOUT = 5000; // 5 seconds
 const hostingStatusKey = (uid: string, provider: string, connectionId?: string) => 
   connectionId ? `hosting:status:${uid}:${provider}:${connectionId}` : `hosting:status:${uid}:${provider}`;
+
+/** After an account is added, renamed or removed, or the old list would be shown for up to 5 minutes. */
+const clearHostingStatusCache = (uid: string) => cacheDelPattern(`hosting:status:${uid}:*`);
 
 // Deduplication Map to prevent "Cache Stampede"
 const pendingRequests = new Map<string, Promise<HostingStatusResponse>>();
@@ -107,6 +110,10 @@ export async function getUserConnections(ownerUid: string): Promise<ConnectionLi
     supabaseAdmin.from('hosting_vault').select('*').eq('user_id', ownerUid),
   ]);
 
+  // An unreadable vault is not an empty one
+  const readError = dbRes.error || hostingRes.error;
+  if (readError) throw readError;
+
   const dbConns: ConnectionListItem[] = (dbRes.data || []).map(d => ({
     _id: d.id,
     name: d.name,
@@ -149,6 +156,7 @@ export async function updateConnectionAlias(id: string, ownerUid: string, alias:
     throw new Error('Failed to update alias');
   }
   if (!renamed?.length) throw new NotFoundError('Connection not found.');
+  await clearHostingStatusCache(ownerUid);
 }
 
 export async function deleteConnection(id: string, ownerUid: string): Promise<void> {
@@ -162,6 +170,7 @@ export async function deleteConnection(id: string, ownerUid: string): Promise<vo
     throw dbError || hostingError || new NotFoundError('Connection not found or already deleted');
   }
 
+  if (hostingRows?.length) await clearHostingStatusCache(ownerUid);
   await Promise.all((hostingRows || []).map(removeProviderWebhook));
 
   // Attempt to delete any associated avatar from Cloudinary
@@ -229,6 +238,7 @@ export async function uploadAvatar(
           return reject(new Error('Failed to update avatar in database'));
         }
 
+        await clearHostingStatusCache(ownerUid);
         resolve({ avatarUrl });
       }
     );
@@ -253,7 +263,7 @@ export async function getHostingProviderAccountsList(
     .eq('provider', providerInfo.dbName)
     .order('created_at', { ascending: false });
 
-  if (error || !connections) return [];
+  if (error) throw error;
   
   return connections.map(c => ({
     connectionId: c.id,
@@ -336,7 +346,8 @@ async function performHostingStatusFetch(
 
   const { data: connections, error } = await query.order('created_at', { ascending: false });
 
-  if (!connections || connections.length === 0 || error) {
+  if (error) throw error;
+  if (!connections || connections.length === 0) {
     return { connected: false };
   }
 
@@ -616,6 +627,8 @@ export async function saveHostingToken(
 
   if (dbError || !connData) throw dbError || new Error('Failed to insert hosting connection');
 
+  await clearHostingStatusCache(ownerUid);
+
   // Populating cache immediately in the background so the UI is instant
   getHostingProviderStatus(ownerUid, providerKey).catch(e => {
     console.error('[Hosting] Immediate cache population failed:', e.message);
@@ -669,6 +682,7 @@ export async function deleteHostingToken(
     throw error;
   }
 
+  await clearHostingStatusCache(ownerUid);
   await Promise.all((removed || []).map(removeProviderWebhook));
 }
 
@@ -1064,7 +1078,8 @@ async function fetchRenderServiceEnvVars(token: string, serviceId: string): Prom
 export async function getHostingEnvironmentVariables(
   ownerUid: string,
   providerKey: string,
-  serviceId: string
+  serviceId: string,
+  connectionId?: string
 ): Promise<HostingEnvVariable[]> {
   const pk = providerKey.toLowerCase();
   if (pk !== 'vercel' && pk !== 'render') {
@@ -1075,7 +1090,7 @@ export async function getHostingEnvironmentVariables(
     throw new ValidationError('Service or project ID is required.');
   }
 
-  const creds = await getHostingCredentials(ownerUid, pk as 'vercel' | 'render');
+  const creds = await getHostingCredentials(ownerUid, pk as 'vercel' | 'render', connectionId);
   const token = creds?.token || (creds as any)?.apiKey;
 
   if (!token) {

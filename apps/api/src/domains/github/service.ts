@@ -245,14 +245,21 @@ export async function fetchRepoDetails(token: string, owner: string, repo: strin
       }))
     : [];
 
+  // A deployment carries no result of its own: GitHub keeps that in its list of statuses, newest first
   const deployments = deploymentsResult.status === 'fulfilled'
-    ? deploymentsResult.value.data.map((d: any) => ({
-        id: d.id,
-        environment: d.environment,
-        state: d.state,
-        created_at: d.created_at,
-        creator: d.creator?.login,
-        url: d.url
+    ? await Promise.all(deploymentsResult.value.data.map(async (d: any) => {
+        const latest = await axios
+          .get(`${d.url}/statuses?per_page=1`, { headers })
+          .then((res) => res.data[0], () => undefined);
+        return {
+          id: d.id,
+          environment: d.environment,
+          state: latest?.state,
+          created_at: d.created_at,
+          creator: d.creator?.login,
+          creator_avatar: d.creator?.avatar_url,
+          url: latest?.environment_url || latest?.log_url || `${repoResponse.data.html_url}/deployments`,
+        };
       }))
     : [];
 

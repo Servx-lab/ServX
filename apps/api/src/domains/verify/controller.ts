@@ -128,16 +128,18 @@ export async function verifyStream(
     const timer = setTimeout(async () => {
       try {
         if (repo.verification_status === 'ENV_OK') {
-          await supabaseAdmin
+          const { error: updateError } = await supabaseAdmin
             .from('servx_repositories')
             .update({ verification_status: 'VERIFIED' })
             .eq('servx_pin', pin);
-            
+          if (updateError) throw updateError;
+
           broadcastStatusChange(pin, 'VERIFIED');
         }
         res.write(`data: ${JSON.stringify({ status: 'VERIFIED' })}\n\n`);
         res.end();
-      } catch (e) {
+      } catch (e: any) {
+        console.error('[Verify] Could not save the result:', e.message);
         res.end();
       }
     }, 3000);

@@ -351,7 +351,8 @@ export function computeExposureScore(findings: Finding[]): ExposureScore {
     if (f.severity === 'INFO') continue;
     const weight = SEVERITY_WEIGHT[f.severity];
     totalPenalty += weight;
-    breakdown[f.category] = Math.max(0, breakdown[f.category] - weight);
+    // The scanner service can store categories this score has no bar for
+    if (f.category in breakdown) breakdown[f.category] = Math.max(0, breakdown[f.category] - weight);
   }
 
   const score = Math.max(0, Math.min(100, 100 - totalPenalty));

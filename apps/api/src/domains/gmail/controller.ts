@@ -1,6 +1,6 @@
 import type { Request, Response, NextFunction } from 'express';
 
-import { AuthError, ValidationError } from '@servx/errors';
+import { AppError, AuthError, ValidationError } from '@servx/errors';
 import { FRONTEND_URL } from '@servx/config';
 
 import * as gmailService from './service';
@@ -85,7 +85,13 @@ export async function getInbox(
       return;
     }
 
-    if ((err as any)?.code === 401) {
+    // e.g. the Gmail API is switched off in the Google Cloud project
+    if (Number((err as any)?.code) === 403) {
+      next(new AppError(`Google refused access to this inbox: ${message}`, 502, 'GMAIL_REFUSED'));
+      return;
+    }
+
+    if (Number((err as any)?.code) === 401) {
       await gmailService.disconnectGmail(req.user.uid);
       next(new AuthError('Gmail authentication expired. Please reconnect.'));
       return;

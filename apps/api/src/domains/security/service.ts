@@ -1,3 +1,5 @@
+import { NotFoundError } from '@servx/errors';
+
 import { supabaseAdmin } from '../../utils/supabaseAdmin';
 
 export interface ProjectGroup {
@@ -22,7 +24,7 @@ export async function getUserProjectGroups(userId: string): Promise<ProjectGroup
 
   if (error) {
     console.error('[GroupsService] Failed to fetch groups:', error.message);
-    return [];
+    throw error;
   }
 
   return data || [];
@@ -35,6 +37,17 @@ export async function saveProjectGroup(
   userId: string,
   group: Partial<ProjectGroup>
 ): Promise<ProjectGroup | null> {
+  if (group.id) {
+    // The upsert matches on id alone, so without this a known id would take over someone else's group
+    const { data: existing, error: readError } = await supabaseAdmin
+      .from('project_groups')
+      .select('user_id')
+      .eq('id', group.id)
+      .maybeSingle();
+    if (readError) throw readError;
+    if (existing && existing.user_id !== userId) throw new NotFoundError('Group not found.');
+  }
+
   const { data, error } = await supabaseAdmin
     .from('project_groups')
     .upsert({

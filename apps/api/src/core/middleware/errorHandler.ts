@@ -15,6 +15,16 @@ const errorHandler = async (
     return;
   }
 
+  // Bad input that express itself refused (broken JSON, a too large upload, a foreign origin) is not an incident
+  // `expose` marks http errors raised for this request; a GitHub or Google error also has a status, but not that
+  const refused = err as { status?: number; expose?: boolean; name?: string; code?: string; message?: string };
+  if (refused?.name === 'MulterError' || refused?.expose) {
+    const status = refused.name === 'MulterError' ? 400 : refused.status || 400;
+    const message = refused.code === 'LIMIT_FILE_SIZE' || status === 413 ? 'This upload is too large.' : 'The request could not be read.';
+    res.status(status).json({ error: 'BAD_REQUEST', message: status === 403 ? refused.message : message });
+    return;
+  }
+
   // Non-operational error: run Auto-Medic analysis pipeline, then fall back to 500
   console.error('[errorHandler] Unhandled error:', err);
 

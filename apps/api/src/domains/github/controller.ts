@@ -1,4 +1,4 @@
-import { AuthError, ValidationError } from '@servx/errors';
+import { AuthError, NotFoundError, ValidationError } from '@servx/errors';
 
 import {
   fetchRepoDetails,
@@ -81,6 +81,12 @@ async function handleGithubRequest<T>(
     }
     if (error?.response?.status === 401 || error?.status === 401) {
       throw new AuthError('GitHub authentication failed: Token is invalid or expired.');
+    }
+    // GitHub's own refusals are answers, not faults of ServX
+    const status = error?.response?.status ?? error?.status;
+    if (status === 404) throw new NotFoundError('GitHub could not find this, or your account cannot see it.');
+    if (status === 403 || status === 429) {
+      throw new ForbiddenError(`GitHub refused this request: ${error?.response?.data?.message || error.message}`);
     }
     throw error;
   }

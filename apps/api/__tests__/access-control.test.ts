@@ -230,13 +230,14 @@ describe('deploy webhooks', () => {
   });
 
   it('keeps the secret the provider issues', async () => {
+    process.env.API_BASE_URL = 'https://api.test';
     jest.spyOn(axios, 'get').mockResolvedValue({ data: [{ owner: { id: 'tea-1' } }] });
     const post = jest.spyOn(axios, 'post').mockResolvedValue({ data: { id: 'whk-1', secret: 'issued' } });
 
     for (const provider of ['render', 'vercel']) {
       expect(await registerProviderWebhook(provider, 'key')).toEqual({ webhookId: 'whk-1', webhookSecret: 'issued' });
     }
-    expect(post.mock.calls[0][1]).toMatchObject({ ownerId: 'tea-1', enabled: true, eventFilter: ['deploy_ended'] });
+    expect(post.mock.calls[0][1]).toMatchObject({ ownerId: 'tea-1', url: 'https://api.test/api/webhooks/render/deploy', enabled: true, eventFilter: ['deploy_ended'] });
     expect(post.mock.calls[1][1]).toMatchObject({ events: ['deployment.error'] });
   });
 });

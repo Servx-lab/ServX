@@ -4,6 +4,7 @@ import type { Request } from 'express';
 
 import { decrypt } from '@servx/crypto';
 import { supabaseAdmin } from '../../utils/supabaseAdmin';
+import { publicApiUrl } from '../../utils/publicUrl';
 
 const TIMEOUT_MS = 5000;
 const MAX_AGE_S = 5 * 60;
@@ -86,7 +87,9 @@ export async function registerProviderWebhook(
   providerKey: string,
   token: string
 ): Promise<Pick<StoredConfig, 'webhookId' | 'webhookSecret'>> {
-  const baseUrl = process.env.API_BASE_URL || 'https://api.servx.dev';
+  const baseUrl = publicApiUrl();
+  // Without a public address there is nowhere to deliver to; the incident poller still finds failures
+  if (!baseUrl) return {};
   const options = { headers: { Authorization: `Bearer ${token}` }, timeout: TIMEOUT_MS };
 
   if (providerKey === 'vercel') {

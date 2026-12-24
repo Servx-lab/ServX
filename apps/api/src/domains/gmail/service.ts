@@ -1,10 +1,12 @@
 import { randomUUID } from 'crypto';
-import { google } from 'googleapis';
+// The Gmail client alone: the full googleapis package takes half of the server's start-up time
+import { gmail as createGmail, auth as googleAuth } from 'googleapis/build/src/apis/gmail';
 import { decrypt, encrypt } from '@servx/crypto';
 import { AppError } from '@servx/errors';
 
 import UserConnection from './model';
 import type { EmailMessage } from './types';
+import { publicApiUrl } from '../../utils/publicUrl';
 
 
 function getOAuth2Client() {
@@ -12,7 +14,9 @@ function getOAuth2Client() {
   const clientSecret = process.env.GOOGLE_CLIENT_SECRET || process.env.VERCEL_CLIENT_SECRET;
   // A typed error skips Auto-Medic: missing Google keys are a server setup gap, not an incident
   if (!clientId || !clientSecret) throw new AppError('Gmail is not set up on this server yet.', 503, 'NOT_CONFIGURED');
-  return new google.auth.OAuth2(clientId, clientSecret, process.env.GOOGLE_REDIRECT_URI);
+  const apiUrl = publicApiUrl();
+  const redirectUri = process.env.GOOGLE_REDIRECT_URI || (apiUrl ? `${apiUrl}/api/auth/google/callback` : undefined);
+  return new googleAuth.OAuth2(clientId, clientSecret, redirectUri);
 }
 
 export function getAuthUrl(): string {
@@ -64,7 +68,7 @@ export async function getInboxMessages(uid: string): Promise<EmailMessage[]> {
   const oauth2Client = getOAuth2Client();
   oauth2Client.setCredentials({ refresh_token: refreshToken });
 
-  const gmail = google.gmail({ version: 'v1', auth: oauth2Client });
+  const gmail = createGmail({ version: 'v1', auth: oauth2Client });
   const response = await gmail.users.messages.list({
     userId: 'me',
     maxResults: 10,

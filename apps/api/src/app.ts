@@ -61,7 +61,7 @@ export function createApp(): Express {
 
       if (!isAllowed && process.env.NODE_ENV === 'production') {
         console.warn(`[CORS] Blocked request from unauthorized origin: ${origin}`);
-        callback(new Error('The CORS policy for this site does not allow access from the specified Origin.'));
+        callback(Object.assign(new Error('This site may not use the ServX API.'), { status: 403, expose: true }));
         return;
       }
 
@@ -87,8 +87,13 @@ export function createApp(): Express {
     next();
   });
 
+  // The website calls this as soon as it opens, so a sleeping server is awake by the time someone signs in
+  app.get('/api/health', (_req, res) => {
+    res.json({ ok: true });
+  });
+
   registerApiRoutes(app);
-  
+
   const isProduction = process.env.NODE_ENV?.toLowerCase().trim() === 'production';
   const serveFrontend = isProduction || process.env.SERVE_FRONTEND === 'true';
 

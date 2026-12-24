@@ -219,7 +219,12 @@ export async function getHostingEnvForService(
   try {
     const providerKey = getSingleParam(req.params.provider as string | string[] | undefined).toLowerCase();
     const serviceId = getSingleParam(req.params.serviceId as string | string[] | undefined);
-    const variables = await svc.getHostingEnvironmentVariables(req.user.uid, providerKey, serviceId);
+    const connectionId = getSingleParam(req.query.connectionId as string | string[] | undefined);
+    // These are secrets: sharing an account with a teammate shares its services and logs, not its keys
+    if (connectionId && (await resolveConnectionOwner(req.user.uid, connectionId, 'hosting')) !== req.user.uid) {
+      throw new ForbiddenError('Only the owner of this account can see its environment variables.');
+    }
+    const variables = await svc.getHostingEnvironmentVariables(req.user.uid, providerKey, serviceId, connectionId);
     res.json({ variables });
   } catch (err) {
     next(err);
