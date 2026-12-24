@@ -27,7 +27,7 @@ function Page() {
   const stage = useStage();
   const root = useRef<HTMLDivElement>(null);
   const beam = useRef<HTMLDivElement>(null);
-  const lastY = useRef(0);
+  const beamed = useRef(false);
   const reduced = useReducedMotion();
   const opening = useOpening(stage);
   useMagnet();
@@ -52,18 +52,17 @@ function Page() {
     return () => seen.disconnect();
   }, [stage]);
 
-  // A bar of light crosses the window, the way the visitor is scrolling, each time a section takes over
+  // A bar of light crosses the window once, as the visitor leaves the hero for the first time
   useEffect(() => {
-    const down = window.scrollY >= lastY.current;
-    lastY.current = window.scrollY;
-    if (!section || section === "home" || reduced) return;
+    if (!section || section === "home" || reduced || beamed.current) return;
+    beamed.current = true;
     const path = [
       { transform: "translateY(-30vh)", opacity: 0 },
       { opacity: 1, offset: 0.25 },
       { opacity: 1, offset: 0.7 },
       { transform: "translateY(110vh)", opacity: 0 },
     ];
-    beam.current?.animate(path, { duration: 950, easing: "cubic-bezier(0.5, 0, 0.3, 1)", direction: down ? "reverse" : "normal" });
+    beam.current?.animate(path, { duration: 950, easing: "cubic-bezier(0.5, 0, 0.3, 1)", direction: "reverse" });
   }, [section, reduced]);
 
   const onLockdown = useCallback((on: boolean) => setLockdown(on), []);

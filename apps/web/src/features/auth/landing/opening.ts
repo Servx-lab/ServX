@@ -1,27 +1,26 @@
 import { useEffect, useState } from "react";
 import type { StageEngine } from "./stage/engine";
 
-const SEEN = "servx-opening";
 const NIGHT = "#000000";
+/** How long a device gets to start it, in ms, before it gets the page instead */
+const PATIENCE = 4000;
 
-/** Once per tab, only from the top of the page, and never for people who asked for less motion */
+// Every load of the page plays it, but coming back from another page of the app does not
+let played = false;
+
+/** Only from the top of the page, and never for people who asked for less motion */
 function wanted() {
-  try {
-    return (
-      !sessionStorage.getItem(SEEN) &&
-      !window.location.hash &&
-      window.scrollY < 40 &&
-      !document.hidden &&
-      !window.matchMedia("(prefers-reduced-motion: reduce)").matches
-    );
-  } catch {
-    return false;
-  }
+  return (
+    !played &&
+    !window.location.hash &&
+    window.scrollY < 40 &&
+    !window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  );
 }
 
 /**
  * Plays "ServX" turning into the server rack. True while the page's own words should wait.
- * Any scroll, press or key brings them in at once and hurries the letters along.
+ * Leaving the top of the page, a press or a key brings them in at once and hurries the letters along.
  */
 export function useOpening(stage: StageEngine) {
   const [playing, setPlaying] = useState(wanted);
@@ -39,20 +38,30 @@ export function useOpening(stage: StageEngine) {
       stage.hurryOpening();
       done();
     };
-    stage.playOpening(() => {
-      try {
-        sessionStorage.setItem(SEEN, "1");
-      } catch {
-        // Private windows can refuse storage: it just plays again next time
-      }
-    }, done);
-    const events = ["wheel", "touchmove", "scroll", "pointerdown", "keydown"] as const;
-    events.forEach((type) => window.addEventListener(type, skip, { passive: true }));
-    // A device too slow to have started by now gets the page instead
-    const late = setTimeout(() => stage.dropOpening() && done(), 2500);
+    stage.playOpening(() => (played = true), done);
+    // A refresh starts at the top: the browser putting back the old position would skip the opening
+    const restoring = window.history.scrollRestoration;
+    window.history.scrollRestoration = "manual";
+    const moved = () => window.scrollY > 40 && skip();
+    window.addEventListener("scroll", moved, { passive: true });
+    window.addEventListener("pointerdown", skip, { passive: true });
+    window.addEventListener("keydown", skip);
+
+    // A tab opened in the background waits until it is looked at
+    let late = 0;
+    const wait = () => {
+      window.clearTimeout(late);
+      if (!document.hidden) late = window.setTimeout(() => stage.dropOpening() && done(), PATIENCE);
+    };
+    wait();
+    document.addEventListener("visibilitychange", wait);
     return () => {
-      clearTimeout(late);
-      events.forEach((type) => window.removeEventListener(type, skip));
+      window.history.scrollRestoration = restoring;
+      window.clearTimeout(late);
+      document.removeEventListener("visibilitychange", wait);
+      window.removeEventListener("scroll", moved);
+      window.removeEventListener("pointerdown", skip);
+      window.removeEventListener("keydown", skip);
     };
   }, [playing, stage]);
 

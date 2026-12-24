@@ -108,7 +108,7 @@ No two neighbouring sections share a layout, which keeps a long page from feelin
 | Demo panels make their entrance | Their section arrives; scroll position in small windows | One per section, listed below, 1.1 s |
 | Models arrive | Coming into view | One way per model, listed below |
 | A section sinks away | Its end passes 62% of the window | Tips back 16°, shrinks to 80% and fades |
-| A bar of light crosses the window | A new section reaches the middle | 0.95 s, in the direction of the scroll |
+| A bar of light crosses the window | Leaving the hero for the first time, once per load | 0.95 s, upwards |
 | Models follow the mouse | Mouse only | Up to 0.2 radians |
 | Panel is knocked | Something breaks | 460 ms |
 | Page turns red | Lockdown | 0.25 s in, 0.7 s out, glow pulses every 1.2 s |
