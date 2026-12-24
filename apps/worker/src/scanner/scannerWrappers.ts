@@ -1,6 +1,7 @@
 import fs from 'fs/promises';
 import path from 'path';
 import os from 'os';
+import crypto from 'crypto';
 import { spawn } from 'child_process';
 import type { ScanArtifact, ScannerRunResult } from './scannerRunner.js';
 
@@ -46,7 +47,8 @@ async function saveArtifact(jobDir: string, fileName: string, content: string): 
 }
 
 function makeFindingId(prefix: string, identifier: string): string {
-  return `${prefix}-${identifier}`.replace(/[^a-zA-Z0-9-_]/g, '_').substring(0, 100);
+  const digest = crypto.createHash('sha256').update(identifier).digest('hex').slice(0, 24);
+  return `${prefix}-${digest}`;
 }
 
 export async function parseGitleaksFindings(repoId: string, result: ScannerRunResult): Promise<AttackPathFinding[]> {
@@ -56,13 +58,14 @@ export async function parseGitleaksFindings(repoId: string, result: ScannerRunRe
     const parsed = JSON.parse(raw);
     const findings = Array.isArray(parsed) ? parsed : [];
     return findings.map((item: any) => ({
-      id: makeFindingId('gitleaks', item.RuleID || item.StartLine || item.commit || 'unknown'),
-      severity: (item.Severity === 'high' || item.Severity === 'critical' ? 'critical' : item.Severity === 'medium' ? 'medium' : 'low') as 'critical' | 'medium' | 'low',
+      id: makeFindingId('gitleaks', [repoId, item.Fingerprint, item.RuleID, item.File || item.file || item.Path, item.StartLine, item.EndLine].filter(Boolean).join(':') || 'unknown'),
+      // Gitleaks reports no severity, and any exposed credential needs action
+      severity: 'critical',
       title: `Secret detected: ${item.RuleID || 'unknown rule'}`,
       detail: item.Description || item.Message || 'Potential secret detected in repository',
       file: item.File || item.file || item.Path,
       source: 'secret_scan',
-      metadata: { ruleId: item.RuleID, startLine: item.StartLine, endLine: item.EndLine, fingerprint: item.Fingerprint },
+      metadata: { ruleId: item.RuleID, startLine: item.StartLine, endLine: item.EndLine, fingerprintHash: item.Fingerprint ? makeFindingId('fingerprint', String(item.Fingerprint)) : undefined },
     }));
   } catch {
     return [];
@@ -76,7 +79,7 @@ export async function parseSemgrepFindings(repoId: string, result: ScannerRunRes
     const parsed = JSON.parse(raw);
     const findings = Array.isArray(parsed?.results) ? parsed.results : [];
     return findings.map((item: any) => ({
-      id: makeFindingId('semgrep', item.check_id || item.ruleId || item.fingerprint || 'unknown'),
+      id: makeFindingId('semgrep', [repoId, item.fingerprint, item.check_id || item.ruleId, item.path, item.start?.line, item.end?.line].filter(Boolean).join(':') || 'unknown'),
       severity: (item.extra?.severity === 'CRITICAL' || item.extra?.severity === 'ERROR' ? 'critical' :
         item.extra?.severity === 'WARNING' ? 'medium' : 'low') as 'critical' | 'medium' | 'low',
       title: item.extra?.message || item.check_id || 'Semgrep finding',
@@ -116,14 +119,29 @@ export async function parseTrivyFindings(repoId: string, result: ScannerRunResul
       if (Array.isArray(item?.Misconfigurations)) {
         for (const misconf of item.Misconfigurations) {
           findings.push({
-            id: makeFindingId('trivy', misconf.RuleID || 'unknown'),
+            id: makeFindingId('trivy', [repoId, item.Target, misconf.ID || misconf.RuleID, misconf.CauseMetadata?.StartLine].filter(Boolean).join(':') || 'unknown'),
             severity: (misconf.Severity === 'CRITICAL' || misconf.Severity === 'HIGH' ? 'critical' :
               misconf.Severity === 'MEDIUM' ? 'medium' : 'low') as 'critical' | 'medium' | 'low',
-            title: misconf.Title || misconf.RuleID || 'IaC misconfiguration',
+            title: misconf.Title || misconf.ID || misconf.RuleID || 'IaC misconfiguration',
             detail: misconf.Description || 'Infrastructure as Code issue detected',
             file: item.Target,
             source: 'iac_scan',
-            metadata: { ruleId: misconf.RuleID, category: misconf.Category },
+            metadata: { ruleId: misconf.ID || misconf.RuleID, category: misconf.Category },
+          });
+        }
+      }
+      if (Array.isArray(item?.Secrets)) {
+        for (const secret of item.Secrets) {
+          findings.push({
+            id: makeFindingId('trivy-secret', [repoId, item.Target, secret.RuleID, secret.StartLine, secret.EndLine].filter(Boolean).join(':') || 'unknown'),
+            severity: (secret.Severity === 'CRITICAL' || secret.Severity === 'HIGH' ? 'critical' :
+              secret.Severity === 'MEDIUM' ? 'medium' : 'low') as 'critical' | 'medium' | 'low',
+            title: secret.Title || secret.RuleID || 'Potential secret detected',
+            detail: secret.Description || 'Trivy detected a potential secret. Review the source and rotate the credential if it is valid.',
+            file: item.Target,
+            source: 'secret_scan',
+            // Deliberately omit Match, Code, and any other matched source value.
+            metadata: { ruleId: secret.RuleID, startLine: secret.StartLine, endLine: secret.EndLine, category: secret.Category },
           });
         }
       }
@@ -239,9 +257,9 @@ export async function runGitleaks(params: {
   const { repoDir, jobDir, timeoutMs = 10 * 60 * 1000 } = params;
 
   const artifactPath = path.join(jobDir, 'gitleaks-report.json');
-  const args = ['detect', '--source', repoDir, '--report-path', artifactPath, '--report-format', 'json', '--no-git', '--redact'];
+  const args = ['detect', '--source', '.', '--report-path', artifactPath, '--report-format', 'json', '--no-git', '--redact'];
 
-  const result = await spawnScanner('gitleaks', args, jobDir, timeoutMs, artifactPath);
+  const result = await spawnScanner('gitleaks', args, repoDir, timeoutMs, artifactPath);
   if (result.status === 'skipped') return result;
 
   let findingsCount = 0;
@@ -277,7 +295,7 @@ export async function runTrivy(params: {
       const raw = await fs.readFile(result.artifacts[0].path, 'utf8');
       const parsed = JSON.parse(raw);
       const results = parsed?.Results || parsed?.results || [];
-      findingsCount = results.reduce((acc: number, item: any) => acc + (Array.isArray(item?.Vulnerabilities) ? item.Vulnerabilities.length : 0), 0);
+      findingsCount = results.reduce((acc: number, item: any) => acc + (item?.Vulnerabilities?.length || 0) + (item?.Misconfigurations?.length || 0) + (item?.Secrets?.length || 0), 0);
     } catch {
       findingsCount = 0;
     }
@@ -294,9 +312,18 @@ export async function runSemgrep(params: {
   const { repoDir, jobDir, timeoutMs = 15 * 60 * 1000 } = params;
 
   const artifactPath = path.join(jobDir, 'semgrep-report.json');
-  const args = ['scan', '--json', '--output', artifactPath, '--quiet', '--no-ansi', repoDir];
+  // `--no-ansi` is not accepted by older supported Semgrep releases. Keep
+  // Semgrep's own state inside the throwaway job workspace rather than its
+  // user home, which is often read-only in containers and sandboxes.
+  const args = ['scan', '--json', '--output', artifactPath, '--quiet', '--metrics=off', '--config', 'p/default', '.'];
+  const semgrepEnv = {
+    SEMGREP_SEND_METRICS: 'off',
+    SEMGREP_SETTINGS_FILE: path.join(jobDir, 'semgrep-settings.yml'),
+    SEMGREP_LOG_FILE: path.join(jobDir, 'semgrep.log'),
+    SEMGREP_VERSION_CACHE_PATH: path.join(jobDir, 'semgrep-version-cache.json'),
+  };
 
-  const result = await spawnScanner('semgrep', args, jobDir, timeoutMs, artifactPath);
+  const result = await spawnScanner('semgrep', args, repoDir, timeoutMs, artifactPath, semgrepEnv);
   if (result.status === 'skipped') return result;
 
   let findingsCount = 0;
@@ -321,7 +348,7 @@ export async function runSyft(params: {
   const { target, jobDir, timeoutMs = 10 * 60 * 1000 } = params;
 
   const artifactPath = path.join(jobDir, 'syft-sbom.json');
-  const args = ['scan', target, '-o', `json:${artifactPath}`];
+  const args = ['scan', target, '-o', `json=${artifactPath}`];
 
   const result = await spawnScanner('syft', args, jobDir, timeoutMs, artifactPath);
   if (result.status === 'skipped') return result;
@@ -331,9 +358,9 @@ export async function runSyft(params: {
     try {
       const raw = await fs.readFile(result.artifacts[0].path, 'utf8');
       const parsed = JSON.parse(raw);
-      findingsCount = Array.isArray(parsed?.artifacts) ? parsed.artifacts.length : 1;
+      findingsCount = Array.isArray(parsed?.artifacts) ? parsed.artifacts.length : 0;
     } catch {
-      findingsCount = 1;
+      findingsCount = 0;
     }
   }
 
@@ -367,12 +394,29 @@ export async function runCloudSploit(params: {
   return { ...result, findingsCount };
 }
 
+/** Exit codes that mean the scan finished. Gitleaks exits 1 when it finds a secret; for the others 1 is an error. */
+const FINISHED_EXIT_CODES: Record<string, number[]> = { gitleaks: [0, 1], node: [0, 1] };
+
+/** Returns why the report cannot be trusted, or undefined. An unreadable report must never pass as "no findings". */
+async function reportProblem(command: string, artifactPath: string): Promise<string | undefined> {
+  try {
+    const raw = await fs.readFile(artifactPath, 'utf8');
+    // Nuclei writes one JSON object per line, and nothing when it finds nothing
+    if (command !== 'nuclei') JSON.parse(raw);
+    return undefined;
+  } catch (error: any) {
+    if (command === 'nuclei' && error?.code === 'ENOENT') return undefined;
+    return error?.code === 'ENOENT' ? `${command} did not write a report.` : `${command} wrote an unreadable report.`;
+  }
+}
+
 async function spawnScanner(
   command: string,
   args: string[],
   cwd: string,
   timeoutMs: number,
-  artifactPath: string
+  artifactPath: string,
+  extraEnv: Record<string, string> = {}
 ): Promise<ScannerRunResult> {
   try {
     const which = await new Promise<string>((resolve, reject) => {
@@ -402,11 +446,14 @@ async function spawnScanner(
     };
   }
 
+  // A report left by an earlier attempt must not pass as this run's result
+  await fs.rm(artifactPath, { force: true });
+
   return new Promise((resolve) => {
     const child = spawn(command, args, {
       cwd,
       stdio: ['ignore', 'pipe', 'pipe'],
-      env: { ...process.env },
+      env: { ...process.env, ...extraEnv },
     });
 
     let stdout = '';
@@ -457,16 +504,23 @@ async function spawnScanner(
       finished = true;
       clearTimeout(timer);
 
-      if (artifactPath) {
-        await fs.writeFile(artifactPath, Buffer.from(stdout || '', 'utf8')).catch(() => {});
+      // Scanners write their own report. Use stdout only when they did not, and never overwrite it.
+      if (stdout.trim()) {
+        await fs.writeFile(artifactPath, stdout, { encoding: 'utf8', flag: 'wx' }).catch(() => {});
       }
+
+      const exitedOk = (FINISHED_EXIT_CODES[command] || [0]).includes(code ?? -1);
+      const error = exitedOk
+        ? await reportProblem(command, artifactPath)
+        : stderr.trim().slice(-2_000) || `exit code ${code}`;
+      const size = await fs.stat(artifactPath).then((stat) => stat.size).catch(() => undefined);
 
       resolve({
         tool: command,
-        status: code === 0 || code === 1 ? 'ran' : 'failed',
+        status: error ? 'failed' : 'ran',
         findingsCount: 0,
-        artifacts: artifactPath ? [{ tool: command, kind: 'report', path: artifactPath, sizeBytes: Buffer.byteLength(stdout || '', 'utf8') }] : [],
-        error: code === 0 || code === 1 ? undefined : stderr || `exit code ${code}`,
+        artifacts: size === undefined ? [] : [{ tool: command, kind: 'report', path: artifactPath, sizeBytes: size }],
+        error,
         rawExitCode: code ?? undefined,
       });
     });

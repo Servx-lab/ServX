@@ -51,12 +51,6 @@
   text-wrap: balance;
 }
 
-/* The page's own words wait for the opening, and let a press through to skip it */
-.landing-late { transition: opacity 0.7s cubic-bezier(0.16, 1, 0.3, 1), transform 0.9s cubic-bezier(0.16, 1, 0.3, 1); }
-.landing[data-opening="true"] .landing-late { opacity: 0; }
-.landing[data-opening="true"] header.landing-late { transform: translateY(-14px); }
-.landing[data-opening="true"] :is(a, button) { pointer-events: none; }
-
 /* The dock is outlined in white on dark ground only, where it would otherwise disappear */
 .landing-dock { border-color: transparent; transition: width 0.3s ease-out, border-color 0.7s; }
 .landing:is([data-tone="night"], [data-alarm="true"]) .landing-dock { border-color: #fff; }

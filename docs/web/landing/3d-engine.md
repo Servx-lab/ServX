@@ -7,7 +7,6 @@
 | `models.ts` | 810 | Builds all twelve models from code |
 | `shaders.ts` | 244 | GLSL for the models, their shadows and the floor |
 | `engine.ts` | 700 | Set-up, animation, placement on the page and drawing |
-| `word.ts`, `word-outline.ts` | 99 | The name in the [opening](./opening.md) |
 | `Stage.tsx` | 61 | React bindings: `<Stage>`, `<StageSlot>` and `useStage()` |
 
 The models themselves are described in [3d-models.md](./3d-models.md).
@@ -123,7 +122,6 @@ Each vertex carries the centre of its piece and a random number for that piece.
 | `aPiece` | 4 floats | Centre of the piece, random value |
 | `aColor` | 4 bytes | Colour, and how much the piece belongs to the fault |
 | `aMisc` | 4 bytes | Group, light, metal, act (roll or flame) |
-| `aGoal` | 4 floats | Opening only: the point's place in the server its letter becomes |
 
 That is 48 bytes a vertex. From the random value the shader derives a direction, a distance and a spin axis, then moves every vertex of the piece together. Nothing is uploaded again when a model breaks: only a few uniforms change.
 

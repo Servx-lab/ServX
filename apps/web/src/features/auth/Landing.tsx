@@ -8,7 +8,6 @@ import { Closing } from "./landing/Closing";
 import { Dock } from "./landing/Dock";
 import { Hero } from "./landing/Hero";
 import { useMagnet } from "./landing/magnet";
-import { useOpening } from "./landing/opening";
 import { Steps } from "./landing/Steps";
 import {
   AttackPathScene,
@@ -24,10 +23,10 @@ import { Stage, useStage } from "./landing/stage/Stage";
 import "./landing/landing.css";
 
 /** Kept apart from the page's own state, so a change of section does not draw every section again */
-const Story = memo(function Story({ opening, onLockdown }: { opening: boolean; onLockdown: (on: boolean) => void }) {
+const Story = memo(function Story({ onLockdown }: { onLockdown: (on: boolean) => void }) {
   return (
     <main className="relative z-10 overflow-x-clip">
-      <Hero waiting={opening} />
+      <Hero />
       <AutoMedicScene />
       <DatabaseScene />
       <HostingScene />
@@ -51,7 +50,6 @@ function Page() {
   const beam = useRef<HTMLDivElement>(null);
   const beamed = useRef(false);
   const reduced = useReducedMotion();
-  const opening = useOpening(stage);
   useMagnet();
   const [lockdown, setLockdown] = useState(false);
   const [section, setSection] = useState("");
@@ -93,7 +91,6 @@ function Page() {
     <div
       ref={root}
       data-tone="night"
-      data-opening={opening}
       data-alarm={lockdown && section === "global-ops"}
       className="landing min-h-screen font-sans antialiased"
     >
@@ -106,7 +103,7 @@ function Page() {
       >
         Skip to sign up
       </a>
-      <header className="landing-late absolute inset-x-0 top-0 z-30 flex items-center justify-between px-5 py-5 md:px-10 lg:pr-12">
+      <header className="absolute inset-x-0 top-0 z-30 flex items-center justify-between px-5 py-5 md:px-10 lg:pr-12">
         <Link to="/" aria-label="ServX home">
           <ServXLogo size="sm" wordmark />
         </Link>
@@ -122,10 +119,8 @@ function Page() {
           </a>
         </div>
       </header>
-      <div className="landing-late relative z-40">
-        <Dock />
-      </div>
-      <Story opening={opening} onLockdown={onLockdown} />
+      <Dock />
+      <Story onLockdown={onLockdown} />
     </div>
   );
 }

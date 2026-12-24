@@ -22,7 +22,6 @@ Everything about the public page at `/`: how it was researched, designed, built 
 | [design-decisions.md](./design-decisions.md) | Eleven choices, their alternatives and costs |
 | **Implementation** | |
 | [page.md](./page.md) | Structure, tones, layout, motion |
-| [opening.md](./opening.md) | The ServX name turning into the server rack |
 | [console-demos.md](./console-demos.md) | The eight demos and what changed in each |
 | [3d-engine.md](./3d-engine.md) | Rendering, shaders, API, fallbacks |
 | [3d-models.md](./3d-models.md) | Twelve models with measurements |

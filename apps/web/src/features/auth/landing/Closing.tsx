@@ -23,8 +23,8 @@ export function Closing() {
         </div>
         <div
           id="signup"
-          data-sheet="white"
-          className="scroll-mt-24 rounded-3xl border bg-card p-6 text-foreground shadow-[0_40px_120px_-30px_rgb(0_0_0/0.7)] sm:p-8 lg:col-span-5"
+          data-sheet="night"
+          className="scroll-mt-24 rounded-3xl border !bg-card p-6 text-foreground sm:p-8 lg:col-span-5"
         >
           <SignUpBlock idPrefix="close" />
         </div>

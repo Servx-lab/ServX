@@ -13,12 +13,12 @@ if (typeof window !== "undefined") window.addEventListener("scroll", () => (move
 function next() {
   timer = 0;
   if (!queue.length) return;
-  const busy = isMoving() || document.hidden || document.querySelector('[data-opening="true"]');
+  const busy = isMoving() || document.hidden;
   if (!busy) queue.shift()!();
   timer = window.setTimeout(next, busy ? 100 : 180);
 }
 
-/** Runs heavy work one piece at a time, and never during the opening or a glide between sections. Urgent work goes first. */
+/** Runs heavy work one piece at a time, and never during a glide between sections. Urgent work goes first. */
 export function whenQuiet(work: () => void, urgent = false) {
   if (urgent) queue.unshift(work);
   else queue.push(work);

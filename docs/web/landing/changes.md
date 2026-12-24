@@ -38,7 +38,6 @@ Commit `2bcf71a` removed from the landing page:
 |---|---|
 | `stage/models.ts`, `shaders.ts`, `engine.ts`, `Stage.tsx` | 3D engine and models |
 | `showcases/*.tsx`, `showcases/demo.ts` | The seven original demos, the deployment demo and their helpers |
-| `opening.ts`, `stage/word.ts`, `stage/word-outline.ts` | [The opening](./opening.md) |
 | `sides.ts` | Which side each model stands on, dealt per visit |
 | `DemoFrame.tsx` | Frame around every demo |
 | `Hero.tsx`, `Scenes.tsx`, `Steps.tsx`, `Access.tsx`, `Closing.tsx` | Page sections |
@@ -72,10 +71,14 @@ Every section also has its own entrance and exit. See [page.md](./page.md#entran
 
 `apps/web/src/lib/supabase.ts` was also changed. Without `VITE_SUPABASE_URL` it threw while loading, which left Vercel previews blank. Now the page loads and the console says what is missing.
 
+### Opening animation removed
+
+From 23 to 24 December 2026 the page opened with the name "ServX" crumbling into the server rack. It was removed at the owner's request. The page now opens on the finished hero, with nothing playing first.
+
 ### Not touched
 
 - Every console page, `DashboardLayout` and the shared components
-- `/auth` and `SignUpBlock.tsx`
+- What `/auth` and `SignUpBlock.tsx` do. Their colours follow the landing page since 24 December 2026.
 - `package.json`: nothing was added or removed
 - The API, worker, SDK and CLI
 

@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils";
 import { SocialButton } from "@/components/vendor/boardui/social-button";
 
 /**
- * The working sign-up / sign-in form, set into the sheet's title block.
+ * The working sign-up / sign-in form, on the landing page and at /auth. Both set it on the night sheet.
  * Same Supabase calls the old landing form made; nothing new on the server.
  */
 export function SignUpBlock({
@@ -141,7 +141,7 @@ export function SignUpBlock({
               }}
               aria-invalid={agreeMissing}
               aria-describedby={agreeMissing ? id("terms-error") : undefined}
-              className="mt-0.5"
+              className="mt-0.5 rounded-[4px]"
             />
             <span>
               I agree to the{" "}
@@ -156,7 +156,7 @@ export function SignUpBlock({
             Tick the box to agree to the Terms and Privacy Policy, then create your account.
           </p>
         )}
-        <Button type="submit" size="lg" disabled={busy} className="w-full">
+        <Button type="submit" size="lg" disabled={busy} className="w-full rounded-full font-semibold hover:bg-ring">
           {busy ? "Working…" : signIn ? "Sign in" : "Create account"}
         </Button>
       </form>

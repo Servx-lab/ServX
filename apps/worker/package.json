@@ -8,11 +8,11 @@
   },
   "dependencies": {
     "@servx/config": "*",
-    "@servx/errors": "*",
     "@servx/crypto": "*",
+    "@servx/errors": "*",
     "@supabase/supabase-js": "^2.103.0",
     "dotenv": "^16.4.5",
-    "mongoose": "^9.2.4"
+    "mongoose": "^9.13.6"
   },
   "devDependencies": {
     "tsx": "^4.22.4"
