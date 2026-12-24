@@ -33,7 +33,7 @@ import {
   parseCloudSploitFindings,
 } from '../../scanner/scannerWrappers.js';
 
-const OSV_API_URL = 'https://osv.dev/api/v1/query';
+const OSV_API_URL = 'https://api.osv.dev/v1/query';
 
 const processAny = (globalThis as any).process as any;
 
@@ -176,7 +176,7 @@ async function queryOsvForPackage(name: string, ecosystem: string, version?: str
   });
 
   if (!response.ok) {
-    return [];
+    throw new Error(`OSV lookup failed for ${name}: HTTP ${response.status}`);
   }
 
   const data = (await response.json()) as any;
@@ -217,7 +217,8 @@ async function scanPackageDependencies(
 
   for (const [name, rawVersion] of entries) {
     const version = String(rawVersion || '').replace(/^[\^~>=<]+/, '').trim();
-    if (!version) continue;
+    // OSV ignores versions it cannot read (workspace:*, file:, latest) and returns every past advisory
+    if (!/^\d/.test(version)) continue;
 
     const vulns = await queryOsvForPackage(name, 'npm', version);
     for (const vuln of vulns) {
@@ -226,7 +227,7 @@ async function scanPackageDependencies(
       seen.add(id);
 
       const summary = String(vuln.summary || vuln.details || `Known vulnerability in ${name}`).trim();
-      const severity = mapOsvSeverityToFindingSeverity((vuln.severity || [])[0]);
+      const severity = mapOsvSeverityToFindingSeverity(vuln.database_specific?.severity);
 
       findings.push({
         id,
@@ -1076,6 +1077,11 @@ async function processJob(job: any) {
     }
     toolStatuses.push(cloudsploitResult);
 
+    // A tool that broke leaves a gap, so the scan must not read as a clean, full one
+    for (const tool of toolStatuses) {
+      if (tool.status === 'failed') failedScanners.push({ scanner: tool.tool, error: tool.error || 'did not finish' });
+    }
+
     const [
       githubFindings,
       packageScanFindings,
@@ -1167,7 +1173,7 @@ async function processJob(job: any) {
       phaseMessage: 'Normalizing real findings for dashboard rendering...',
     } as any);
 
-    const secretFindings = [...builtinSecretFindings, ...gitleaksFindings];
+    const secretFindings = [...builtinSecretFindings, ...gitleaksFindings, ...trivyFindings.filter((f) => f.source === 'secret_scan')];
     const sastFindings = [...builtinSastFindings, ...semgrepFindings];
     const iacFindings = [...builtinIacFindings, ...trivyFindings.filter((f) => f.source === 'iac_scan')];
     const packageScanFindingsMerged = [...packageScanFindings, ...trivyFindings.filter((f) => f.source === 'package_scan')];
