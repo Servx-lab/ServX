@@ -1,8 +1,9 @@
-import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { startTransition, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { animate, motion, useInView, useMotionValue, useReducedMotion, useScroll, useSpring, useTransform } from "framer-motion";
 import { Pause, Play } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useFits } from "./parts";
+import { whenQuiet } from "./quiet";
 import { useMirrored } from "./sides";
 import { DemoContext } from "./showcases/demo";
 
@@ -57,15 +58,22 @@ export function DemoFrame({
   children: ReactNode;
 }) {
   const reduced = !!useReducedMotion();
+  const fits = useFits();
   const frame = useRef<HTMLDivElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const shell = useRef<HTMLDivElement>(null);
   const near = useInView(frame, { once: true, margin: "900px 0px" });
+  const [ready, setReady] = useState(false);
   const seen = useInView(frame, { amount: 0.35 });
   const [playing, setPlaying] = useState(!reduced);
   const [box, setBox] = useState({ w: 0, h: 0 });
-  const fits = useFits();
   const running = seen && playing;
+  // Where sections snap, demos are put in place one by one while the page is still. Elsewhere, as they come near.
+  const mounted = fits ? ready : near || ready;
+
+  useEffect(() => {
+    if (fits && !ready) return whenQuiet(() => startTransition(() => setReady(true)), seen);
+  }, [fits, ready, seen]);
 
   useLayoutEffect(() => {
     const el = frame.current;
@@ -110,6 +118,8 @@ export function DemoFrame({
   const zoom = useTransform(eased, [0, 0.9], [from.scale, 1]);
   const x = useTransform(eased, [0, 0.9], [(from.x ?? 0) * face, 0]);
   const lift = useTransform(eased, [0, 0.9], [from.y ?? 0, 0]);
+  // Moved by the graphics card on its way in, then drawn sharp once it stands
+  const willChange = useTransform(eased, (v) => (v > 0 && v < 1 ? "transform" : "auto"));
   const clipPath = useTransform(eased, [0.12, 0.8], from.clip ?? ["none", "none"]);
 
   const jolt = useCallback(() => {
@@ -150,7 +160,7 @@ export function DemoFrame({
   return (
     <div ref={frame} className={cn("landing-frame min-w-0 [perspective:1600px]", className)}>
       <div className="mx-auto" style={fits ? { width: width * scale } : undefined}>
-        <motion.div data-demo-tilt style={reduced ? undefined : { rotateX, rotateY, scale: zoom, x, y: lift, ...(from.clip && { clipPath }) }}>
+        <motion.div data-demo-tilt style={reduced ? undefined : { rotateX, rotateY, scale: zoom, x, y: lift, willChange, ...(from.clip && { clipPath }) }}>
           <div ref={shell}>
             <div
               ref={scroller}
@@ -167,7 +177,7 @@ export function DemoFrame({
                 className="landing-demo origin-top-left select-none"
                 style={{ width, height, transform: `scale(${scale})` }}
               >
-                {near && (
+                {mounted && (
                   <DemoContext.Provider value={context}>
                     <Suspense fallback={null}>{children}</Suspense>
                   </DemoContext.Provider>

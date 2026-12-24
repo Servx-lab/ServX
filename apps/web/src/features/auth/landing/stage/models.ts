@@ -725,15 +725,15 @@ function mark(m: Mesh) {
     const centre = to((l0[0] + r1[0]) / 2, (l0[1] + r1[1]) / 2, 0);
     const F = [l0, r0, r1, l1].map(([x, y]) => to(x, y, depth));
     const B = [l0, r0, r1, l1].map(([x, y]) => to(x, y, -depth));
-    m.piece({ centre, color: CHROME, metal: 0.25, hot: 0 }, (tri) => {
+    m.piece({ centre, color: [0.97, 0.98, 1], metal: 0, light: 0.3, hot: 0 }, (tri) => {
       const quad = (a: V3, b: V3, c: V3, d: V3, over?: Partial<Piece>) => {
         tri(a, b, c, undefined, undefined, undefined, over);
         tri(a, c, d, undefined, undefined, undefined, over);
       };
       quad(F[0], F[1], F[2], F[3]);
       quad(B[3], B[2], B[1], B[0]);
-      quad(F[1], B[1], B[2], F[2], { color: TEAL, metal: 0.7, light: 0.12 });
-      quad(F[3], B[3], B[0], F[0], { color: TEAL, metal: 0.7, light: 0.12 });
+      quad(F[1], B[1], B[2], F[2], { color: [0.62, 0.65, 0.7], metal: 0.1 });
+      quad(F[3], B[3], B[0], F[0], { color: [0.62, 0.65, 0.7], metal: 0.1 });
       if (i === 0) quad(F[0], B[0], B[1], F[1]);
       if (i === edge.length - 2) quad(F[2], B[2], B[3], F[3]);
     });

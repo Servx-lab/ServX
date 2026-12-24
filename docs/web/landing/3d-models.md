@@ -18,7 +18,7 @@ The page is built on one idea, set by the original Auto-Medic section: a solid o
 | Radar dish | Three steps | Watching everything from one place | Panels turn red and come apart, then heal as you read the third step |
 | Bank vault | Access | A way in that someone has to open | Approve draws the bolts and swings the door; Deny turns it red |
 | Rocket | Deployments | A deploy is a launch | A failed build splits it at the joints; a good one lights the engines and it flies |
-| ServX mark | Sign up | The logo | Assembles as it scrolls in |
+| ServX mark, in white | Sign up | The logo | Assembles as it scrolls in |
 
 ## Measurements
 

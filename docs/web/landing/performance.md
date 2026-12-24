@@ -60,7 +60,27 @@ A demo's script is requested when its frame comes within 900 px of the window. I
 
 Built on the visitor's device the first time they are needed, one per frame. Total: 75,068 triangles. Build times ranged from 3 to 65 ms each in Node.js on the development container. The table is in [3d-models.md](./3d-models.md).
 
-A model that takes 65 ms here could take several times longer on a cheap phone and cause a short pause while scrolling. Building ahead reduces the chance of seeing it. If it shows up in practice, move `buildModel()` to a Web Worker; it does not use the page, so it can be moved as it is.
+A model that takes 65 ms here could take several times longer on a cheap phone and cause a short pause while scrolling. Building ahead reduces the chance of seeing it. For that reason all but the rack are built in a Web Worker.
+
+## Changing section
+
+Main-thread work while the page glides from one section to the next, from Chrome traces of a production build at 1440 × 900 on 24 December 2026, with 3D off so that software rendering does not hide the rest:
+
+| | Before | After |
+|---|---:|---:|
+| Styling, when the tone changes | 490–630 ms | 55–80 ms |
+| Scripts, when the tone changes | 360–590 ms | 90–180 ms |
+| Longest task | 94 ms | 12 ms |
+
+What changed:
+
+- Colours no longer fade on the root element. See Tones in [page.md](./page.md).
+- Models other than the rack are built in a Web Worker (`models.worker.ts`), and reach the graphics card only while the page is still.
+- Demos are mounted one by one while the page is still (`quiet.ts`), instead of during a glide. On wide windows this downloads all of them soon after the page opens. Small windows still load a demo as it comes near.
+- A change of section no longer draws every section again.
+- The canvas is capped at 1.5 pixels per CSS pixel and 3 million pixels in all, and lowers its resolution sooner.
+
+Smoothness on a real graphics card is still not measured.
 
 ## What keeps it light
 
@@ -83,7 +103,7 @@ If it is slow, try these in order:
 
 | Change | Where | Effect |
 |---|---|---|
-| Lower the resolution cap from 1.75 | `draw()` in `engine.ts` | Largest gain on high-density screens |
+| Lower the resolution cap from 1.5 | `draw()` in `engine.ts` | Largest gain on high-density screens |
 | Use a 512 px shadow map everywhere | `attach()` | Less work per model |
 | Fewer segments in discs and branches | `models.ts` | Fewer triangles, quicker builds |
 | Fewer floor shadow samples | `FLOOR_FS` in `shaders.ts` | Less work per pixel |

@@ -31,7 +31,7 @@ Landing                     sends signed-in visitors to /dashboard
 
 | `z-index` | What |
 |---|---|
-| 0 | Background glow |
+| 0 | Day and lockdown grounds |
 | 1 | 3D canvas |
 | 10 | Page content |
 | 30 | Header |
@@ -61,18 +61,16 @@ The page has two grounds, and a third for emergencies. The colours are defined i
 | Token | Night | Day | Lockdown |
 |---|---|---|---|
 | `--l-bg` ground | `#000000` | `#e4ebf1` | `#1a0305` |
-| `--l-glow` light in the background | `#000000` | `#f8fbfd` | `#6d0d12` |
+| Light in the background (`.landing-ground`) | None | `#f8fbfd` | `#6d0d12` |
 | `--l-fg` text | `#eef4fa` | `#0a1320` | `#fff1f0` |
 | `--l-muted` secondary text | `#a9b2bd` | `#43536a` | `#f0b4b1` |
 | `--l-line` borders | `#282d35` | `#b9c6d3` | `#6b2226` |
 | `--l-accent` accent | `#24d5de` | `#00646d` | `#ff8078` |
 | `--l-panel` panels | `#0b0d10` | `#f4f8fb` | `#2a070a` |
 
-**How a tone changes.** Every section has `data-tone="night"` or `"day"`. An `IntersectionObserver` watches a line across the middle of the window. When a section crosses it, its tone goes on the root element, and the 3D lighting follows through `stage.setNight()`.
+**How a tone changes.** Every section has `data-tone="night"` or `"day"`, and always keeps the colours of its own tone. An `IntersectionObserver` watches a line across the middle of the window. When a section crosses it, its tone goes on the root element, the ground behind the page fades, and the 3D lighting follows through `stage.setNight()`.
 
-**Why the whole page changes at once.** If each section had its own background, a hard edge would scroll past, and the fixed canvas could not match both halves. With one tone for the window, text always has the contrast it was designed for.
-
-**How the colours fade.** Browsers cannot animate an ordinary custom property, because they do not know it is a colour. `@property` registers each token as a `<color>`, and one `transition` on the root fades them all.
+**Why only the ground fades.** The grounds are fixed layers, and only their opacity changes, which the graphics card does alone. The colours themselves used to fade on the root element. That made the browser restyle every element on the page in every frame, and was the main reason section changes stuttered. Do not bring it back.
 
 **Lockdown** applies when the Global Ops demo is in lockdown **and** that section is the current one. Scrolling away always clears it.
 

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { useReducedMotion } from "framer-motion";
 import { Link, useNavigate } from "react-router-dom";
 import ServXLogo from "@/components/ServXLogo";
@@ -23,6 +23,28 @@ import {
 import { Stage, useStage } from "./landing/stage/Stage";
 import "./landing/landing.css";
 
+/** Kept apart from the page's own state, so a change of section does not draw every section again */
+const Story = memo(function Story({ opening, onLockdown }: { opening: boolean; onLockdown: (on: boolean) => void }) {
+  return (
+    <main className="relative z-10 overflow-x-clip">
+      <Hero waiting={opening} />
+      <AutoMedicScene />
+      <DatabaseScene />
+      <HostingScene />
+      <GlobalOpsScene onLockdown={onLockdown} />
+      <KillSwitchScene />
+      <GitHubScene />
+      <AttackPathScene />
+      <Steps />
+      <Access />
+      <Teammates />
+      <Source />
+      <DeployScene />
+      <Closing />
+    </main>
+  );
+});
+
 function Page() {
   const stage = useStage();
   const root = useRef<HTMLDivElement>(null);
@@ -34,7 +56,7 @@ function Page() {
   const [lockdown, setLockdown] = useState(false);
   const [section, setSection] = useState("");
 
-  // The section across the middle of the window sets the tone of the whole page
+  // The section across the middle of the window sets the ground of the whole page
   useEffect(() => {
     const sections = [...root.current!.querySelectorAll<HTMLElement>("section[data-tone]")];
     const seen = new IntersectionObserver(
@@ -75,7 +97,8 @@ function Page() {
       data-alarm={lockdown && section === "global-ops"}
       className="landing min-h-screen font-sans antialiased"
     >
-      <div aria-hidden className="landing-glow pointer-events-none fixed inset-0 z-0" />
+      <div aria-hidden className="landing-ground landing-day pointer-events-none fixed inset-0 z-0" />
+      <div aria-hidden className="landing-ground landing-red pointer-events-none fixed inset-0 z-0" />
       <div ref={beam} aria-hidden className="landing-beam pointer-events-none fixed inset-x-0 top-0 z-[2] h-[22vh] opacity-0" />
       <a
         href="#signup"
@@ -102,22 +125,7 @@ function Page() {
       <div className="landing-late relative z-40">
         <Dock />
       </div>
-      <main className="relative z-10 overflow-x-clip">
-        <Hero waiting={opening} />
-        <AutoMedicScene />
-        <DatabaseScene />
-        <HostingScene />
-        <GlobalOpsScene onLockdown={onLockdown} />
-        <KillSwitchScene />
-        <GitHubScene />
-        <AttackPathScene />
-        <Steps />
-        <Access />
-        <Teammates />
-        <Source />
-        <DeployScene />
-        <Closing />
-      </main>
+      <Story opening={opening} onLockdown={onLockdown} />
     </div>
   );
 }
