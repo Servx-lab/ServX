@@ -1,6 +1,5 @@
 import { buildModel, STRIDE, type SceneId } from "./models";
 import type { Built } from "./models.worker";
-import { buildWord } from "./word";
 import { isMoving } from "../quiet";
 import { DEPTH_FS, DEPTH_VS, FLOOR_FS, FLOOR_VS, MODEL_FS, MODEL_VS } from "./shaders";
 
@@ -68,29 +67,14 @@ const SCENES: Record<SceneId, SceneConfig> = {
 const REST: SceneTarget = { heat: 0, shatter: 0, heal: 0, distort: 0, shake: 0, spin: 1, particles: 0 };
 const PARTICLES = 7;
 
-/** The opening, in seconds: solid letters rise one by one, a light crosses them, then they crumble into the rack */
-const OPENING = { letter: 0.13, light: 0.34, sweep: 0.75, fly: 1.35, land: 0.74, reveal: 2, end: 2.9 };
 /** The most pixels drawn in a frame, so large and sharp screens do not cost more than a laptop */
 const PIXELS = 3_000_000;
-/** Where the bar of light waits when there is none */
-const NO_SWEEP = 99;
-
-interface Opening {
-  t: number;
-  rate: number;
-  begun: boolean;
-  onStart: () => void;
-  /** Called once, when the page's words can come in */
-  onReveal: (() => void) | null;
-}
-
 class Scene {
   target = { ...REST };
   now = { ...REST };
   groupTarget: GroupTarget[] = Array.from({ length: 8 }, (_, i) => ({ on: i === PARTICLES ? 0 : 1, glow: 0, twist: 0, slide: 0 }));
   groups = new Float32Array(32).map((_, i) => (i % 4 === 0 && i < PARTICLES * 4 ? 1 : 0));
   spun = new Float32Array(8);
-  show = new Float32Array(8).fill(1);
   /** Stands on the other side of its words from how it was written, so it faces the other way */
   mirrored = false;
   angle = 0;
@@ -155,15 +139,17 @@ export class StageEngine {
   private built = new Map<SceneId, Built>();
   private viewProj: Mat = new Float32Array(16);
   private cleanup: (() => void)[] = [];
-  private opening: Opening | null = null;
-  private word: { vao: WebGLVertexArrayObject; count: number; model: Mat; show: Float32Array; groups: Float32Array } | null = null;
   reduced = false;
   /** True while every section fills one window and scrolling snaps */
   snaps = false;
 
   private scene(id: SceneId) {
     let s = this.scenes.get(id);
-    if (!s) this.scenes.set(id, (s = new Scene()));
+    if (!s) {
+      this.scenes.set(id, (s = new Scene()));
+      // The page opens on the finished rack: nothing plays before the visitor does something
+      if (id === "rack") s.apart = 0;
+    }
     return s;
   }
 
@@ -186,32 +172,6 @@ export class StageEngine {
   setNight(night: boolean) {
     this.nightTarget = night ? 1 : 0;
     this.wake();
-  }
-
-  playOpening(onStart: () => void, onReveal: () => void) {
-    this.opening = { t: 0, rate: 1, begun: false, onStart, onReveal };
-  }
-
-  /** The visitor is moving on: finish what is left in a fraction of a second */
-  hurryOpening() {
-    if (this.opening?.begun) this.opening.rate = 5;
-    else this.endOpening();
-  }
-
-  /** Gives up on an opening that has not begun. Returns whether there was one to give up. */
-  dropOpening() {
-    if (!this.opening || this.opening.begun) return false;
-    this.endOpening();
-    return true;
-  }
-
-  private endOpening() {
-    const reveal = this.opening?.onReveal;
-    this.opening = null;
-    this.scenes.get("rack")?.show.fill(1);
-    if (this.word) this.gl?.deleteVertexArray(this.word.vao);
-    this.word = null;
-    reveal?.();
   }
 
   /** Called after every drawn frame, for DOM labels that follow a model */
@@ -241,10 +201,7 @@ export class StageEngine {
   /** Starts drawing. Returns false when the browser has no WebGL2, and the page then lays out without models. */
   attach(canvas: HTMLCanvasElement): boolean {
     const gl = canvas.getContext("webgl2", { alpha: true, antialias: true, premultipliedAlpha: true, powerPreference: "high-performance" });
-    if (!gl) {
-      this.endOpening();
-      return false;
-    }
+    if (!gl) return false;
     this.canvas = canvas;
     this.gl = gl;
     const small = Math.min(window.innerWidth, window.innerHeight) < 700;
@@ -254,7 +211,6 @@ export class StageEngine {
     } catch (error) {
       console.warn("Landing models are off:", error);
       this.gl = null;
-      this.endOpening();
       return false;
     }
 
@@ -274,7 +230,6 @@ export class StageEngine {
       cancelAnimationFrame(this.raf);
       this.scenes.forEach((s) => (s.vao = null));
       this.asked.clear();
-      this.endOpening();
     };
     const restored = () => {
       this.setup();
@@ -394,7 +349,7 @@ export class StageEngine {
     s.count = count;
   }
 
-  private upload(buffer: ArrayBuffer, goal?: Float32Array) {
+  private upload(buffer: ArrayBuffer) {
     const gl = this.gl!;
     const vao = gl.createVertexArray()!;
     gl.bindVertexArray(vao);
@@ -406,12 +361,6 @@ export class StageEngine {
         gl.vertexAttribPointer(i, size, type, type === gl.UNSIGNED_BYTE, STRIDE, offset);
       },
     );
-    if (goal) {
-      gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
-      gl.bufferData(gl.ARRAY_BUFFER, goal, gl.STATIC_DRAW);
-      gl.enableVertexAttribArray(5);
-      gl.vertexAttribPointer(5, 4, gl.FLOAT, false, 0, 0);
-    }
     gl.bindVertexArray(null);
     return vao;
   }
@@ -425,7 +374,7 @@ export class StageEngine {
     // Without motion there is nothing to redraw until something changes
     if (this.reduced && t > this.wakeUntil && this.painted) return;
     this.watchSpeed(gap);
-    this.draw(Math.min(gap / 1000, 0.1), gap / 1000);
+    this.draw(Math.min(gap / 1000, 0.1));
   };
 
   /** Drops resolution before it drops frames */
@@ -525,7 +474,7 @@ export class StageEngine {
     ]);
   }
 
-  private draw(dt: number, gap: number) {
+  private draw(dt: number) {
     const gl = this.gl;
     const canvas = this.canvas;
     if (!gl || !canvas) return;
@@ -562,7 +511,7 @@ export class StageEngine {
       const rect = s.slot.getBoundingClientRect();
       if (rect.width < 2) return;
       const distance = Math.max(rect.top - H, -rect.bottom);
-      const show = distance < H * 0.12 || (id === "rack" && !!this.opening);
+      const show = distance < H * 0.12;
       if (!s.vao) {
         // The rack is wanted at once. The others come from the worker, and reach the graphics card while the page is still.
         const alone = id === "rack" || !this.worker;
@@ -583,7 +532,7 @@ export class StageEngine {
       seen.push({ id, s, rect });
     });
     // Get the next model ready ahead of time, one a frame
-    if (waiting && this.painted && !this.opening) this.load(waiting[0], waiting[1]);
+    if (waiting && this.painted) this.load(waiting[0], waiting[1]);
 
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, bw, bh);
@@ -592,14 +541,13 @@ export class StageEngine {
 
     for (const { id, s, rect } of seen) {
       this.step(id, s, dt, (rect.top + rect.height / 2) / H - 0.5);
-      if (id === "rack") this.stepOpening(gap);
       const scale = this.place(id, s, rect, H, W);
       const alarm = s.now.heat * (1 - s.now.heal);
       const lightProj = this.light(s.model, scale * 2.7);
       this.solid(s.vao!, s.count, lightProj, alarm, (u, view) => this.pieces(u, id, s, view));
 
       const floorY = s.model[13] - scale * 1.34;
-      const strength = smooth(0.02, 0.3, -floorY) * (1 - Math.min(1, s.apart)) * s.show[5];
+      const strength = smooth(0.02, 0.3, -floorY) * (1 - Math.min(1, s.apart));
       if (strength > 0.01) {
         const floor = this.programs.floor;
         gl.useProgram(floor.p);
@@ -618,7 +566,6 @@ export class StageEngine {
         gl.depthMask(true);
       }
     }
-    this.drawOpening(W, H);
     gl.bindVertexArray(null);
     this.painted = true;
     this.listeners.forEach((fn) => fn());
@@ -662,73 +609,6 @@ export class StageEngine {
     gl.drawArrays(gl.TRIANGLES, 0, count);
   }
 
-  /** Moves the opening on, and says how much of the rack is there yet. Runs before the rack is placed. */
-  private stepOpening(gap: number) {
-    const o = this.opening;
-    const rack = this.scenes.get("rack");
-    if (!o || !rack?.vao) return;
-    if (!this.word) {
-      const { buffer, goal, count } = buildWord();
-      this.word = { vao: this.upload(buffer, goal), count, model: new Float32Array(16), show: new Float32Array(8), groups: new Float32Array(32) };
-    }
-    // The clock starts on the first frame that follows a drawn one, once everything is ready
-    if (!o.begun) {
-      if (this.painted) {
-        o.begun = true;
-        o.onStart();
-      }
-    } else o.t += Math.min(gap, 0.25) * o.rate;
-
-    rack.apart = 0;
-    rack.show[5] = smooth(OPENING.fly - 0.1, OPENING.fly + 0.6, o.t);
-    for (let i = 0; i < 5; i++) {
-      const lit = o.t - i * OPENING.letter;
-      this.word.show[i] = smooth(0, OPENING.light, lit);
-      this.word.groups[i * 4] = this.word.show[i];
-      this.word.groups[i * 4 + 1] = 1.5 * smooth(0, 0.12, lit) * (1 - smooth(0.12, 0.6, lit));
-      const landed = o.t - OPENING.fly - OPENING.land - i * 0.07;
-      rack.show[i] = smooth(0, 0.2, landed);
-      rack.groups[i * 4 + 1] = 0.75 * smooth(-0.05, 0.05, landed) * (1 - smooth(0.05, 0.5, landed));
-    }
-    if (o.t >= OPENING.reveal) {
-      o.onReveal?.();
-      o.onReveal = null;
-    }
-    if (o.t >= OPENING.end) this.endOpening();
-  }
-
-  private drawOpening(W: number, H: number) {
-    const { opening: o, word } = this;
-    const rack = this.scenes.get("rack");
-    if (!o || !word || !rack) return;
-    const gl = this.gl!;
-    const wide = W / H;
-    const scale = wide * (W < 800 ? 0.9 : 0.72) * (0.93 + 0.07 * smooth(0, 1.3, o.t));
-    const yaw = -0.5 * Math.exp(-o.t * 2.4) + 0.12 * smooth(0.3, 1.4, o.t) + this.pointer.x * 0.1;
-    const pitch = 0.05 + this.pointer.y * 0.06;
-    const [cy, sy, cp, sp] = [Math.cos(yaw), Math.sin(yaw), Math.cos(pitch), Math.sin(pitch)];
-    // prettier-ignore
-    word.model.set([
-      cy * scale, sp * sy * scale, -cp * sy * scale, 0,
-      0, cp * scale, sp * scale, 0,
-      sy * scale, -sp * cy * scale, cp * cy * scale, 0,
-      0, 0.02, 0, 1,
-    ]);
-    const sweep = o.t < OPENING.sweep ? NO_SWEEP : ((o.t - OPENING.sweep) / 0.5) * 2.8 * scale - 1.4 * scale;
-    this.solid(word.vao, word.count, this.light(word.model, Math.max(1.4, wide * 1.3)), 0, (u, view) => {
-      gl.uniformMatrix4fv(u.uModel, false, word.model);
-      gl.uniformMatrix4fv(u.uRack, false, rack.model);
-      gl.uniformMatrix4fv(u.uViewProj, false, view);
-      gl.uniform4f(u.uState, 0, 0, 0, 0);
-      gl.uniform4fv(u.uGroup, word.groups);
-      gl.uniform1fv(u.uShow, word.show);
-      gl.uniform1f(u.uWord, 1);
-      gl.uniform1f(u.uFly, o.t - OPENING.fly);
-      gl.uniform1f(u.uSweep, sweep);
-      gl.uniform1f(u.uFacet, 0);
-    });
-  }
-
   private pieces(u: Record<string, WebGLUniformLocation | null>, id: SceneId, s: Scene, viewProj: Mat) {
     const gl = this.gl!;
     gl.uniformMatrix4fv(u.uModel, false, s.model);
@@ -739,9 +619,6 @@ export class StageEngine {
     gl.uniform3f(u.uPivot, ...(SCENES[id].pivot ?? ([0, 0, 0] as V3)));
     gl.uniform1f(u.uTime, this.time);
     gl.uniform1f(u.uMotion, this.reduced ? 0 : 1);
-    gl.uniform1fv(u.uShow, s.show);
-    gl.uniform1f(u.uWord, 0);
-    gl.uniform1f(u.uSweep, NO_SWEEP);
     gl.uniform1f(u.uFacet, SCENES[id].facet ? 1 : 0);
   }
 }

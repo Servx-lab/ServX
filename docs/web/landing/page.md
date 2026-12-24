@@ -100,7 +100,6 @@ No two neighbouring sections share a layout, which keeps a long page from feelin
 
 | Movement | Trigger | Detail |
 |---|---|---|
-| Hero words rise in | Page load | 1.1 s, staggered |
 | Rack grows and drifts, words fade | Scrolling the hero | Follows the hero out of the window |
 | Heading words tip up | First time in view | 0.8 s each, 45 ms apart |
 | Demo panels make their entrance | Their section arrives; scroll position in small windows | One per section, listed below, 1.1 s |
