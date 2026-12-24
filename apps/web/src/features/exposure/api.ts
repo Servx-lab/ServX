@@ -10,6 +10,7 @@ export interface ExposureScore {
     dns: number;
     iam: number;
     web_headers: number;
+    codebase: number;
   };
 }
 

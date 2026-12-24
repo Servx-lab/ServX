@@ -15,7 +15,7 @@ const SEVERITIES = [
 /** Findings schedule: one ruled row per severity, read like a drawing's door schedule. */
 const MetricCards = () => {
   const { data: summary, isError, isLoading } = useExposureSummary();
-  const notScanned = summary?.assets.total === 0;
+  const notScanned = summary?.checkedCategories.length === 0;
   const data = notScanned ? undefined : summary;
 
   return (

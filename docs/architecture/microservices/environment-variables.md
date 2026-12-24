@@ -39,6 +39,7 @@ The Main-UI API acts as the central authority. It requires credentials for datab
 | Variable | Required | Example Value | Purpose |
 |----------|----------|---------------|---------|
 | `SUPABASE_URL` / `SUPABASE_KEY` | Yes | various | Mirrors the Main-UI Supabase credentials. |
+| `ENCRYPTION_KEY` | Yes | (same as Main-UI) | Decrypts saved hosting accounts. |
 | `EXPOSURE_SERVICE_URL` | Yes | `https://servx-exposure.onrender.com` | Target URL to forward T2 escalations. |
 | `SERVICE_AUTH_TOKEN` | Yes | `ServX_Internal_8f9a2b...` | Symmetric trust token (Must match Main-UI). |
 | `POLL_INTERVAL_MS` | No | `30000` | Custom polling loop interval (ms). |
@@ -50,6 +51,7 @@ The Main-UI API acts as the central authority. It requires credentials for datab
 | Variable | Required | Example Value | Purpose |
 |----------|----------|---------------|---------|
 | `SUPABASE_URL` / `SUPABASE_KEY` | Yes | various | Mirrors the Main-UI Supabase credentials. |
+| `ENCRYPTION_KEY` | Yes | (same as Main-UI) | Decrypts saved hosting accounts. |
 | `MAIN_API_URL` | Yes | `https://servx-api.onrender.com` | Target URL to fetch ephemeral user tokens. |
 | `SERVICE_AUTH_TOKEN` | Yes | `ServX_Internal_8f9a2b...` | Symmetric trust token (Must match Main-UI). |
 

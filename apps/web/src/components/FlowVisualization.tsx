@@ -10,6 +10,7 @@ const allSources = [
   { key: "dns", name: "DNS & email" },
   { key: "cloud_storage", name: "Cloud storage" },
   { key: "iam", name: "Identity & access" },
+  { key: "codebase", name: "Code & secrets" },
 ];
 
 const severities = [
@@ -37,7 +38,7 @@ const FlowVisualization = () => {
   const [hovered, setHovered] = useState<string | null>(null);
   const reduce = useReducedMotion();
   const { data } = useExposureSummary();
-  const scanned = Boolean(data?.assets.total);
+  const scanned = Boolean(data?.checkedCategories.length);
   const open = scanned ? data!.openFindings : undefined;
   const checked = new Set(data?.checkedCategories ?? []);
 
@@ -126,7 +127,7 @@ const FlowVisualization = () => {
  */
 export const FlowList = ({ className }: { className?: string }) => {
   const { data } = useExposureSummary();
-  const scanned = Boolean(data?.assets.total);
+  const scanned = Boolean(data?.checkedCategories.length);
   const open = scanned ? data!.openFindings : undefined;
   const checked = new Set(data?.checkedCategories ?? []);
   const row = "flex items-center justify-between gap-3 rounded-sm border px-3 py-2 text-[13px]";
