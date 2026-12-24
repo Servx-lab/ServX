@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { 
   Database,
   Cloud, 
@@ -17,35 +17,27 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { EmptySheet } from '@/components/drawing';
 import { DatabaseLogo } from './DatabaseLogo';
-import apiClient from '@/lib/apiClient';
+import { saveConnection, testConnection } from './api';
+import { reason } from './hooks';
 
 type Provider = 'Firebase' | 'MongoDB' | 'Supabase' | 'MySQL' | 'PostgreSQL' | 'AWS RDS' | 'Oracle' | 'Redis' | 'MariaDB';
 
-interface DatabaseConfig {
-  apiKey?: string;
-  authDomain?: string;
-  projectId?: string;
-  storageBucket?: string;
-  projectUrl?: string;
-  serviceRoleKey?: string;
-  connectionUri?: string;
-  endpoint?: string;
-  port?: string;
-  dbName?: string;
-  username?: string;
-  password?: string;
-  host?: string;
-  serviceName?: string;
-  serviceAccountJson?: string;
-}
+type DatabaseConfig = Partial<Record<
+  'projectUrl' | 'serviceRoleKey' | 'connectionUri' | 'endpoint' | 'port' | 'dbName' | 'username' | 'password' | 'host' | 'serviceName' | 'serviceAccountJson',
+  string
+>>;
 
-const AddDatabaseForm = ({ onSuccess }: { onSuccess?: () => void }) => {
+const AddDatabaseForm = ({ onSaved, onCancel }: { onSaved: () => void; onCancel: () => void }) => {
   const [connectionName, setConnectionName] = useState('');
   const [selectedProvider, setSelectedProvider] = useState<Provider | null>(null);
   const [formData, setFormData] = useState<DatabaseConfig>({});
   const [showHelp, setShowHelp] = useState(false);
   const [isTesting, setIsTesting] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
   const [testSuccess, setTestSuccess] = useState(false);
+  const [isEncrypted, setIsEncrypted] = useState(true);
+  // Goes up with every change: a test only counts for the details it was started with
+  const version = useRef(0);
   const [showPassword, setShowPassword] = useState<Record<string, boolean>>({});
   const [error, setError] = useState<string | null>(null);
   const [jsonMasked, setJsonMasked] = useState(false);
@@ -62,105 +54,57 @@ const AddDatabaseForm = ({ onSuccess }: { onSuccess?: () => void }) => {
     { id: 'MariaDB' },
   ];
 
+  const detailsChanged = () => {
+    version.current += 1;
+    setIsTesting(false);
+    setTestSuccess(false);
+    setError(null);
+  };
+
   const handleInputChange = (field: keyof DatabaseConfig, value: string) => {
     setFormData(prev => ({ ...prev, [field]: value }));
-    setTestSuccess(false);
+    detailsChanged();
   };
 
   const togglePasswordVisibility = (field: string) => {
     setShowPassword(prev => ({ ...prev, [field]: !prev[field] }));
   };
 
-  const validateInput = () => {
-    // Basic regex validation logic for URIs
-    if (['MongoDB', 'MySQL', 'PostgreSQL', 'MariaDB', 'Redis'].includes(selectedProvider || '')) {
-       // Allow mongodb:// or mongodb+srv://
-       if (selectedProvider === 'MongoDB') {
-          return /^mongodb(?:\+srv)?:\/\/.+/.test(formData.connectionUri || '');
-       }
-       // User, password, port and database are all optional in real URIs; the server test checks the rest
-       return /^[a-z]+:\/\/\S+$/.test(formData.connectionUri || '');
-    }
-    return true;
-  };
-
   const handleSaveConnection = async () => {
-        try {
-            setIsTesting(true);
-            setError(null);
-            
-            if (!connectionName) {
-                setError("Please provide a name for this connection.");
-                setIsTesting(false);
-                return;
-            }
-
-            // Firebase-specific validation
-            if (selectedProvider === 'Firebase') {
-                const raw = formData.serviceAccountJson;
-                if (!raw) {
-                    setError('Please paste your Service Account JSON.');
-                    setIsTesting(false);
-                    return;
-                }
-                try {
-                    const parsed = JSON.parse(raw);
-                    if (!parsed.project_id || !parsed.private_key || !parsed.client_email) {
-                        setError('Service Account JSON is missing required fields.');
-                        setIsTesting(false);
-                        return;
-                    }
-                } catch {
-                    setError('Invalid JSON format. Please paste the raw JSON.');
-                    setIsTesting(false);
-                    return;
-                }
-            }
-
-            const payload = {
-                name: connectionName,
-                provider: selectedProvider,
-                config: formData
-            };
-
-            const res = await apiClient.post('/connections', payload);
-            
-            if (res.status !== 201 && res.status !== 200) {
-                throw new Error('Failed to save connection');
-            }
-            
-            if (onSuccess) onSuccess();
-        } catch (err: any) {
-            setError(err.response?.data?.message || err.message || "An error occurred while saving.");
-        } finally {
-            setIsTesting(false);
-        }
-  };
-
-  const handleTestConnection = async () => {
-    if (!validateInput()) {
-        setError("Invalid format detected. Please check your credentials.");
+    if (!connectionName.trim()) {
+        setError("Please provide a name for this connection.");
         return;
     }
+    setIsSaving(true);
+    setError(null);
+    try {
+        await saveConnection({ name: connectionName.trim(), provider: selectedProvider!, config: formData });
+        onSaved();
+    } catch (err) {
+        setError(reason(err));
+    } finally {
+        setIsSaving(false);
+    }
+  };
 
+  // The server checks the details and says what is wrong with them
+  const handleTestConnection = async () => {
+    const tested = version.current;
     setIsTesting(true);
     setError(null);
-
     try {
-        const res = await apiClient.post('/db/test-connection', {
-            provider: selectedProvider,
-            config: formData
-        });
-        
-        if (res.data.ok) {
+        const result = await testConnection({ provider: selectedProvider!, config: formData });
+        if (tested !== version.current) return;
+        if (result.ok) {
             setTestSuccess(true);
+            setIsEncrypted(result.encrypted !== false);
         } else {
-            setError(res.data.message || "Connection failed. Check your credentials.");
+            setError(result.message || "Connection failed. Check your credentials.");
         }
-    } catch (err: any) {
-        setError(err.response?.data?.message || err.message || "Network error while testing connection.");
+    } catch (err) {
+        if (tested === version.current) setError(reason(err));
     } finally {
-        setIsTesting(false);
+        if (tested === version.current) setIsTesting(false);
     }
   };
 
@@ -287,8 +231,9 @@ const AddDatabaseForm = ({ onSuccess }: { onSuccess?: () => void }) => {
         case 'MongoDB': return 'Format: mongodb+srv://username:password@cluster.mongodb.net/database';
         case 'MySQL':
         case 'PostgreSQL':
-        case 'MariaDB': return `Format: ${selectedProvider.toLowerCase()}://username:password@hostname:port/database_name`;
-        case 'Redis': return 'Format: redis://:password@hostname:port/db_number';
+        case 'MariaDB': return `Format: ${selectedProvider.toLowerCase()}://username:password@hostname:port/database_name. ServX uses SSL when the server offers it; add ?sslmode=verify-full to also check the certificate. A user with read-only rights is enough.`;
+        case 'Redis': return 'Format: redis://:password@hostname:port/db_number, or rediss:// for SSL';
+        case 'AWS RDS': return 'For PostgreSQL on RDS. If yours runs MySQL or MariaDB, choose that tile instead and use the RDS endpoint as the host. Public access has to be on.';
         default: return 'Fill in the connection details provided by your database host.';
      }
   };
@@ -336,7 +281,7 @@ const AddDatabaseForm = ({ onSuccess }: { onSuccess?: () => void }) => {
                     key={p.id}
                     type="button"
                     aria-pressed={selectedProvider === p.id}
-                    onClick={() => { setSelectedProvider(p.id); setFormData({}); setTestSuccess(false); setShowHelp(false); }}
+                    onClick={() => { setSelectedProvider(p.id); setFormData({}); detailsChanged(); setShowHelp(false); }}
                     className={cn(
                         "relative flex flex-col items-center justify-center gap-2 rounded-sm border bg-card px-2 py-3 transition-colors duration-150",
                         selectedProvider === p.id 
@@ -406,12 +351,18 @@ const AddDatabaseForm = ({ onSuccess }: { onSuccess?: () => void }) => {
                     </div>
                 )}
 
+                {testSuccess && !isEncrypted && (
+                    <p className="mb-4 rounded-sm border border-hold/50 bg-hold/10 p-3 text-[13px]">
+                        This connection is not encrypted, so the password and data travel readable over the internet. Turn on SSL at your database host if you can.
+                    </p>
+                )}
+
                 {/* 3. Action Buttons */}
                 <div className="flex flex-wrap justify-end gap-2 border-t pt-4">
                     <Button
                         type="button"
                         variant="ghost"
-                        onClick={() => { setSelectedProvider(null); if (onSuccess) onSuccess(); }} 
+                        onClick={onCancel}
                     >
                         Cancel
                     </Button>
@@ -445,7 +396,8 @@ const AddDatabaseForm = ({ onSuccess }: { onSuccess?: () => void }) => {
                     </Button>
 
                     {testSuccess && (
-                        <Button type="button" onClick={handleSaveConnection}>
+                        <Button type="button" onClick={handleSaveConnection} disabled={isSaving}>
+                            {isSaving && <Loader2 className="animate-spin" />}
                             Save
                         </Button>
                     )}

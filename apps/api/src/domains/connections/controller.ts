@@ -5,6 +5,7 @@ import { HOSTING_PROVIDERS } from '@servx/config';
 import type { UserConnectionProvider } from '@servx/types';
 
 import * as svc from './service';
+import { resolveAdapter } from '../databases/adapters';
 import { canSeeConnection, getTeamGrant, resolveConnectionOwner } from '../admin/service';
 import { ForbiddenError } from '@servx/errors';
 
@@ -34,24 +35,8 @@ export async function createConnection(
       throw new ValidationError('name, provider, and config are required');
     }
 
-    // Firebase-specific input validation
-    if (provider === 'Firebase') {
-      const raw = config.serviceAccountJson as string | undefined;
-      if (!raw) {
-        throw new ValidationError('Service Account JSON is required for Firebase.');
-      }
-      let parsed: Record<string, unknown>;
-      try {
-        parsed = JSON.parse(raw) as Record<string, unknown>;
-      } catch {
-        throw new ValidationError('Invalid Service Account JSON format.');
-      }
-      if (!parsed.project_id || !parsed.private_key || !parsed.client_email) {
-        throw new ValidationError(
-          'Service Account JSON missing required fields: project_id, private_key, client_email.'
-        );
-      }
-    }
+    // An address that can never work is refused here, with the reason, and not on every later visit
+    if (!Object.values(HOSTING_PROVIDERS).some((p) => p.dbName === provider)) resolveAdapter(provider, config);
 
     const result = await svc.saveConnection(req.user.uid, req.user.email, name, provider, config);
     res.status(201).json(result);

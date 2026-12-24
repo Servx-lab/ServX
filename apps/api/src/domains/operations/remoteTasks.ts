@@ -9,9 +9,12 @@ import { createGzip } from 'zlib';
 
 import { AppError, ValidationError } from '@servx/errors';
 
+import { databaseAddress } from '../../utils/publicNetwork';
 import { getBackupStorage, uploadBackup } from '../../utils/s3Upload';
 import { RedisAdapter } from '../databases/adapters/redis.adapter';
+import { createMongoClient } from '../databases/adapters/mongodb.adapter';
 import { resolvePostgresUri } from '../databases/adapters/postgres.adapter';
+import { toDatabaseError } from '../databases/errors';
 import { getDecryptedConfig } from '../databases/service';
 import { syncRepoDetails } from '../github/controller';
 
@@ -136,9 +139,23 @@ async function dumpToFile(dump: DumpCommand, dir: string): Promise<string> {
   return filePath;
 }
 
+/** The dump tools connect on their own, so the addresses are checked before they start. */
+async function assertDumpTarget(provider: string, config: Record<string, unknown>): Promise<void> {
+  try {
+    const hosts =
+      provider === 'MongoDB'
+        ? createMongoClient(config.connectionUri).options.hosts.map((h) => h.toString().replace(/:\d+$/, ''))
+        : [new URL(provider === 'PostgreSQL' || provider === 'AWS RDS' ? resolvePostgresUri(config) : String(config.connectionUri)).hostname];
+    await Promise.all(hosts.map((host) => databaseAddress(host.replace(/^\[|\]$/g, ''))));
+  } catch (err) {
+    throw toDatabaseError(err);
+  }
+}
+
 async function planBackup(userId: string, connectionId: string): Promise<TaskPlan> {
   const { provider, config } = await getDecryptedConfig(connectionId, userId);
   const dump = buildDumpCommand(provider, config);
+  await assertDumpTarget(provider, config);
 
   const storage = getBackupStorage();
   if (!storage) {
@@ -180,8 +197,8 @@ async function planRedisFlush(userId: string, connectionId: string): Promise<Tas
   let keys: number;
   try {
     keys = await redis.countKeys();
-  } catch (err: any) {
-    throw new AppError(`Cannot reach this Redis server: ${err.message}`, 502, 'REDIS_UNREACHABLE');
+  } catch (err) {
+    throw toDatabaseError(err);
   }
 
   return {

@@ -1,10 +1,13 @@
-import { lookup as systemLookup } from 'dns';
 import http from 'http';
 import https from 'https';
-import { BlockList, isIP, type LookupFunction } from 'net';
+import { isIP } from 'net';
 import type { TLSSocket } from 'tls';
 
 import { AppError } from '@servx/errors';
+
+import { isPublicAddress, publicLookup } from '../../utils/publicNetwork';
+
+export { isPublicAddress };
 
 const TIMEOUT_MS = 8000;
 const MAX_BODY_BYTES = 512 * 1024;
@@ -12,40 +15,6 @@ const MAX_REDIRECTS = 5;
 export const USER_AGENT = 'ServX-Exposure-Scanner/1.0 (+https://servx.vercel.app)';
 /** Sent with every page request: a site that answers "allowed" to it allows everyone. */
 export const PROBE_ORIGIN = 'https://servx-scan.example';
-
-// ─── Which addresses may be scanned ──────────────────────────────────────────
-
-const internal = new BlockList();
-for (const [net, bits] of [
-  ['0.0.0.0', 8], ['10.0.0.0', 8], ['100.64.0.0', 10], ['127.0.0.0', 8], ['169.254.0.0', 16], ['172.16.0.0', 12],
-  ['192.0.0.0', 24], ['192.0.2.0', 24], ['192.168.0.0', 16], ['198.18.0.0', 15], ['198.51.100.0', 24],
-  ['203.0.113.0', 24], ['224.0.0.0', 4], ['240.0.0.0', 4],
-] as const) internal.addSubnet(net, bits, 'ipv4');
-for (const [net, bits] of [
-  ['::', 96], ['64:ff9b::', 96], ['100::', 64], ['2001:db8::', 32], ['2002::', 16], ['fc00::', 7], ['fe80::', 10], ['ff00::', 8],
-] as const) internal.addSubnet(net, bits, 'ipv6');
-
-/** False for private, local and reserved addresses. Without this a domain that points at 127.0.0.1 would have ServX scan its own server. */
-export function isPublicAddress(address: string): boolean {
-  const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(address);
-  const ip = mapped ? mapped[1] : address;
-  const family = isIP(ip);
-  if (family === 6 && /^::ffff:/i.test(ip)) return false;
-  return family !== 0 && !internal.check(ip, family === 6 ? 'ipv6' : 'ipv4');
-}
-
-/** Checked at connection time, so a name that changes its address between check and use gains nothing. */
-const publicLookup: LookupFunction = (hostname, options, callback) => {
-  systemLookup(hostname, { ...options, all: true }, (err, addresses) => {
-    if (err) return callback(err, '', 0);
-    const allowed = addresses.filter((a) => isPublicAddress(a.address));
-    if (!allowed.length) {
-      return callback(Object.assign(new Error(`${hostname} has no public address`), { code: 'ENOTPUBLIC' }), '', 0);
-    }
-    if (options.all) return callback(null, allowed as any);
-    return callback(null, allowed[0].address, allowed[0].family);
-  });
-};
 
 // ─── HTTP ────────────────────────────────────────────────────────────────────
 

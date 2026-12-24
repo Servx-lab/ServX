@@ -1,4 +1,6 @@
+import { ValidationError } from '@servx/errors';
 import type { UserConnectionProvider } from '@servx/types';
+
 import type { IDbAdapter } from './base.adapter';
 
 import { MongoDbAdapter } from './mongodb.adapter';
@@ -28,6 +30,6 @@ export function resolveAdapter(provider: UserConnectionProvider, config: Record<
     case 'Supabase':
       return new SupabaseAdapter(config);
     default:
-      throw new Error(`No database adapter implemented for provider: ${provider}`);
+      throw new ValidationError(`${provider} is not a database that ServX can open.`);
   }
 }

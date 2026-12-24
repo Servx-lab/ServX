@@ -1,19 +1,51 @@
 /**
- * base.adapter.ts
  * Central contract for all database provider adapters.
- * Every adapter must implement IDbAdapter.
+ * Adapters only read: everything they run must leave the user's database unchanged.
  */
 
 export interface AdapterDatabase {
   name: string;
   sizeOnDisk?: number;
+  /** The one the saved address names: it opens first. */
+  isDefault?: boolean;
 }
 
 export interface AdapterTable {
   name: string;
+  /** An estimate from the server's own statistics: counting a large table takes minutes. */
   rowCount?: number;
-  sizeBytes?: number;
-  type?: string; // e.g. "table", "view", "collection", "key"
+  type?: string; // "table", "view", "collection", "key"
+}
+
+export interface TableList {
+  tables: AdapterTable[];
+  /** There are more than were read. */
+  truncated?: boolean;
+}
+
+export interface RowQuery {
+  limit: number;
+  offset: number;
+  sort?: { column: string; descending: boolean };
+  /** Rows whose column contains this text; equals it where the database cannot search inside a value. */
+  filter?: { column: string; text: string };
+}
+
+export interface AdapterColumn {
+  name: string;
+  type?: string;
+  /** Part of the primary key. */
+  key?: boolean;
+}
+
+export interface RowPage {
+  rows: Record<string, unknown>[];
+  columns: AdapterColumn[];
+  hasMore: boolean;
+  /** False where the order is given by the data itself, such as a Redis list. */
+  searchable: boolean;
+  /** Shown next to the name, e.g. when a Redis key expires. */
+  note?: string;
 }
 
 export interface DbStats {
@@ -26,37 +58,20 @@ export interface DbStats {
   extra?: Record<string, unknown>;
 }
 
-export interface ConnectionTestResult {
-  ok: boolean;
-  latencyMs: number;
-  message?: string;
-}
-
 export interface IDbAdapter {
-  /**
-   * List top-level "databases" or "schemas" or logical partitions.
-   * For Redis: returns DB index list (db0, db1…).
-   * For Firebase/Supabase: returns a single pseudo-database entry.
-   */
+  /** Databases, schemas or logical partitions. Services with only one return a single entry. */
   listDatabases(): Promise<AdapterDatabase[]>;
 
-  /**
-   * List tables / collections / keys within a logical database.
-   */
-  listTables(dbName: string): Promise<AdapterTable[]>;
+  /** Tables, collections or keys. `search` narrows them where there can be too many to list. */
+  listTables(dbName: string, search?: string): Promise<TableList>;
 
-  /**
-   * Fetch up to `limit` rows/documents/keys from a table/collection.
-   */
-  queryRows(dbName: string, table: string, limit?: number): Promise<unknown[]>;
+  queryRows(dbName: string, table: string, query: RowQuery): Promise<RowPage>;
 
-  /**
-   * Verify connectivity. Resolves true on success, throws on any failure.
-   */
-  ping(): Promise<true>;
+  /** Throws on any failure. Resolves to whether the connection is encrypted. */
+  ping(): Promise<{ encrypted: boolean }>;
 
-  /**
-   * Optional server-level metrics/stats.
-   */
-  getStats?(): Promise<DbStats>;
+  getStats(): Promise<DbStats>;
+
+  /** Frees what the adapter keeps open between calls. */
+  close?(): Promise<void>;
 }
