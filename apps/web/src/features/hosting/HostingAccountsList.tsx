@@ -7,7 +7,7 @@ import { PROVIDER_CONFIGS } from './constants/providerConfigs';
 import { useLocalCache } from '@/hooks/useLocalCache';
 import imageCompression from 'browser-image-compression';
 import { MoreHorizontal, ImagePlus, Edit2, Trash2, Loader2 } from 'lucide-react';
-import { Panel } from '@/components/kit';
+import { Panel } from '@/components/drawing';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 import {
@@ -148,7 +148,7 @@ const HostingAccountsList: React.FC<HostingAccountsListProps> = ({ activeConnect
   };
 
   return (
-    <Panel title="Connected accounts" flush>
+    <Panel title="Connected accounts" bodyClassName="p-0">
       <input 
         type="file" 
         ref={fileInputRef} 
@@ -156,7 +156,7 @@ const HostingAccountsList: React.FC<HostingAccountsListProps> = ({ activeConnect
         accept="image/png, image/jpeg, image/webp"
         onChange={handleFileUpload} 
       />
-      <nav aria-label="Connected accounts" className="no-scrollbar max-h-72 space-y-0.5 overflow-y-auto px-2 pb-3 md:px-3">
+      <nav className="max-h-72 overflow-y-auto no-scrollbar">
         {hostingConnections.map((conn) => {
           const configKey = Object.keys(PROVIDER_CONFIGS).find(
             k => PROVIDER_CONFIGS[k].label.toLowerCase() === conn.provider.toLowerCase() || 
@@ -179,27 +179,27 @@ const HostingAccountsList: React.FC<HostingAccountsListProps> = ({ activeConnect
           const initial = displayName.charAt(0).toUpperCase();
 
           const avatarBlock = (
-            <div className="relative h-9 w-9 shrink-0">
+            <div className="relative h-8 w-8 shrink-0">
               {resolvedAvatarUrl ? (
                 <img
                   src={resolvedAvatarUrl}
                   alt={displayName}
-                  className="h-full w-full rounded-xl object-cover"
+                  className="h-full w-full rounded-sm border object-cover"
                 />
               ) : (
-                <div className="grid h-full w-full place-items-center rounded-xl bg-muted text-[13px] font-semibold text-muted-foreground">
+                <div className="grid h-full w-full place-items-center rounded-sm border bg-secondary font-mono text-xs font-semibold text-muted-foreground">
                   {initial}
                 </div>
               )}
               
               {/* Provider Logo Overlay */}
-              <div className="absolute -bottom-1 -right-1 grid h-4 w-4 place-items-center rounded-full border bg-card [&>svg]:!h-2 [&>svg]:!w-2 [&>svg]:!fill-foreground [&>svg]:!text-foreground">
+              <div className="absolute -bottom-1 -right-1 grid h-3.5 w-3.5 place-items-center rounded-sm border bg-background [&>svg]:!h-2 [&>svg]:!w-2 [&>svg]:!fill-foreground [&>svg]:!text-foreground">
                 {config.logoSmall}
               </div>
               
               {/* Upload Overlay (Loading State) */}
               {isUploading === conn._id && (
-                <div className="absolute inset-0 grid place-items-center rounded-xl bg-background/80">
+                <div className="absolute inset-0 grid place-items-center rounded-sm bg-background/80">
                   <Loader2 className="h-4 w-4 animate-spin text-foreground" />
                 </div>
               )}
@@ -209,11 +209,13 @@ const HostingAccountsList: React.FC<HostingAccountsListProps> = ({ activeConnect
           return (
             <div
               key={conn._id}
-              data-current={isActive}
-              className="group row p-0"
+              className={cn(
+                'group flex items-center border-b border-l-2 transition-colors duration-150 last:border-b-0',
+                isActive ? 'border-l-foreground bg-accent' : 'border-l-transparent hover:bg-accent/60',
+              )}
             >
               {editingId === conn._id ? (
-                <div className="flex min-w-0 flex-1 cursor-default items-center gap-3 px-3 py-2.5">
+                <div className="flex min-w-0 flex-1 cursor-default items-center gap-3 px-4 py-2.5">
                   {avatarBlock}
                   <Input
                     ref={inputRef}
@@ -235,7 +237,7 @@ const HostingAccountsList: React.FC<HostingAccountsListProps> = ({ activeConnect
                 <>
                   <NavLink
                     to={`/hosting/${config.key}/${conn._id}`}
-                    className="flex min-w-0 flex-1 items-center gap-3 px-3 py-2.5"
+                    className="flex min-w-0 flex-1 items-center gap-3 px-4 py-2.5"
                   >
                     {avatarBlock}
                     <span className={cn('flex-1 truncate text-sm', isActive ? 'font-semibold text-foreground' : 'text-muted-foreground group-hover:text-foreground')}>
@@ -244,7 +246,7 @@ const HostingAccountsList: React.FC<HostingAccountsListProps> = ({ activeConnect
                   </NavLink>
                   
                   {conn.shared ? (
-                    <span className="label shrink-0 pr-3" title="A team owner shared this account with you">
+                    <span className="label-caps shrink-0 pr-3 text-muted-foreground" title="A team owner shared this account with you">
                       Shared
                     </span>
                   ) : (
@@ -254,7 +256,7 @@ const HostingAccountsList: React.FC<HostingAccountsListProps> = ({ activeConnect
                         <button
                           type="button"
                           aria-label={`Options for ${displayName}`}
-                          className="rounded-xl p-1.5 text-muted-foreground outline-none transition-opacity hover:bg-accent hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:opacity-100 md:opacity-0 md:group-hover:opacity-100"
+                          className="rounded-sm p-1.5 text-muted-foreground outline-none transition-opacity hover:bg-accent hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:opacity-100 md:opacity-0 md:group-hover:opacity-100"
                         >
                           <MoreHorizontal className="h-4 w-4" />
                         </button>

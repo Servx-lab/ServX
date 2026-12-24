@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { PageLayout } from '@/components/layout/PageLayout';
 import { Mail, Loader2, AlertCircle, RefreshCw } from 'lucide-react';
 import { Button } from "@/components/ui/button";
-import { EmptyState, Panel, Status } from "@/components/kit";
+import { EmptySheet, Panel, Status } from "@/components/drawing";
 import { useSearchParams } from 'react-router-dom';
 import { useGmailStatus, useGmailInbox, useGoogleAuthUrl } from './hooks';
 import { connectGmail } from './api';
@@ -115,6 +115,7 @@ const Emails = () => {
     <PageLayout 
       title="Emails"
       subtitle="Manage your connected inboxes"
+      fullWidth={true}
       headerContent={
         isConnected && (
           <Button
@@ -129,17 +130,17 @@ const Emails = () => {
         )
       }
     >
-      <div className="w-full animate-rise-in">
+      <div className="w-full animate-sheet-in">
         {isLoadingStatus ? (
           <div className="flex items-center justify-center gap-2 py-24 text-sm text-muted-foreground" role="status">
             <Loader2 className="h-4 w-4 animate-spin" />
             Checking your Gmail connection...
           </div>
         ) : statusFailed ? (
-          <EmptyState icon={AlertCircle} title="Could not check your Gmail connection. Please reload the page." className="mx-auto max-w-xl" />
+          <EmptySheet icon={AlertCircle} title="Could not check your Gmail connection. Please reload the page." className="mx-auto max-w-xl" />
         ) : !isConnected ? (
           /* Connection UI */
-          <EmptyState
+          <EmptySheet
             icon={GoogleMark}
             title="Connect Gmail"
             className="mx-auto max-w-xl"
@@ -158,17 +159,17 @@ const Emails = () => {
           >
             <p>Link your Google account to read your emails directly inside the ServX dashboard.</p>
             {shownError && (
-              <div role="alert" className="mt-4 flex items-start gap-2 rounded-2xl bg-redline/10 p-4 text-left text-sm text-redline">
+              <div role="alert" className="mt-4 flex items-start gap-2 rounded-sm border border-redline/50 bg-redline/10 p-3 text-left text-sm text-redline">
                 <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
                 <span>{shownError}</span>
               </div>
             )}
-          </EmptyState>
+          </EmptySheet>
         ) : (
           /* Inbox Viewer */
           <div className="flex flex-col gap-5">
             {shownError && (
-              <div role="alert" className="flex flex-wrap items-center gap-3 rounded-2xl bg-redline/10 p-4 text-redline">
+              <div role="alert" className="flex flex-wrap items-center gap-3 rounded-sm border border-redline/50 bg-redline/10 p-3 text-redline">
                 <AlertCircle className="h-4 w-4 shrink-0" />
                 <p className="min-w-0 flex-1 text-sm">{shownError}</p>
                 {inboxError && (
@@ -182,7 +183,7 @@ const Emails = () => {
             <Panel
               title="Recent Emails"
               actions={!inboxError && <Status tone="approved">Connected</Status>}
-              flush
+              bodyClassName="p-0"
             >
               {isLoadingEmails ? (
                 <div className="flex items-center justify-center gap-2 py-16 text-sm text-muted-foreground" role="status">
@@ -191,11 +192,11 @@ const Emails = () => {
                 </div>
               ) : inboxError ? (
                 <div className="p-4">
-                  <EmptyState icon={Mail} title="Your inbox could not be loaded." />
+                  <EmptySheet icon={Mail} title="Your inbox could not be loaded." />
                 </div>
               ) : emails.length === 0 ? (
                 <div className="p-4">
-                  <EmptyState icon={Mail} title="No recent emails found." />
+                  <EmptySheet icon={Mail} title="No recent emails found." />
                 </div>
               ) : (
                 <ul>
@@ -205,10 +206,10 @@ const Emails = () => {
                     const senderName = fromMatch ? fromMatch[1].replace(/"/g, '') : email.from;
 
                     return (
-                      <li key={email.id} className="border-t px-5 py-4 first:border-t-0 hover:bg-secondary/50 md:px-6">
+                      <li key={email.id} className="border-b px-4 py-3 last:border-b-0 hover:bg-accent/60">
                         <div className="flex items-start justify-between gap-4">
                           <h3 className="min-w-0 truncate text-sm font-semibold">{senderName}</h3>
-                          <span className="shrink-0 whitespace-nowrap text-[13px] text-muted-foreground">
+                          <span className="shrink-0 whitespace-nowrap font-mono text-[11px] text-muted-foreground">
                             {new Date(email.date).toLocaleDateString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
                           </span>
                         </div>

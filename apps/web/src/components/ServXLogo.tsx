@@ -23,7 +23,7 @@ export const ServXLogo: React.FC<ServXLogoProps> = ({
 }) => (
   <div className={cn('flex flex-col items-center justify-center', className)}>
     <div className="flex items-center gap-2.5">
-      <img src="/Servx.webp" alt={wordmark ? '' : 'ServX'} className={cn(MARK[size], 'select-none rounded-full object-contain ring-1 ring-foreground/20')} />
+      <img src="/Servx.webp" alt={wordmark ? '' : 'ServX'} className={cn(MARK[size], 'select-none rounded-full object-contain dark:ring-1 dark:ring-line-strong')} />
       {wordmark && (
         <span className={cn(WORD[size], 'font-display font-extrabold leading-none tracking-[-0.02em] [font-stretch:112%]')}>
           ServX

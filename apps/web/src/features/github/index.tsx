@@ -6,6 +6,8 @@ const GitHub = () => {
     <PageLayout
       title="GitHub"
       subtitle="Connect your repositories for automated scanning and insights."
+      fullWidth
+      noPadding
     >
       <GitHubIntegration />
     </PageLayout>

@@ -4,13 +4,12 @@
 
 **File:** `apps/web/src/components/DashboardLayout.tsx`
 
-The **shell** for signed-in pages: the dock on the left (a bar at the bottom on phones) and the page beside it. Uses React Router **`Outlet`**, so moving between pages does not reload the shell.
+Provides the main **shell** for authenticated pages: typically a **sidebar** region plus a **main** content area (often styled as a card on a contrasting background). Uses React Router **`Outlet`** so nested route components render inside the main panel without remounting the shell on navigation.
 
-## `Dock` and `PhoneDock`
+## `Sidebar`
 
 **File:** `apps/web/src/components/Sidebar.tsx`
 
-- An always dark rail. It opens on hover or keyboard focus and can be pinned open.
 - Navigation links (dashboard, databases, GitHub, hosting providers, operations, admin, etc.).
 - User menu with profile photo via **`ProfilePhoto`** (see [shared-components.md](./shared-components.md)), profile and connections shortcuts, logout.
 - Uses **`NavLink`** for active route styling.

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { toneFor } from "./kit";
+import { toneFor } from "./drawing";
 
 describe("toneFor", () => {
   it("keeps green for healthy states only", () => {

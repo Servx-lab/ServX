@@ -72,10 +72,16 @@ export default {
         "hold-mark": "hsl(var(--hold-mark))",
         approved: "hsl(var(--approved))",
         note: "hsl(var(--note))",
-        high: "hsl(var(--high))",
-        brand: {
-          DEFAULT: "hsl(var(--brand))",
-          foreground: "hsl(var(--brand-foreground))",
+        highlight: "hsl(var(--highlight))",
+        sidebar: {
+          DEFAULT: "hsl(var(--sidebar-background))",
+          foreground: "hsl(var(--sidebar-foreground))",
+          primary: "hsl(var(--sidebar-primary))",
+          "primary-foreground": "hsl(var(--sidebar-primary-foreground))",
+          accent: "hsl(var(--sidebar-accent))",
+          "accent-foreground": "hsl(var(--sidebar-accent-foreground))",
+          border: "hsl(var(--sidebar-border))",
+          ring: "hsl(var(--sidebar-ring))",
         },
       },
       borderRadius: {
@@ -95,9 +101,8 @@ export default {
           from: { height: "var(--radix-accordion-content-height)" },
           to: { height: "0" },
         },
-        loader: {
-          from: { transform: "translateX(-100%)" },
-          to: { transform: "translateX(200%)" },
+        "flow-dash": {
+          to: { strokeDashoffset: "-20" },
         },
         "draw-line": {
           from: { strokeDashoffset: "var(--len, 400)" },
@@ -110,17 +115,17 @@ export default {
         "toast-out": {
           to: { opacity: "0", transform: "translateY(16px) scale(0.97)", filter: "blur(2px)" },
         },
-        "rise-in": {
-          from: { opacity: "0", transform: "translateY(14px)" },
+        "sheet-in": {
+          from: { opacity: "0", clipPath: "inset(0 0 100% 0)" },
+          to: { opacity: "1", clipPath: "inset(0 0 0 0)" },
         },
       },
       animation: {
         "accordion-down": "accordion-down 0.2s ease-out",
         "accordion-up": "accordion-up 0.2s ease-out",
-        loader: "loader 1.1s ease-in-out infinite",
+        "flow-dash": "flow-dash 1s linear infinite",
         "draw-line": "draw-line 0.9s cubic-bezier(0.16, 1, 0.3, 1) both",
-        // backwards, not both: a transform left on would trap the fixed menus inside
-        "rise-in": "rise-in 0.5s cubic-bezier(0.16, 1, 0.3, 1) backwards",
+        "sheet-in": "sheet-in 0.5s cubic-bezier(0.16, 1, 0.3, 1) both",
         "toast-in": "toast-in 350ms cubic-bezier(0.22, 1, 0.36, 1) both",
         "toast-out": "toast-out 250ms cubic-bezier(0.22, 1, 0.36, 1) both",
       },

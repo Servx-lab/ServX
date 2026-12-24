@@ -8,7 +8,7 @@ import {
   Bar,
   Cell,
 } from 'recharts';
-import { FieldLabel, Panel, sentence } from '@/components/kit';
+import { Caps, Panel } from '@/components/drawing';
 import { ChartTooltip, ChartTooltipContent, TOOLTIP_GLIDE_MS } from '@/components/vendor/evilcharts/chart-tooltip';
 import { ShareMeter } from '@/components/vendor/bencho/share-meter';
 
@@ -23,23 +23,37 @@ interface HostingChartsProps {
   deploysTotal: number;
 }
 
-const TONE_VAR: Record<StateTone, string> = {
+/** `ink` draws a series that is a plain count, not a state: the markup tones stay for status. */
+type SeriesTone = StateTone | 'ink';
+const TONES: SeriesTone[] = ['redline', 'hold', 'approved', 'note', 'neutral', 'ink'];
+const TONE_VAR: Record<SeriesTone, string> = {
   redline: '--redline',
   hold: '--hold-mark',
   approved: '--approved',
   note: '--note',
-  neutral: '--line-strong',
+  neutral: '--muted-foreground',
+  ink: '--foreground',
 };
-const toneColor = (tone: StateTone) => `hsl(var(${TONE_VAR[tone]}))`;
-/** Deploys per week are a plain count, not a state, so they take the accent */
-const COUNT = 'hsl(var(--brand))';
+const toneColor = (tone: SeriesTone) => `hsl(var(${TONE_VAR[tone]}))`;
 
-const tick = { fontSize: 12, fill: 'hsl(var(--muted-foreground))' };
+/** 45-degree hatch in each markup tone: the fill texture of the drawing set. Returns a native <defs>, the only kind of child recharts passes through. */
+const hatchDefs = (prefix: string) => (
+  <defs>
+    {TONES.map((tone) => (
+      <pattern key={tone} id={`${prefix}-${tone}`} patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)">
+        <line x1="0" y1="0" x2="0" y2="6" style={{ stroke: toneColor(tone), strokeWidth: 1.5 }} />
+      </pattern>
+    ))}
+  </defs>
+);
+
+const tick = { fontSize: 11, fill: 'hsl(var(--muted-foreground))' };
+/** Bars and pie sectors are hatched: their tooltip square takes the colour of the entry's state. */
 const entryTone = (item: { payload?: unknown }) =>
   toneColor(((item.payload as { tone?: StateTone } | undefined)?.tone) ?? 'neutral');
 
 const NoData = ({ children = 'No data' }: { children?: React.ReactNode }) => (
-  <div className="absolute inset-0 flex items-center justify-center rounded-2xl bg-secondary/50 text-sm text-muted-foreground">
+  <div className="absolute inset-0 flex items-center justify-center rounded-sm border border-dashed border-line-strong text-sm text-muted-foreground">
     {children}
   </div>
 );
@@ -63,20 +77,21 @@ export const HostingCharts: React.FC<HostingChartsProps> = ({
       <Panel
         title="Deployments over time"
         description={`Latest ${deploysTotal} deploys, by week`}
-        actions={<FieldLabel>Total {shown}</FieldLabel>}
+        actions={<Caps>Total {shown}</Caps>}
         className="flex flex-col"
         bodyClassName="flex flex-1 flex-col"
       >
-        <div className="relative min-h-44 flex-1">
+        <div className="relative min-h-44 flex-1 font-mono">
           {shown > 0 ? (
             <div className="absolute inset-0">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={deploymentTimeline} margin={{ top: 8, right: 22, left: -20, bottom: 0 }} barCategoryGap="22%" maxBarSize={24}>
+              <BarChart data={deploymentTimeline} margin={{ top: 8, right: 22, left: -20, bottom: 0 }} barCategoryGap="22%" maxBarSize={36}>
+                {hatchDefs('hatch-deploys')}
                 <CartesianGrid stroke="hsl(var(--border))" vertical={false} />
-                <XAxis dataKey="date" tick={tick} tickLine={false} axisLine={{ stroke: 'hsl(var(--border))' }} interval="preserveStartEnd" minTickGap={16} />
+                <XAxis dataKey="date" tick={tick} tickLine={false} axisLine={{ stroke: 'hsl(var(--line-strong))' }} interval="preserveStartEnd" minTickGap={16} />
                 <YAxis tick={tick} tickLine={false} axisLine={false} allowDecimals={false} />
-                <ChartTooltip animationDuration={TOOLTIP_GLIDE_MS} cursor={{ fill: 'hsl(var(--accent))' }} content={<ChartTooltipContent indicatorColor={() => COUNT} labelFormatter={(label) => `Week of ${label}`} />} />
-                <Bar dataKey="count" name="Deploys" fill={COUNT} radius={[4, 4, 0, 0]} isAnimationActive={false} />
+                <ChartTooltip animationDuration={TOOLTIP_GLIDE_MS} cursor={{ fill: 'hsl(var(--accent))' }} content={<ChartTooltipContent indicatorColor={() => toneColor('ink')} labelFormatter={(label) => `Week of ${label}`} />} />
+                <Bar dataKey="count" name="Deploys" fill="url(#hatch-deploys-ink)" stroke={toneColor('ink')} strokeWidth={1.25} isAnimationActive={false} />
               </BarChart>
             </ResponsiveContainer>
             </div>
@@ -92,7 +107,7 @@ export const HostingCharts: React.FC<HostingChartsProps> = ({
         className="flex flex-col"
         bodyClassName="flex flex-1 flex-col"
       >
-        <div className="relative min-h-44 flex-1">
+        <div className="relative min-h-44 flex-1 font-mono">
           {serviceStatusData.length > 0 ? (
             <div className="absolute inset-0">
             <ResponsiveContainer width="100%" height="100%">
@@ -102,17 +117,20 @@ export const HostingCharts: React.FC<HostingChartsProps> = ({
                 data={serviceStatusData}
                 margin={{ top: 8, right: 16, left: 0, bottom: 0 }}
               >
+                {hatchDefs('hatch-status')}
                 <CartesianGrid stroke="hsl(var(--border))" horizontal={false} />
-                <XAxis type="number" tick={tick} tickLine={false} axisLine={{ stroke: 'hsl(var(--border))' }} allowDecimals={false} />
-                <YAxis type="category" dataKey="name" width={96} tick={tick} tickFormatter={sentence} tickLine={false} axisLine={{ stroke: 'hsl(var(--border))' }} interval={0} />
+                <XAxis type="number" tick={tick} tickLine={false} axisLine={{ stroke: 'hsl(var(--line-strong))' }} allowDecimals={false} />
+                <YAxis type="category" dataKey="name" width={92} tick={tick} tickLine={false} axisLine={{ stroke: 'hsl(var(--line-strong))' }} interval={0} />
                 <ChartTooltip animationDuration={TOOLTIP_GLIDE_MS} cursor={{ fill: 'hsl(var(--accent) / 0.6)' }} content={<ChartTooltipContent indicatorColor={entryTone} />} />
-                <Bar dataKey="value" name="Services" maxBarSize={20} radius={[0, 4, 4, 0]} isAnimationActive={false}>
+                <Bar dataKey="value" name="Services" maxBarSize={28} isAnimationActive={false}>
                   {serviceStatusData.map((entry, index) => {
                     const tone = entry.tone ?? 'neutral';
                     return (
                       <Cell
                         key={`cell-${index}`}
-                        fill={toneColor(tone)}
+                        fill={`url(#hatch-status-${tone})`}
+                        stroke={toneColor(tone)}
+                        strokeWidth={1.5}
                       />
                     );
                   })}

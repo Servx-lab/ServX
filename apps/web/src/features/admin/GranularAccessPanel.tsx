@@ -9,7 +9,7 @@ import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
 import { Github, Database, Loader2, Globe, Box, Shield, Save, X, Activity, Lock } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { Status } from "@/components/kit";
+import { Status } from "@/components/drawing";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import apiClient from "@/lib/apiClient";
@@ -67,7 +67,7 @@ function SwitchRow({
     <div className={cn("flex items-center justify-between gap-3 border-b px-3 py-2.5 last:border-b-0", className)}>
       <div className="min-w-0">
         <span className="block truncate text-sm font-medium">{label}</span>
-        {detail && <span className="block truncate text-[13px] text-muted-foreground">{detail}</span>}
+        {detail && <span className="block truncate font-mono text-[11px] text-muted-foreground">{detail}</span>}
       </div>
       <div className="flex shrink-0 items-center gap-2">{children}</div>
     </div>
@@ -77,7 +77,7 @@ function SwitchRow({
 /** Dashed frame: nothing here yet. */
 function EmptyNote({ children }: { children: React.ReactNode }) {
   return (
-    <p className="rounded-2xl bg-secondary/50 px-4 py-6 text-center text-sm text-muted-foreground">
+    <p className="rounded-md border border-dashed border-line-strong px-4 py-5 text-center text-sm text-muted-foreground">
       {children}
     </p>
   );
@@ -222,7 +222,7 @@ const GranularAccessPanel: React.FC<GranularAccessPanelProps> = ({
 
   if (loading || !resources || !ga) {
     return (
-      <div ref={containerRef} className="flex scroll-mt-28 items-center justify-center gap-3 border-t border-input/60 bg-background px-4 py-10 text-muted-foreground">
+      <div ref={containerRef} className="flex scroll-mt-28 items-center justify-center gap-3 border-t border-line-strong bg-background px-4 py-10 text-muted-foreground">
         <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
         <span className="min-w-0 break-words text-sm">Loading granular permissions for {userEmail}…</span>
       </div>
@@ -230,7 +230,7 @@ const GranularAccessPanel: React.FC<GranularAccessPanelProps> = ({
   }
 
   return (
-    <div ref={containerRef} className="scroll-mt-28 animate-rise-in border-t border-input/60 bg-background">
+    <div ref={containerRef} className="scroll-mt-28 animate-sheet-in border-t border-line-strong bg-background">
       {/* Panel Header */}
       <div className="flex flex-wrap items-start justify-between gap-3 border-b px-4 py-3">
         <div className="min-w-0">
@@ -239,7 +239,7 @@ const GranularAccessPanel: React.FC<GranularAccessPanelProps> = ({
           </h3>
           <p className="mt-1 break-words text-[13px] text-muted-foreground">
             Configure target visibility and workspace module permissions for{" "}
-            <span className="text-[13px] text-foreground">{userEmail}</span>
+            <span className="font-mono text-[12px] text-foreground">{userEmail}</span>
           </p>
         </div>
         <div className="flex gap-2">
@@ -257,7 +257,7 @@ const GranularAccessPanel: React.FC<GranularAccessPanelProps> = ({
         {/* Global Module Controls */}
         <Group icon={Shield} title="Global Permissions">
           <p className="-mt-1 mb-2 text-[13px] text-muted-foreground">Toggle general access to high-level system modules.</p>
-          <div className="grid rounded-2xl border bg-card sm:grid-cols-3">
+          <div className="grid rounded-md border bg-card sm:grid-cols-3">
             <SwitchRow label="GitHub Portal" detail="Repositories & Commits" className="sm:border-b-0 sm:border-r sm:last:border-r-0">
               <Switch
                 aria-label="GitHub Portal"
@@ -288,7 +288,7 @@ const GranularAccessPanel: React.FC<GranularAccessPanelProps> = ({
             {resources.repos.length === 0 ? (
               <EmptyNote>No repositories loaded. Check that your GitHub account is connected.</EmptyNote>
             ) : (
-              <div className="max-h-[32rem] overflow-y-auto rounded-2xl border bg-card">
+              <div className="max-h-[32rem] overflow-y-auto rounded-md border bg-card">
                 <Accordion type="multiple">
                   {resources.repos.map((repo) => (
                     <AccordionItem key={repo.full_name} value={repo.full_name} className="border-b last:border-b-0">
@@ -296,7 +296,7 @@ const GranularAccessPanel: React.FC<GranularAccessPanelProps> = ({
                         <span className="flex min-w-0 items-center gap-3">
                           <Github className="h-4 w-4 shrink-0 text-muted-foreground" />
                           <span className="truncate text-sm font-medium">{repo.name}</span>
-                          <span className="hidden truncate text-[13px] text-muted-foreground sm:inline">{repo.full_name}</span>
+                          <span className="hidden truncate font-mono text-[11px] text-muted-foreground sm:inline">{repo.full_name}</span>
                         </span>
                       </AccordionTrigger>
                       <AccordionContent className="border-t bg-background p-0">
@@ -326,7 +326,7 @@ const GranularAccessPanel: React.FC<GranularAccessPanelProps> = ({
                         {/* Nested Deployments */}
                         {repo.deployments.length > 0 && (
                           <div className={cn(!deploymentsEnabledMap[repo.full_name] && 'pointer-events-none opacity-50')}>
-                            <p className="label px-3 py-2 text-muted-foreground">Available Deployments</p>
+                            <p className="label-caps px-3 py-2 text-muted-foreground">Available Deployments</p>
                             <div className="border-t bg-card">
                               {repo.deployments.map((depl) => (
                                 <SwitchRow key={depl.id} label={depl.name} detail={depl.provider}>
@@ -352,7 +352,7 @@ const GranularAccessPanel: React.FC<GranularAccessPanelProps> = ({
           <div className="min-w-0 space-y-5">
             {resources.standaloneDeployments.length > 0 && (
               <Group icon={Globe} title="Standalone Deployments">
-                <div className="max-h-64 overflow-y-auto rounded-2xl border bg-card">
+                <div className="max-h-64 overflow-y-auto rounded-md border bg-card">
                   {resources.standaloneDeployments.map((depl) => (
                     <SwitchRow key={depl.id} label={depl.name} detail={depl.provider}>
                       <Switch
@@ -371,7 +371,7 @@ const GranularAccessPanel: React.FC<GranularAccessPanelProps> = ({
               {resources.databases.length === 0 ? (
                 <EmptyNote>No databases connected.</EmptyNote>
               ) : (
-                <div className="max-h-64 overflow-y-auto rounded-2xl border bg-card">
+                <div className="max-h-64 overflow-y-auto rounded-md border bg-card">
                   {resources.databases.map((db) => (
                     <SwitchRow key={db.id} label={db.name} detail={db.provider}>
                       <Switch
@@ -393,7 +393,7 @@ const GranularAccessPanel: React.FC<GranularAccessPanelProps> = ({
               {registeredRepos.length === 0 ? (
                 <EmptyNote>No registered repositories found in Supabase.</EmptyNote>
               ) : (
-                <div className="max-h-64 overflow-y-auto rounded-2xl border bg-card">
+                <div className="max-h-64 overflow-y-auto rounded-md border bg-card">
                   {registeredRepos.map((repo) => {
                     const isVerified = repo.verification_status === 'VERIFIED';
                     const passedTests = repo.verification_status === 'VERIFIED' ? 3 : repo.verification_status === 'ENV_OK' ? 2 : repo.verification_status === 'AUTH_OK' ? 1 : 0;
@@ -422,7 +422,7 @@ const GranularAccessPanel: React.FC<GranularAccessPanelProps> = ({
                               <button
                                 type="button"
                                 aria-label="Why this cannot be assigned yet"
-                                className="grid h-6 w-6 cursor-not-allowed place-items-center rounded-lg bg-secondary text-muted-foreground"
+                                className="grid h-6 w-6 cursor-not-allowed place-items-center rounded-sm border bg-secondary text-muted-foreground"
                               >
                                 <Lock className="h-3 w-3" />
                               </button>

@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Box, ExternalLink, Globe, Terminal, Loader2 } from 'lucide-react';
-import { EmptyState, Panel, Status } from '@/components/kit';
+import { EmptySheet, Panel, Status } from '@/components/drawing';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -117,18 +117,18 @@ export const ServicesTable: React.FC<ServicesTableProps> = ({
 
   const currentServiceName = activeLogServices.find(s => s.id === selectedLogService)?.name || 'Unknown Service';
 
-  const iconLink = 'grid h-7 w-7 place-items-center rounded-xl text-muted-foreground transition-colors duration-150 hover:bg-accent hover:text-foreground';
+  const iconLink = 'grid h-7 w-7 place-items-center rounded-sm text-muted-foreground transition-colors duration-150 hover:bg-accent hover:text-foreground';
 
   return (
-    <Panel flush>
+    <Panel bodyClassName="p-0">
       <Tabs value={activeTab} onValueChange={(v) => handleTabChange(v as 'services' | 'logs')}>
-        <TabsList className="mx-5 mb-4 mt-5 md:mx-6">
-          <TabsTrigger value="services">
+        <TabsList className="h-11 w-full overflow-x-auto px-2">
+          <TabsTrigger value="services" className="h-11">
             <Box className="h-3.5 w-3.5" />
-            Services
+            Services / Projects
           </TabsTrigger>
           {supportsLogs && (
-            <TabsTrigger value="logs">
+            <TabsTrigger value="logs" className="h-11">
               <Terminal className="h-3.5 w-3.5" />
               Recent Logs
             </TabsTrigger>
@@ -140,11 +140,11 @@ export const ServicesTable: React.FC<ServicesTableProps> = ({
         <Table>
           <TableHeader>
             <TableRow className="hover:bg-transparent">
-              <TableHead>Service Name</TableHead>
+              <TableHead className="px-4">Service Name</TableHead>
               <TableHead>Type</TableHead>
               <TableHead>Last Updated</TableHead>
               <TableHead>Status</TableHead>
-              <TableHead><span className="sr-only">Actions</span></TableHead>
+              <TableHead className="px-4"><span className="sr-only">Actions</span></TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -156,15 +156,15 @@ export const ServicesTable: React.FC<ServicesTableProps> = ({
               const consoleLink = getProjectConsoleUrl(providerKey, svc.name, svc.id);
               return (
                 <TableRow key={svc.id}>
-                  <TableCell>
+                  <TableCell className="px-4">
                     <span className="block max-w-[200px] truncate font-medium">{svc.name}</span>
                   </TableCell>
-                  <TableCell className="whitespace-nowrap text-[13px] text-muted-foreground">{svc.type || 'Unknown'}</TableCell>
-                  <TableCell className="whitespace-nowrap text-[13px] text-muted-foreground">{svc.updatedAt ? timeAgo(svc.updatedAt) : '-'}</TableCell>
+                  <TableCell className="whitespace-nowrap font-mono text-[12px] text-muted-foreground">{svc.type || 'Unknown'}</TableCell>
+                  <TableCell className="whitespace-nowrap font-mono text-[12px] text-muted-foreground">{svc.updatedAt ? timeAgo(svc.updatedAt) : '-'}</TableCell>
                   <TableCell>
                     <Status tone={getStateTone(svc.status)}>{svc.status}</Status>
                   </TableCell>
-                  <TableCell>
+                  <TableCell className="px-4">
                     <div className="flex items-center justify-end gap-1">
                       {supportsEnvManager ? (
                         <HostingEnvDialog
@@ -212,9 +212,9 @@ export const ServicesTable: React.FC<ServicesTableProps> = ({
         </Table>
       ) : activeLogServices.length === 0 ? (
         <div className="p-4">
-          <EmptyState icon={Terminal} title="No active services available for logging.">
+          <EmptySheet icon={Terminal} title="No active services available for logging.">
             Suspended projects do not emit logs.
-          </EmptyState>
+          </EmptySheet>
         </div>
       ) : (
         <div className="p-4">
@@ -231,13 +231,13 @@ export const ServicesTable: React.FC<ServicesTableProps> = ({
                 </SelectContent>
               </Select>
             ) : (
-              <span className="font-mono text-[12.5px] text-muted-foreground">{currentServiceName} · Logs</span>
+              <span className="font-mono text-[12px] text-muted-foreground">{currentServiceName} · Logs</span>
             )}
             {isFetchingLogs && <Loader2 size={14} className="animate-spin text-muted-foreground" aria-label="Loading logs" />}
           </div>
 
           {/* Terminal body */}
-          <div className="max-h-[400px] min-h-[200px] space-y-1.5 overflow-y-auto rounded-2xl bg-secondary p-4 font-mono text-[12.5px]">
+          <div className="max-h-[400px] min-h-[200px] space-y-1.5 overflow-y-auto rounded-sm border bg-secondary p-3 font-mono text-[12px]">
             <div className="font-medium text-note">$ Logs for {currentServiceName}, last 7 days, refreshed every 10 seconds</div>
 
             {logs.length === 0 && !isFetchingLogs ? (

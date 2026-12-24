@@ -16,8 +16,7 @@ echo "=========================================================="
 # 2. Docs / apps SQL files (repositories, verification handshake, access management)
 # 3. local-dev/schema.sql (creates missing vault, incident, and profile tables)
 # 4. apps/api/supabase-schema-update.sql (adds multi-tenant user/connection columns to incidents)
-# 5. Columns for the Exposure and Automedic services, then the access lockdown
-# 6. local-dev/seed.sql (idempotent demo seed data)
+# 5. local-dev/seed.sql (idempotent demo seed data)
 
 SQL_FILES=(
     "$REPO_ROOT/supabase/migration-supabase-profiles.sql"
@@ -30,7 +29,6 @@ SQL_FILES=(
     "$REPO_ROOT/docs/features/access-management/migration-supabase.sql"
     "$REPO_ROOT/local-dev/schema.sql"
     "$REPO_ROOT/apps/api/supabase-schema-update.sql"
-    "$REPO_ROOT/supabase/migration-supabase-service-findings.sql"
     "$REPO_ROOT/supabase/migration-supabase-access-lockdown.sql"
     "$REPO_ROOT/local-dev/seed.sql"
 )

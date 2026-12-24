@@ -23,7 +23,6 @@ A robust library of highly-customized, accessible primitives built on top of sha
 ## Ecosystem References
 
 - **`ServXLogo`** — Primary branding component.
-- **`SystemRack`** — The dashboard rack that holds the user's own systems.
-- **`kit.tsx`** — `Panel`, `Status`, `EmptyState`, `IconTile`, `Figure` and the other parts every page is built from.
+- **`MetricCards`** — Open and resolved exposure findings on the dashboard.
 - **Supabase Client** — Initialization details found in [lib/supabase-client.md](./lib/supabase-client.md).
 - **Device id** — `lib/deviceUtils.ts`: a random id per browser (Feeds the zero-trust `SecurityInfo` widget).

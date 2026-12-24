@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { PageLayout } from '@/components/layout/PageLayout';
 import { ProfilePhoto } from "@/components/ProfilePhoto";
 import { personName } from "@/lib/utils";
-import { EmptyState, Panel } from "@/components/kit";
+import { EmptySheet, Panel } from "@/components/drawing";
 import { ShieldAlert, Trash2, Settings } from "lucide-react";
 import {
   Table,
@@ -48,13 +48,13 @@ const Administrator = () => {
   return (
     <PageLayout title="Administration" subtitle="Discover users, assign global roles, and configure granular infrastructure visibility per teammate.">
       {roleError ? (
-        <EmptyState icon={ShieldAlert} title="Team access unavailable">
+        <EmptySheet icon={ShieldAlert} title="Team access unavailable">
           {roleError.response?.status === 403
             ? "Team access required. If you should have it, ask a team owner to add you."
             : "Your team role could not be loaded. Reload the page to try again."}
-        </EmptyState>
+        </EmptySheet>
       ) : (
-        <div className="animate-rise-in space-y-5">
+        <div className="animate-sheet-in space-y-5">
           {/* Search & invite */}
           {isOwner && <UserSearchInviteBar onInvite={handleInvite} inviting={inviteMutation.isPending} />}
 
@@ -62,13 +62,13 @@ const Administrator = () => {
           <Panel
             title="Active team"
             actions={<Badge variant="outline">{admins.length} Members</Badge>}
-            flush
+            bodyClassName="p-0"
           >
             <Table>
               <TableHeader>
                 <TableRow className="hover:bg-transparent">
                   <TableHead>User</TableHead>
-                  <TableHead className="hidden sm:table-cell">Role</TableHead>
+                  <TableHead className="hidden sm:table-cell">Global Role</TableHead>
                   {isOwner && <TableHead className="text-right">Actions</TableHead>}
                 </TableRow>
               </TableHeader>
@@ -103,7 +103,7 @@ const Administrator = () => {
                                 <span className="truncate text-sm font-medium">
                                   {personName(admin.email, admin.name)}
                                 </span>
-                                <span className="truncate text-[13px] text-muted-foreground">{admin.email}</span>
+                                <span className="truncate font-mono text-[11px] text-muted-foreground">{admin.email}</span>
                                 <Badge variant={roleVariant(admin.role)} className="mt-1 w-fit sm:hidden">{admin.role}</Badge>
                               </div>
                             </div>
@@ -119,11 +119,11 @@ const Administrator = () => {
                                   size="sm"
                                   onClick={() => setExpandedUserUid(isExpanded ? null : admin.id)}
                                   aria-expanded={isExpanded}
-                                  aria-label={`Access for ${admin.email}`}
-                                  className={isExpanded ? "border-brand text-brand" : undefined}
+                                  aria-label={`Access Control for ${admin.email}`}
+                                  className={isExpanded ? "border-foreground bg-accent" : undefined}
                                 >
                                   <Settings className="h-3.5 w-3.5" />
-                                  <span className="hidden sm:inline">Access</span>
+                                  <span className="hidden sm:inline">Access Control</span>
                                 </Button>
                                 <Button
                                   variant="ghost"

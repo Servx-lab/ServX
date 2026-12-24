@@ -215,9 +215,8 @@ export class StageEngine {
     }
 
     const on = <K extends keyof WindowEventMap>(type: K, fn: (e: WindowEventMap[K]) => void) => {
-      // Captured, so scrolling inside a panel counts too
-      window.addEventListener(type, fn, { passive: true, capture: true });
-      this.cleanup.push(() => window.removeEventListener(type, fn, { capture: true }));
+      window.addEventListener(type, fn, { passive: true });
+      this.cleanup.push(() => window.removeEventListener(type, fn));
     };
     on("scroll", () => this.wake());
     on("resize", () => this.wake());

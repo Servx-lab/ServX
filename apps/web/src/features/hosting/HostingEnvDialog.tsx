@@ -100,10 +100,10 @@ export function HostingEnvDialog({
         <Brackets className="h-3.5 w-3.5" aria-hidden />
         Env
       </Button>
-      <DialogContent className="flex max-h-[85vh] max-w-2xl flex-col gap-0 overflow-hidden p-0 md:p-0 sm:max-w-2xl">
+      <DialogContent className="flex max-h-[85vh] max-w-2xl flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl">
         <DialogHeader className="px-6 pb-3 pt-6">
           <DialogTitle className="text-left">Environment variables</DialogTitle>
-          <DialogDescription className="text-left font-mono text-[12.5px]">
+          <DialogDescription className="text-left font-mono text-[12px]">
             {serviceName}
             <span> · {providerKey}</span>
           </DialogDescription>
@@ -144,7 +144,7 @@ export function HostingEnvDialog({
             <p className="py-8 text-center text-sm text-muted-foreground">No variables returned by the provider.</p>
           )}
           {!loading && !error && variables.length > 0 && (
-            <ul className="rounded-xl border font-mono text-[12.5px]">
+            <ul className="rounded-sm border font-mono text-[12px]">
               {variables.map((v, i) => (
                 <li
                   key={`${v.key}-${i}`}

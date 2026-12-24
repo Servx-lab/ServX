@@ -6,7 +6,7 @@ import { claimMainDevice } from "./api";
 import { useAuth } from "./hooks";
 import { ShieldAlert, KeyRound, Loader2, LogOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Status } from "@/components/kit";
+import { Status } from "@/components/drawing";
 import { toast } from "sonner";
 import { AuthSheet, KeyRows } from "./AuthSheet";
 

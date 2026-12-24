@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { EmptyState } from '@/components/kit';
+import { EmptySheet } from '@/components/drawing';
 import { Database, FileJson, Table as TableIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -14,7 +14,7 @@ const DataGrid: React.FC<DataGridProps> = ({ data, collectionName }) => {
   if (!data || data.length === 0) {
     return (
       <div className="p-4">
-        <EmptyState icon={Database} title={`No documents found in ${collectionName}`} />
+        <EmptySheet icon={Database} title={`No documents found in ${collectionName}`} />
       </div>
     );
   }
@@ -34,10 +34,10 @@ const DataGrid: React.FC<DataGridProps> = ({ data, collectionName }) => {
       aria-label={label}
       title={label}
       className={cn(
-        'grid h-7 w-7 place-items-center rounded-xl border transition-colors duration-150',
+        'grid h-7 w-7 place-items-center rounded-sm border transition-colors duration-150',
         viewMode === mode
-          ? 'bg-brand text-brand-foreground'
-          : 'border-border text-muted-foreground hover:border-brand hover:text-foreground',
+          ? 'border-foreground bg-primary text-primary-foreground'
+          : 'border-border text-muted-foreground hover:border-line-strong hover:text-foreground',
       )}
     >
       <Icon className="h-3.5 w-3.5" />
@@ -47,13 +47,13 @@ const DataGrid: React.FC<DataGridProps> = ({ data, collectionName }) => {
   return (
     <div className="flex min-w-0 flex-col">
       {/* Header Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b px-5 py-3 md:px-6">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2.5">
         <div className="flex min-w-0 items-center gap-3">
            <span className="flex min-w-0 items-center gap-2 text-sm font-semibold">
              <Database className="h-4 w-4 shrink-0 text-muted-foreground" />
              <span className="truncate">{collectionName}</span>
            </span>
-           <span className="whitespace-nowrap text-[13px] text-muted-foreground">
+           <span className="whitespace-nowrap font-mono text-[11px] text-muted-foreground">
              {data.length} docs (limited to 50)
            </span>
         </div>
@@ -68,9 +68,9 @@ const DataGrid: React.FC<DataGridProps> = ({ data, collectionName }) => {
         {viewMode === 'table' ? (
           <table className="w-full text-sm">
             <thead className="sticky top-0 z-10 bg-card">
-              <tr className="border-b border-input/60">
+              <tr className="border-b border-line-strong">
                 {columns.map(col => (
-                  <th key={col} className="label h-10 whitespace-nowrap px-4 text-left first:pl-5 md:first:pl-6">
+                  <th key={col} className="label-caps h-9 whitespace-nowrap px-4 text-left font-medium text-muted-foreground">
                     {col}
                   </th>
                 ))}
@@ -80,7 +80,7 @@ const DataGrid: React.FC<DataGridProps> = ({ data, collectionName }) => {
               {data.map((doc, i) => (
                 <tr key={i} className="border-b transition-colors last:border-b-0 hover:bg-accent/60">
                   {columns.map(col => (
-                    <td key={`${i}-${col}`} className="max-w-[200px] truncate px-4 py-2.5 font-mono first:pl-5 md:first:pl-6 text-[12.5px] text-muted-foreground">
+                    <td key={`${i}-${col}`} className="max-w-[200px] truncate px-4 py-2 font-mono text-[12px] text-muted-foreground">
                       {doc[col] && typeof doc[col] === 'object' ? JSON.stringify(doc[col]) : String(doc[col] ?? '')}
                     </td>
                   ))}
@@ -89,14 +89,14 @@ const DataGrid: React.FC<DataGridProps> = ({ data, collectionName }) => {
             </tbody>
           </table>
         ) : (
-          <pre className="m-4 overflow-x-auto rounded-2xl bg-secondary p-4 font-mono text-[12.5px]">
+          <pre className="m-4 overflow-x-auto rounded-sm border bg-secondary p-3 font-mono text-[12px]">
             {JSON.stringify(data, null, 2)}
           </pre>
         )}
       </div>
 
       {/* Footer Status Bar */}
-      <div className="flex items-center justify-between border-t px-5 py-3 md:px-6 text-[13px] text-muted-foreground">
+      <div className="flex items-center justify-between border-t px-4 py-2 font-mono text-[11px] text-muted-foreground">
          <span>Read-only view</span>
          <span>JSON Size: {new Blob([JSON.stringify(data)]).size} bytes</span>
       </div>

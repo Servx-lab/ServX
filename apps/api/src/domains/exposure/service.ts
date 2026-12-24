@@ -13,7 +13,7 @@ import { auditEmitter } from '../operations/auditEmitter';
 // ─── Types ────────────────────────────────────────────────────────────────────
 
 export type ExposureSeverity = 'CRITICAL' | 'HIGH' | 'MEDIUM' | 'LOW' | 'INFO';
-export type ExposureCategory = 'network' | 'cloud_storage' | 'dns' | 'iam' | 'web_headers' | 'codebase';
+export type ExposureCategory = 'network' | 'cloud_storage' | 'dns' | 'iam' | 'web_headers';
 export type ExposureAssetType = 'DOMAIN' | 'SUBDOMAIN' | 'IP' | 'BUCKET';
 
 export interface DiscoveredAsset {
@@ -341,9 +341,9 @@ export interface ExposureScore {
  * Computes a 0-100 exposure score, letter grade, and per-category health (higher = safer).
  */
 export function computeExposureScore(findings: Finding[]): ExposureScore {
-  const categories: ExposureCategory[] = ['network', 'cloud_storage', 'dns', 'iam', 'web_headers', 'codebase'];
+  const categories: ExposureCategory[] = ['network', 'cloud_storage', 'dns', 'iam', 'web_headers'];
   const breakdown: Record<ExposureCategory, number> = {
-    network: 100, cloud_storage: 100, dns: 100, iam: 100, web_headers: 100, codebase: 100,
+    network: 100, cloud_storage: 100, dns: 100, iam: 100, web_headers: 100,
   };
 
   let totalPenalty = 0;
@@ -515,7 +515,7 @@ export async function getExposureSummary(userId: string) {
     supabaseAdmin.from('exposure_findings').select('*').eq('user_id', userId).eq('resolved', false),
     supabaseAdmin
       .from('exposure_findings')
-      .select('category, created_at, updated_at', { count: 'exact' })
+      .select('created_at, updated_at', { count: 'exact' })
       .eq('user_id', userId)
       .eq('resolved', true)
       .order('updated_at', { ascending: false }),
@@ -554,15 +554,10 @@ export async function getExposureSummary(userId: string) {
       byCategory: countBy(findingsList, 'category'),
     },
     resolvedFindings: resolvedFindings ?? 0,
-    // Asset scans only look at web headers and, with a Shodan key, open ports; repo scans come from the
-    // Exposure-Analysis service. Every other category scores 100 because nothing looked, so the UI must
-    // not show it as healthy. Empty means nothing was scanned.
+    // Scans only look at web headers and, with a Shodan key, open ports. Every other category
+    // scores 100 because nothing looked, so the UI must not show it as healthy.
     checkedCategories: [
-      ...new Set([
-        ...(assetList.length ? ['web_headers', ...(SHODAN_API_KEY ? ['network'] : [])] : []),
-        ...findingsList.map((f) => f.category),
-        ...(resolved || []).map((f: any) => f.category),
-      ]),
+      ...new Set([...(SHODAN_API_KEY ? ['network'] : []), 'web_headers', ...findingsList.map((f) => f.category)]),
     ],
     // shortcut: one open/close pair per finding, so a finding that came back loses its earlier gap;
     // add a score snapshot table if exact history is needed.

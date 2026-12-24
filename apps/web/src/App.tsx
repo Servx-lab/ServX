@@ -55,10 +55,10 @@ const queryClient = new QueryClient({
 const PageLoader = () => (
   <div className="flex h-[100dvh] w-full items-center justify-center bg-background" role="status" aria-live="polite">
     <div className="flex flex-col items-center gap-3">
-      <span aria-hidden className="h-1 w-16 overflow-hidden rounded-full bg-muted">
-        <span className="block h-full w-1/2 animate-loader rounded-full bg-brand" />
-      </span>
-      <span className="label">Loading</span>
+      <svg viewBox="0 0 48 12" className="h-3 w-12 text-foreground" aria-hidden>
+        <line x1="0" y1="6" x2="48" y2="6" stroke="currentColor" strokeWidth="1.5" strokeDasharray="48" className="animate-[draw-line_1.1s_cubic-bezier(0.16,1,0.3,1)_infinite]" style={{ ["--len" as string]: 48 }} />
+      </svg>
+      <span className="label-caps text-muted-foreground">Loading</span>
     </div>
   </div>
 );

@@ -36,8 +36,8 @@ export const RequireAuth = ({ children, requireGitHub = true }: RequireAuthProps
 
     if (loading) {
         return (
-            <div role="status" aria-label="Loading" className="grid min-h-[100dvh] w-full place-items-center bg-background text-muted-foreground">
-                <span className="grid h-14 w-14 place-items-center rounded-full border bg-card">
+            <div role="status" aria-label="Loading" className="sheet-grid grid min-h-[100dvh] w-full place-items-center bg-background text-muted-foreground">
+                <span className="grid h-12 w-12 place-items-center border bg-card">
                     <Loader2 className="h-5 w-5 animate-spin" />
                 </span>
             </div>

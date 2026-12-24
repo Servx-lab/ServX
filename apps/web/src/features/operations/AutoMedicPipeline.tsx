@@ -9,7 +9,7 @@ import {
   RefreshCw
 } from 'lucide-react';
 import { Button } from "@/components/ui/button";
-import { FieldLabel, EmptyState, Panel, Status, toneFor } from "@/components/kit";
+import { Caps, EmptySheet, Panel, Status, toneFor } from "@/components/drawing";
 import { useNavigate } from 'react-router-dom';
 import apiClient from '@/lib/apiClient';
 import { useLatestIncident } from './hooks';
@@ -61,20 +61,20 @@ export const AutoMedicPipeline = ({ deploymentId }: { deploymentId?: string | nu
 
     if (!isConnected) {
         return (
-            <EmptyState
+            <EmptySheet
                 icon={AlertTriangle}
                 title="Deployment Servers Disconnected"
                 className="mx-auto w-full max-w-xl"
                 action={<Button onClick={() => navigate('/settings')}>Go to Connection Vault</Button>}
             >
                 ServX cannot diagnose pipelines without infrastructure access. Please connect a hosting provider to enable Auto-Medic.
-            </EmptyState>
+            </EmptySheet>
         );
     }
 
     if (!incident) {
         return (
-            <EmptyState
+            <EmptySheet
                 icon={isError ? AlertTriangle : CheckCircle2}
                 title={isError ? 'Could not load incidents.' : 'No incidents recorded.'}
                 className="mx-auto w-full max-w-xl"
@@ -85,10 +85,10 @@ export const AutoMedicPipeline = ({ deploymentId }: { deploymentId?: string | nu
     return (
         <div className="flex flex-col gap-5">
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                <span className="rounded-lg bg-secondary px-2 py-1 text-[13px]">
+                <span className="rounded-sm border bg-secondary px-2 py-1 font-mono text-[12px]">
                     {incident.method} {incident.path}
                 </span>
-                <time className="text-[13px] text-muted-foreground" dateTime={incident.timestamp}>
+                <time className="font-mono text-[12px] text-muted-foreground" dateTime={incident.timestamp}>
                     {new Date(incident.timestamp).toLocaleString()}
                 </time>
             </div>
@@ -96,25 +96,25 @@ export const AutoMedicPipeline = ({ deploymentId }: { deploymentId?: string | nu
             <div className="grid gap-5 lg:grid-cols-2">
                 <Panel title={<PanelTitle icon={Terminal}>Error</PanelTitle>} bodyClassName="max-h-96 overflow-auto">
                     <div className="flex flex-col gap-3">
-                        <p className={`rounded-2xl bg-redline/10 p-4 font-mono text-[12.5px] font-semibold text-redline ${wrap}`}>
+                        <p className={`rounded-sm border border-redline/50 bg-redline/10 p-3 font-mono text-[12px] font-semibold text-redline ${wrap}`}>
                             {incident.error_code} - {incident.error_message}
                         </p>
                         {incident.error_stack && (
-                            <p className={`rounded-2xl bg-secondary p-4 font-mono text-[12.5px] leading-relaxed ${wrap}`}>{incident.error_stack}</p>
+                            <p className={`rounded-sm border bg-secondary p-3 font-mono text-[12px] leading-relaxed ${wrap}`}>{incident.error_stack}</p>
                         )}
                     </div>
                 </Panel>
 
                 <Panel title={<PanelTitle icon={Stethoscope}>Diagnosis</PanelTitle>} bodyClassName="max-h-96 overflow-auto">
                     <div className="mb-3 flex items-center gap-2">
-                        <FieldLabel>Severity</FieldLabel>
+                        <Caps>Severity</Caps>
                         <Status tone={toneFor(incident.severity)}>{incident.severity}</Status>
                     </div>
                     <p className={`text-sm leading-relaxed ${wrap}`}>{incident.diagnosis}</p>
                 </Panel>
 
                 <Panel title={<PanelTitle icon={Database}>Context</PanelTitle>} bodyClassName="max-h-96 overflow-auto">
-                    <pre className={`rounded-2xl bg-secondary p-4 font-mono text-[12.5px] leading-relaxed ${wrap}`}>
+                    <pre className={`rounded-sm border bg-secondary p-3 font-mono text-[12px] leading-relaxed ${wrap}`}>
                         {JSON.stringify(
                             {
                                 incident_id: incident.id,

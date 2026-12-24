@@ -14,7 +14,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { PageLayout } from '@/components/layout/PageLayout';
-import { EmptyState, Panel, Status } from '@/components/kit';
+import { EmptySheet, Panel, Status } from '@/components/drawing';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
 import apiClient from '@/lib/apiClient';
@@ -78,14 +78,14 @@ const Field = ({ id, label, hint, className, children }: { id: string; label: st
   <div className={cn('space-y-1.5', className)}>
     <Label htmlFor={id}>{label}</Label>
     {children}
-    {hint && <p className="text-[13px] text-muted-foreground">{hint}</p>}
+    {hint && <p className="font-mono text-[11px] text-muted-foreground">{hint}</p>}
   </div>
 );
 
-/** An input with a fixed prefix such as the profile URL, styled like Input. */
+/** An input with a fixed mono prefix such as the profile URL, styled like Input. */
 const PrefixInput = ({ id, prefix, ...props }: { prefix: string } & React.ComponentProps<'input'>) => (
-  <div className="flex h-11 overflow-hidden rounded-xl border border-input/60 bg-popover dark:bg-secondary/60 focus-within:border-brand focus-within:ring-1 focus-within:ring-brand">
-    <span className="flex shrink-0 select-none items-center border-r px-4 text-[13px] text-muted-foreground">{prefix}</span>
+  <div className="flex h-10 overflow-hidden rounded-md border border-input bg-card focus-within:border-foreground focus-within:ring-1 focus-within:ring-ring">
+    <span className="flex shrink-0 select-none items-center border-r bg-secondary px-3 font-mono text-[12px] text-muted-foreground">{prefix}</span>
     <input id={id} type="text" className="h-full min-w-0 flex-1 bg-transparent px-3 text-sm outline-none placeholder:text-muted-foreground" {...props} />
   </div>
 );
@@ -245,7 +245,7 @@ const SettingsPage = () => {
       });
       if (error) throw error;
       
-      toast({ title: 'Profile picture Updated', description: 'Your avatar has been updated successfully.' });
+      toast({ title: 'Profile Picture Updated', description: 'Your avatar has been updated successfully.' });
     } catch (err: any) {
       toast({ title: 'Upload Failed', description: err.message, variant: 'destructive' });
     } finally {
@@ -315,8 +315,6 @@ const SettingsPage = () => {
   const mainDevice = devices.find(d => d.is_main_device);
   const hasMainDevice = Boolean(mainDevice);
   const canManageDevices = !mainDevice || mainDevice.device_fingerprint === thisDevice;
-  // This device is in without an approval, so the server has approval switched off (DEVICE_APPROVAL=off)
-  const approvalPaused = devices.some((d) => d.device_fingerprint === thisDevice && d.status !== 'APPROVED' && d.status !== 'DENIED');
 
   if (loading) {
     return (
@@ -330,20 +328,20 @@ const SettingsPage = () => {
 
   return (
     <PageLayout title="Settings" subtitle="Your profile, provider API keys and the devices that can sign in.">
-      <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as SettingsTab)} className="animate-rise-in">
-        <TabsList >
-          <TabsTrigger value="profile">Profile</TabsTrigger>
+      <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as SettingsTab)} className="animate-sheet-in">
+        <TabsList className="no-scrollbar flex w-full justify-start overflow-x-auto">
+          <TabsTrigger value="profile">Profile Details</TabsTrigger>
           <TabsTrigger value="integrations">Integrations</TabsTrigger>
-          <TabsTrigger value="security">Security</TabsTrigger>
+          <TabsTrigger value="security">Security & Devices</TabsTrigger>
         </TabsList>
 
         {/* --- PROFILE TAB --- */}
         <TabsContent value="profile" className="mt-5 space-y-5">
           <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
             <div className="min-w-0 space-y-5">
-              <Panel title="Your details" description="The name and email on your ServX account">
+              <Panel title="Basic Information" description="The name and email on your ServX account">
                 <div className="space-y-4">
-                  <Field id="full-name" label="Full name">
+                  <Field id="full-name" label="Full Name">
                     <Input
                       id="full-name"
                       type="text"
@@ -372,9 +370,9 @@ const SettingsPage = () => {
                 </div>
               </Panel>
 
-              <Panel title="About you" description="Optional details saved with your account.">
+              <Panel title="Professional Details" description="Optional details saved with your account.">
                 <div className="space-y-4">
-                  <Field id="headline" label="Headline" hint={`${headline.length}/120 characters`}>
+                  <Field id="headline" label="Professional Headline" hint={`${headline.length}/120 characters`}>
                     <Input
                       id="headline"
                       type="text"
@@ -404,7 +402,7 @@ const SettingsPage = () => {
                         placeholder="City, Country"
                       />
                     </Field>
-                    <Field id="linkedin" label="LinkedIn">
+                    <Field id="linkedin" label="LinkedIn Profile">
                       <PrefixInput
                         id="linkedin"
                         prefix="linkedin.com/in/"
@@ -441,7 +439,7 @@ const SettingsPage = () => {
               </Panel>
             </div>
 
-            <Panel title="Profile picture" description="Shown next to your name in ServX" className="self-start">
+            <Panel title="Profile Picture" description="Upload a profile picture to personalize your account" className="self-start">
               <div className="flex flex-col items-center gap-4">
                 <input
                   type="file"
@@ -457,8 +455,8 @@ const SettingsPage = () => {
                   disabled={uploadingAvatar}
                   aria-label="Change profile picture"
                   className={cn(
-                    'group relative grid h-28 w-28 place-items-center overflow-hidden rounded-full border-2 bg-secondary transition-colors duration-150 hover:border-brand',
-                    uploadingAvatar ? 'border-brand' : 'border-border',
+                    'group relative grid h-28 w-28 place-items-center overflow-hidden rounded-full border-2 bg-secondary transition-colors duration-150 hover:border-foreground',
+                    user?.photoURL && !uploadingAvatar ? 'border-line-strong' : uploadingAvatar ? 'border-foreground' : 'border-dashed border-line-strong',
                   )}
                 >
                   {user?.photoURL ? (
@@ -497,8 +495,8 @@ const SettingsPage = () => {
         {/* --- INTEGRATIONS TAB --- */}
         <TabsContent value="integrations" className="mt-5 space-y-5">
           <div>
-            <h2 className="font-display text-2xl font-bold tracking-tight">Infrastructure connections</h2>
-            <p className="mt-2 max-w-[70ch] text-sm text-muted-foreground">
+            <h2 className="text-[15px] font-semibold">Infrastructure Connections</h2>
+            <p className="mt-1 max-w-[70ch] text-[13px] text-muted-foreground">
               Manage your cloud provider integrations. ServX uses them to show your services and deployments and to record failed ones.
             </p>
           </div>
@@ -512,11 +510,11 @@ const SettingsPage = () => {
                 <Panel
                   key={key}
                   as="div"
-                  className="flex flex-col"
+                  className={cn('flex flex-col', !isConnected && 'border-dashed border-line-strong')}
                   bodyClassName="flex flex-1 flex-col"
                   title={
                     <span className="flex items-center gap-2.5">
-                      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-secondary"><Logo /></span>
+                      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-sm border bg-background"><Logo /></span>
                       {dbName}
                     </span>
                   }
@@ -525,8 +523,8 @@ const SettingsPage = () => {
                   <p className="mb-4 flex-1 text-sm text-muted-foreground">{description}</p>
 
                   {isConnected ? (
-                    <Button variant="outline" onClick={() => handleDisconnectProvider(integration)} disabled={isBusy} className="w-full hover:border-redline hover:text-redline">
-                      {isBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <><Trash2 className="h-4 w-4" /> Delete API key</>}
+                    <Button variant="destructive" onClick={() => handleDisconnectProvider(integration)} disabled={isBusy} className="w-full">
+                      {isBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <><Trash2 className="h-4 w-4" /> Delete API Key</>}
                     </Button>
                   ) : (
                     <div className="space-y-3">
@@ -537,10 +535,10 @@ const SettingsPage = () => {
                         value={apiKeys[key] || ''}
                         onChange={(e) => setApiKeys(p => ({ ...p, [key]: e.target.value }))}
                         placeholder={placeholder}
-                        className="font-mono text-[12.5px]"
+                        className="font-mono text-[12px]"
                       />
                       <Button onClick={() => handleConnectProvider(integration)} disabled={isBusy || !apiKeys[key]?.trim()} className="w-full">
-                        {isBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : "Connect"}
+                        {isBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : "Connect Key"}
                       </Button>
                       <a
                         href={tokenUrl}
@@ -548,7 +546,7 @@ const SettingsPage = () => {
                         rel="noreferrer"
                         className="flex items-center justify-center gap-1 text-xs underline decoration-line-strong underline-offset-4 hover:decoration-foreground"
                       >
-                        Get a token <ExternalLink className="h-3 w-3" />
+                        Get Token <ExternalLink className="h-3 w-3" />
                       </a>
                     </div>
                   )}
@@ -560,45 +558,36 @@ const SettingsPage = () => {
 
         {/* --- SECURITY & DEVICES TAB --- */}
         <TabsContent value="security" className="mt-5 space-y-5">
-          {approvalPaused && (
-            <div className="flex items-start gap-3 rounded-2xl bg-note/10 p-5">
-              <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-note" />
-              <div>
-                <h3 className="font-semibold">Device approval is paused</h3>
-                <p className="mt-1 text-sm text-muted-foreground">Any device can use this account after signing in. Devices you denied stay blocked.</p>
-              </div>
-            </div>
-          )}
-          {!approvalPaused && !hasMainDevice && !devicesFailed && (
-            <div className="flex items-start gap-3 rounded-2xl bg-hold-mark/10 p-5">
+          {!hasMainDevice && !devicesFailed && (
+            <div className="flex items-start gap-3 rounded-md border border-hold-mark/60 bg-hold-mark/10 p-4">
               <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-hold" />
               <div>
-                <h3 className="font-semibold">No main device set</h3>
-                <p className="mt-1 text-sm text-muted-foreground">Make your phone the main device to approve sign-ins from it.</p>
+                <h3 className="text-[15px] font-semibold">No main device set</h3>
+                <p className="mt-1 text-sm text-muted-foreground">Set a Mobile Device as your Main Authenticator to remotely approve logins.</p>
               </div>
             </div>
           )}
 
           <Panel
-            title="Devices"
-            description={approvalPaused ? 'Devices that have signed in to your account.' : 'Devices that can sign in to your account. New devices wait for approval from your main device.'}
-            flush
+            title="Security & Devices"
+            description="Devices that can sign in to your account. New devices wait for approval from your main device."
+            bodyClassName="p-0"
           >
             {devices.length === 0 ? (
-              <div className="px-5 pb-5 md:px-6 md:pb-6">
-                <EmptyState icon={Laptop} title={devicesFailed ? 'Could not load your devices.' : 'No active devices found.'} />
+              <div className="p-4">
+                <EmptySheet icon={Laptop} title={devicesFailed ? 'Could not load your devices.' : 'No active devices found.'} />
               </div>
             ) : (
               <ul>
                 {devices.map((device) => {
                   const isMobile = device.device_name?.toLowerCase().includes('iphone') || device.device_name?.toLowerCase().includes('android') || device.device_name?.toLowerCase().includes('mobile');
                   return (
-                    <li key={device.id} className="flex flex-wrap items-center justify-between gap-3 border-t px-5 py-4 md:px-6">
+                    <li key={device.id} className="flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3 last:border-b-0">
                       <div className="flex min-w-0 items-center gap-3">
                         <span
                           className={cn(
-                            'grid h-10 w-10 shrink-0 place-items-center rounded-xl',
-                            device.is_main_device ? 'bg-brand text-brand-foreground' : 'bg-secondary text-muted-foreground',
+                            'grid h-8 w-8 shrink-0 place-items-center rounded-sm border',
+                            device.is_main_device ? 'border-primary bg-primary text-primary-foreground' : 'bg-background text-muted-foreground',
                           )}
                         >
                           {isMobile ? <Smartphone className="h-4 w-4" /> : <Laptop className="h-4 w-4" />}
@@ -606,15 +595,15 @@ const SettingsPage = () => {
                         <div className="min-w-0">
                           <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
                             {device.device_name || 'Unknown Device'}
-                            {device.is_main_device && <Status tone="note">Main device</Status>}
-                            {device.status !== 'APPROVED' && !(approvalPaused && device.status !== 'DENIED') && (
+                            {device.is_main_device && <Status tone="note">Main Authenticator</Status>}
+                            {device.status !== 'APPROVED' && (
                               <Status tone={device.status === 'DENIED' ? 'redline' : 'hold'}>
                                 {device.status === 'DENIED' ? 'Denied' : 'Waiting for approval'}
                               </Status>
                             )}
                             {device.device_fingerprint === thisDevice && <Status tone="neutral" dot={false}>This device</Status>}
                           </p>
-                          <p className="mt-1 break-all font-mono text-[12.5px] text-muted-foreground">ID: {device.device_fingerprint}</p>
+                          <p className="mt-1 break-all font-mono text-[11px] text-muted-foreground">ID: {device.device_fingerprint}</p>
                         </div>
                       </div>
 
@@ -636,7 +625,7 @@ const SettingsPage = () => {
                               size="sm"
                               onClick={() => runDeviceAction(() => apiClient.post('/devices/set-main', { device_fingerprint: device.device_fingerprint }), 'Main Device Updated')}
                             >
-                              Make main device
+                              Set as Main Device
                             </Button>
                           ) : (
                             <Button

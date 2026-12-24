@@ -1,5 +1,5 @@
 // Adapted from EvilCharts (https://evilcharts.com), MIT License, Copyright (c) 2026 Gurbinder. See apps/web/THIRD_PARTY_NOTICES.md.
-// Changes: no chart-config context (colours come from the series or `indicatorColor`), ServX tokens, dot indicator.
+// Changes: no chart-config context (colours come from the series or `indicatorColor`), drawing-set tokens, hatched indicator.
 import * as React from "react";
 import { Tooltip, type TooltipProps } from "recharts";
 import type { NameType, Payload, ValueType } from "recharts/types/component/DefaultTooltipContent";
@@ -10,7 +10,7 @@ type Item = Payload<ValueType, NameType>;
 type ChartTooltipContentProps = TooltipProps<ValueType, NameType> & {
   hideLabel?: boolean;
   indicator?: "square" | "line";
-  /** The series colour for an item, when its fill is a gradient rather than a colour. */
+  /** The series colour for an item, when its fill is a pattern rather than a colour. */
   indicatorColor?: (item: Item) => string | undefined;
   valueFormatter?: (value: ValueType, item: Item) => React.ReactNode;
 };
@@ -35,7 +35,7 @@ function ChartTooltipContent({
   const heading = hideLabel ? null : labelFormatter ? labelFormatter(label, payload) : label;
 
   return (
-    <div className="grid min-w-36 items-start gap-1.5 rounded-xl border bg-popover px-3.5 py-3 text-[13px] text-popover-foreground shadow-float">
+    <div className="grid min-w-36 items-start gap-1.5 rounded-sm border border-line-strong bg-popover px-2.5 py-2 text-xs text-popover-foreground shadow-float">
       {heading != null && heading !== "" && <div className="font-medium">{heading}</div>}
       <div className="grid gap-1.5">
         {payload
@@ -52,15 +52,15 @@ function ChartTooltipContent({
                 <span
                   aria-hidden
                   className={cn(
-                    "shrink-0 rounded-full",
-                    indicator === "square" ? "h-2.5 w-2.5" : "h-3.5 w-1",
+                    "shrink-0 rounded-[1px] border",
+                    indicator === "square" ? "hatch h-2.5 w-2.5" : "h-3 w-0 border-l-2",
                   )}
-                  style={{ backgroundColor: color }}
+                  style={{ borderColor: color, color }}
                 />
                 <div className="flex flex-1 items-center justify-between gap-4 leading-none">
                   <span className="text-muted-foreground">{item.name}</span>
                   {item.value != null && (
-                    <span className="font-medium tabular-nums text-foreground">
+                    <span className="font-mono font-medium tabular-nums text-foreground">
                       {valueFormatter
                         ? valueFormatter(item.value, item)
                         : typeof item.value === "number"
