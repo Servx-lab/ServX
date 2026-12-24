@@ -6,142 +6,120 @@
 @tailwind utilities;
 
 /*
- * ServX drawing set.
- * Whiteprint (light): cool drafting film, blue-black ink.
- * Blueprint (dark): night cyanotype, white linework.
- * Markup colours carry status: redline = act / at risk, hold = amber, approved = green, note = blue.
+ * ServX colours, shared with the landing page.
+ * Light is pure white, dark is pure black, and every grey is neutral.
+ * Teal (--brand) marks what is active. Red, amber, green and blue only carry status.
  */
 @layer base {
-  :root,
-  [data-sheet="white"] {
-    --background: 214 33% 96%;
-    --foreground: 214 70% 15%;
+  :root {
+    --background: 0 0% 100%;
+    --foreground: 0 0% 4%;
 
-    --card: 216 45% 99%;
-    --card-foreground: 214 70% 15%;
+    --card: 0 0% 100%;
+    --card-foreground: 0 0% 4%;
 
-    --popover: 216 45% 99%;
-    --popover-foreground: 214 70% 15%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 0 0% 4%;
 
-    --primary: 214 70% 15%;
-    --primary-foreground: 214 33% 97%;
+    --primary: 0 0% 4%;
+    --primary-foreground: 0 0% 100%;
 
-    --secondary: 214 30% 91%;
-    --secondary-foreground: 214 70% 15%;
+    --secondary: 0 0% 96%;
+    --secondary-foreground: 0 0% 4%;
 
-    --muted: 214 30% 91%;
-    --muted-foreground: 214 26% 36%;
+    --muted: 0 0% 96%;
+    --muted-foreground: 0 0% 36%;
 
-    --accent: 214 34% 90%;
-    --accent-foreground: 214 70% 15%;
+    --accent: 0 0% 95%;
+    --accent-foreground: 0 0% 4%;
 
     --destructive: 4 70% 42%;
     --destructive-foreground: 0 0% 100%;
 
-    --border: 214 26% 81%;
-    --input: 214 24% 74%;
-    --ring: 214 70% 15%;
+    --border: 0 0% 90%;
+    /* Edges of fields and buttons, at least 3:1 on the page */
+    --input: 0 0% 57%;
+    --ring: 186 100% 21%;
+    --brand: 186 100% 21%;
 
-    --radius: 0.125rem;
+    --radius: 0.5rem;
 
-    /* Drawing-set roles */
-    --line-strong: 214 24% 58%;
-    --grid: 214 60% 20% / 0.055;
-    --grid-major: 214 60% 20% / 0.09;
+    --line-strong: 0 0% 76%;
     --redline: 4 70% 42%;
     --hold: 36 96% 28%;
     /* Marks need only 3:1, so bars and squares keep a brighter amber than text */
     --hold-mark: 36 96% 36%;
     --approved: 152 66% 26%;
     --note: 221 68% 45%;
-    --highlight: 52 96% 52%;
 
-    --sidebar-background: 214 33% 94%;
-    --sidebar-foreground: 214 70% 15%;
-    --sidebar-primary: 214 70% 15%;
-    --sidebar-primary-foreground: 214 33% 97%;
-    --sidebar-accent: 214 30% 89%;
-    --sidebar-accent-foreground: 214 70% 15%;
-    --sidebar-border: 214 26% 81%;
-    --sidebar-ring: 214 70% 15%;
-
-    /* Charts: series follow the markup colours, never a rainbow */
+    /* Charts: series follow the status colours, never a rainbow */
     --chart-1: 4 70% 42%;
     --chart-2: 36 96% 28%;
     --chart-3: 221 68% 45%;
     --chart-4: 152 66% 26%;
-    --chart-5: 214 24% 58%;
+    --chart-5: 0 0% 57%;
 
-    --scrim: 214 70% 15% / 0.42;
-    --shadow-float: 0 12px 32px -16px hsl(214 70% 15% / 0.35), 0 2px 6px -2px hsl(214 70% 15% / 0.12);
+    --scrim: 0 0% 0% / 0.45;
+    --shadow-float: 0 12px 32px -16px hsl(0 0% 0% / 0.3), 0 2px 6px -2px hsl(0 0% 0% / 0.1);
     --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
     color-scheme: light;
   }
 
-  .dark {
-    --background: 213 62% 16%;
-    --foreground: 213 59% 94%;
+  /* The sidebar and the sign-in forms are black in either theme */
+  .dark,
+  [data-sheet="night"] {
+    --background: 0 0% 0%;
+    --foreground: 0 0% 96%;
 
-    --card: 213 58% 20%;
-    --card-foreground: 213 59% 94%;
+    --card: 0 0% 4%;
+    --card-foreground: 0 0% 96%;
 
-    --popover: 213 55% 23%;
-    --popover-foreground: 213 59% 94%;
+    --popover: 0 0% 8%;
+    --popover-foreground: 0 0% 96%;
 
-    --primary: 213 59% 94%;
-    --primary-foreground: 213 62% 16%;
+    --primary: 0 0% 96%;
+    --primary-foreground: 0 0% 0%;
 
-    --secondary: 213 48% 25%;
-    --secondary-foreground: 213 59% 94%;
+    --secondary: 0 0% 11%;
+    --secondary-foreground: 0 0% 96%;
 
-    --muted: 213 48% 25%;
-    --muted-foreground: 213 32% 76%;
+    --muted: 0 0% 11%;
+    --muted-foreground: 0 0% 66%;
 
-    --accent: 213 46% 26%;
-    --accent-foreground: 213 59% 94%;
+    --accent: 0 0% 12%;
+    --accent-foreground: 0 0% 96%;
 
     --destructive: 5 92% 71%;
-    --destructive-foreground: 213 62% 16%;
+    --destructive-foreground: 0 0% 0%;
 
-    --border: 214 44% 31%;
-    --input: 214 40% 39%;
-    --ring: 0 0% 100%;
+    --border: 0 0% 16%;
+    --input: 0 0% 42%;
+    --ring: 183 74% 51%;
+    --brand: 183 74% 51%;
 
-    --line-strong: 214 36% 50%;
-    --grid: 210 90% 92% / 0.07;
-    --grid-major: 210 90% 92% / 0.13;
+    --line-strong: 0 0% 30%;
     --redline: 5 92% 71%;
     --hold: 39 88% 60%;
     --hold-mark: 39 88% 60%;
     --approved: 151 50% 53%;
     --note: 214 96% 75%;
-    --highlight: 52 96% 62%;
-
-    --sidebar-background: 213 64% 14%;
-    --sidebar-foreground: 213 59% 94%;
-    --sidebar-primary: 213 59% 94%;
-    --sidebar-primary-foreground: 213 62% 16%;
-    --sidebar-accent: 213 48% 23%;
-    --sidebar-accent-foreground: 213 59% 94%;
-    --sidebar-border: 214 44% 27%;
-    --sidebar-ring: 0 0% 100%;
 
     --chart-1: 5 92% 71%;
     --chart-2: 39 88% 60%;
     --chart-3: 214 96% 75%;
     --chart-4: 151 50% 53%;
-    --chart-5: 214 36% 52%;
+    --chart-5: 0 0% 55%;
 
-    --shadow-float: 0 16px 40px -18px hsl(212 90% 3% / 0.8), 0 2px 8px -2px hsl(212 90% 3% / 0.45);
-    --scrim: 212 90% 3% / 0.7;
+    --shadow-float: 0 16px 40px -18px hsl(0 0% 0% / 0.9), 0 2px 8px -2px hsl(0 0% 0% / 0.6);
+    --scrim: 0 0% 0% / 0.7;
     color-scheme: dark;
   }
 }
 
 /*
  * Vendored components (src/components/vendor) read their library's own token names.
- * These map them onto the drawing set. Declared on every element that redefines the
- * base tokens, so a component inside a blue sheet or the dark theme picks up that sheet.
+ * These map them onto ours. Declared on every element that redefines the
+ * base tokens, so a component in the black sidebar or the dark theme picks up those.
  */
 @layer base {
   :root,
@@ -151,7 +129,7 @@
     --arc-background: hsl(var(--background));
     --arc-surface: hsl(var(--card));
     --arc-surface-muted: hsl(var(--accent));
-    --arc-accent: hsl(var(--foreground)); /* emphasis is ink; note blue is a status */
+    --arc-accent: hsl(var(--foreground)); /* emphasis is plain black or white; blue is a status */
     --arc-accent-foreground: hsl(var(--background));
     --arc-border: hsl(var(--border));
     --arc-border-strong: hsl(var(--line-strong));
@@ -159,7 +137,7 @@
     --arc-text-muted: hsl(var(--muted-foreground));
     --arc-danger: hsl(var(--redline));
     --arc-success: hsl(var(--approved));
-    --arc-radius-control: 2px;
+    --arc-radius-control: 6px;
     --arc-shadow-raised: var(--shadow-float);
     --arc-space-2: 0.5rem;
     --arc-space-3: 0.75rem;
@@ -179,59 +157,8 @@
 }
 
 @layer base {
-  /* Landing only: saturated cyanotype sheet with white linework */
-  [data-sheet="blue"] {
-    --background: 213 72% 25%;
-    --foreground: 210 70% 97%;
-    --card: 213 66% 29%;
-    --card-foreground: 210 70% 97%;
-    --popover: 213 66% 29%;
-    --popover-foreground: 210 70% 97%;
-    --primary: 210 70% 97%;
-    --primary-foreground: 213 72% 22%;
-    --secondary: 213 60% 32%;
-    --secondary-foreground: 210 70% 97%;
-    --muted: 213 60% 32%;
-    --muted-foreground: 211 55% 84%;
-    --accent: 213 58% 34%;
-    --accent-foreground: 210 70% 97%;
-    --destructive: 5 100% 78%;
-    --destructive-foreground: 213 72% 18%;
-    --border: 212 52% 46%;
-    --input: 212 50% 58%;
-    --ring: 0 0% 100%;
-    --line-strong: 211 55% 70%;
-    --grid: 210 90% 92% / 0.07;
-    --grid-major: 210 90% 92% / 0.13;
-    --redline: 5 100% 78%;
-    --hold: 42 95% 64%;
-    --hold-mark: 42 95% 64%;
-    --approved: 150 60% 62%;
-    --note: 199 95% 78%;
-    --highlight: 52 96% 62%;
-    color-scheme: dark;
-  }
-  /* The landing page's night colours (landing.css), for the forms that sign people in */
-  [data-sheet="night"] {
-    --background: 0 0% 0%;
-    --foreground: 210 55% 96%;
-    --card: 216 19% 5%;
-    --card-foreground: 210 55% 96%;
-    --primary: 210 55% 96%;
-    --primary-foreground: 0 0% 0%;
-    --muted: 217 14% 14%;
-    --muted-foreground: 213 13% 70%;
-    --accent: 217 14% 14%;
-    --accent-foreground: 210 55% 96%;
-    --border: 217 14% 18%;
-    /* Edges of fields and buttons, at least 3:1 on the card */
-    --input: 215 10% 42%;
-    --line-strong: 215 10% 42%;
-    --ring: 183 74% 51%;
-    --redline: 5 92% 71%;
-    --radius: 0.625rem;
-    color-scheme: dark;
-  }
+  /* The forms that sign people in keep the landing page's rounder corners */
+  .landing-form { --radius: 0.875rem; }
   /* A browser paints a saved email or password its own colour otherwise */
   [data-sheet="night"] input:-webkit-autofill {
     -webkit-text-fill-color: hsl(var(--foreground));
@@ -262,8 +189,7 @@
   }
 
   ::selection {
-    background: hsl(var(--highlight) / 0.55);
-    color: hsl(var(--foreground));
+    background: hsl(var(--brand) / 0.28);
   }
 
   :focus-visible {
@@ -273,7 +199,7 @@
 
   input,
   textarea {
-    caret-color: hsl(var(--redline));
+    caret-color: hsl(var(--ring));
   }
 
   a {
@@ -281,7 +207,7 @@
     text-decoration-thickness: 1px;
   }
 
-  /* Thin drafting-rule scrollbars instead of hidden ones */
+  /* Thin scrollbars instead of hidden ones */
   * {
     scrollbar-width: thin;
     scrollbar-color: hsl(var(--line-strong)) transparent;
@@ -311,18 +237,7 @@
 }
 
 @layer components {
-  /* Drafting grid: fine 24px squares with a major line every 120px */
-  .sheet-grid {
-    background-image:
-      linear-gradient(hsl(var(--grid-major)) 1px, transparent 1px),
-      linear-gradient(90deg, hsl(var(--grid-major)) 1px, transparent 1px),
-      linear-gradient(hsl(var(--grid)) 1px, transparent 1px),
-      linear-gradient(90deg, hsl(var(--grid)) 1px, transparent 1px);
-    background-size: 120px 120px, 120px 120px, 24px 24px, 24px 24px;
-    background-position: -1px -1px;
-  }
-
-  /* 45-degree section hatch, the only fill texture in the system */
+  /* 45-degree hatch: tells chart series and working states apart without a new colour */
   .hatch {
     background-image: repeating-linear-gradient(
       -45deg,
@@ -331,7 +246,7 @@
     );
   }
 
-  /* Small caps label used in title blocks, table headers and callouts */
+  /* Small caps label for table headers and groups */
   .label-caps {
     font-family: theme("fontFamily.mono");
     font-size: 0.6875rem;

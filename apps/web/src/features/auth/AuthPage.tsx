@@ -42,7 +42,7 @@ const AuthPage = () => {
 
             <main className="flex flex-1 items-start justify-center px-4 pb-12 pt-4 md:items-center md:pt-0">
                 <div className="w-full max-w-[440px]">
-                    <div className="overflow-hidden rounded-3xl border bg-card">
+                    <div className="landing-form overflow-hidden rounded-3xl border bg-card">
                         <div className="p-6 sm:p-8">
                             <SignUpBlock idPrefix="auth" defaultSignIn />
                         </div>

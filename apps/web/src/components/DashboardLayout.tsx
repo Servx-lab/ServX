@@ -20,7 +20,7 @@ export const InnerLoader = ({ label = "Loading" }: { label?: string }) => (
 );
 
 /**
- * Console shell: a drawing index on the left (a sheet on phones) and the working sheet on the right.
+ * Console shell: navigation on the left (a drawer on phones) and the page on the right.
  * The sidebar stays mounted across navigations so it never blinks.
  */
 const DashboardLayout = () => {
@@ -34,7 +34,7 @@ const DashboardLayout = () => {
     <div className="flex h-[100dvh] w-full overflow-hidden bg-background">
       <a
         href="#main"
-        className="sr-only z-50 rounded-sm border border-foreground bg-card px-3 py-2 text-[13px] font-medium focus:not-sr-only focus:fixed focus:left-3 focus:top-3"
+        className="sr-only z-50 rounded-md border border-foreground bg-card px-3 py-2 text-[13px] font-medium focus:not-sr-only focus:fixed focus:left-3 focus:top-3"
       >
         Skip to content
       </a>
@@ -44,13 +44,13 @@ const DashboardLayout = () => {
 
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         {/* Phone top bar */}
-        <div className="flex h-12 shrink-0 items-center justify-between border-b bg-sidebar px-3 md:hidden">
+        <div data-sheet="night" className="flex h-12 shrink-0 items-center justify-between border-b bg-background px-3 md:hidden">
           <ServXLogo size="sm" wordmark className="items-start" />
           <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={openCommandMenu}
-              className="grid h-9 w-9 place-items-center rounded-sm border border-border text-foreground"
+              className="grid h-9 w-9 place-items-center rounded-md border border-border text-foreground"
               aria-label="Jump to a page"
             >
               <Search className="h-4 w-4" />
@@ -58,7 +58,7 @@ const DashboardLayout = () => {
             <button
               type="button"
               onClick={() => setOpen(true)}
-              className="grid h-9 w-9 place-items-center rounded-sm border border-border text-foreground"
+              className="grid h-9 w-9 place-items-center rounded-md border border-border text-foreground"
               aria-label="Open navigation"
             >
               <Menu className="h-4 w-4" />
@@ -84,7 +84,7 @@ const DashboardLayout = () => {
       </div>
 
       <Sheet open={open} onOpenChange={setOpen}>
-        <SheetContent side="left" className="w-[280px] border-r border-sidebar-border bg-sidebar p-0">
+        <SheetContent side="left" data-sheet="night" className="w-[280px] border-r p-0">
           <SheetTitle className="sr-only">Navigation</SheetTitle>
           <SidebarNav onNavigate={() => setOpen(false)} />
         </SheetContent>

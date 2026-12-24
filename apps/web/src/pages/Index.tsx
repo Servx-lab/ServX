@@ -1,11 +1,13 @@
 import { Link } from "react-router-dom";
 import { useQueries } from "@tanstack/react-query";
-import { Cable, Database, Server, Siren } from "lucide-react";
+import { ArrowRight, Cable, Database, Server, Siren } from "lucide-react";
 import FlowVisualization, { FlowList } from "@/components/FlowVisualization";
 import MetricCards from "@/components/MetricCards";
 import { PageLayout } from "@/components/layout/PageLayout";
 import { EmptySheet, Panel, Status, toneFor } from "@/components/drawing";
 import { Button } from "@/components/ui/button";
+import { useExposureSummary } from "@/features/exposure/hooks";
+import { cn } from "@/lib/utils";
 import { useConnections } from "@/features/databases/hooks";
 import { useGlobalFailures } from "@/features/hosting/hooks";
 import { getHostingStatus } from "@/features/hosting/api";
@@ -24,8 +26,9 @@ type Incident = {
 const when = (iso: string) =>
   new Date(iso).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
 
-function ConnectedSystems() {
-  const { connections, loading } = useConnections();
+/** Connected accounts and databases, with the state of each */
+function useSystems() {
+  const { connections, loading, error } = useConnections();
   // Hosting rows carry no status of their own: ask each provider, as the hosting page does (same cache key)
   const providers = [...new Set(connections.map((c) => c.provider?.toLowerCase()).filter((p) => HOSTING.has(p)))];
   const statuses = useQueries({
@@ -43,6 +46,11 @@ function ConnectedSystems() {
     const s = rowStatus(c);
     return s !== null && toneFor(s) === "redline";
   }).length;
+  return { connections, loading, error, rowStatus, failing };
+}
+
+function ConnectedSystems() {
+  const { connections, loading, rowStatus, failing } = useSystems();
   return (
     <Panel
       title="Connected systems"
@@ -125,16 +133,80 @@ function RecentIncidents() {
   );
 }
 
+const DAY_MS = 86_400_000;
+
+/** One thing that may need the reader now: a number, what it counts, and the page that deals with it */
+function Alert({ label, count, text, to }: { label: string; count?: number; text: string; to: string }) {
+  return (
+    <Link to={to} className="group flex items-center gap-4 px-4 py-3.5 transition-colors hover:bg-accent">
+      <span className={cn("min-w-[1.5ch] font-display text-[32px] font-extrabold leading-none tracking-[-0.03em]", count ? "text-redline" : "text-muted-foreground")}>
+        {count ?? "–"}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm font-semibold">{label}</span>
+        <span className="block text-[13px] leading-snug text-muted-foreground">{text}</span>
+      </span>
+      <ArrowRight aria-hidden className="h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-150 group-hover:translate-x-0.5" />
+    </Link>
+  );
+}
+
+/** What needs attention, before anything else on the page. A number is only shown once it is known. */
+function Attention() {
+  const exposure = useExposureSummary();
+  const failures = useGlobalFailures();
+  const systems = useSystems();
+
+  const scanned = Boolean(exposure.data?.checkedCategories.length);
+  const { CRITICAL = 0, HIGH = 0 } = exposure.data?.openFindings.bySeverity ?? {};
+  const failed = ((failures.data?.history ?? []) as Incident[]).filter((i) => Date.now() - +new Date(i.timestamp) < DAY_MS).length;
+  const total = systems.connections.length;
+
+  return (
+    <section aria-label="Needs attention" className="mb-5 grid shrink-0 divide-y overflow-hidden rounded-lg border bg-card lg:grid-cols-3 lg:divide-x lg:divide-y-0">
+      <Alert
+        to="/exposure"
+        label="Serious findings"
+        count={scanned ? CRITICAL + HIGH : undefined}
+        text={
+          exposure.isError ? "Could not load your findings"
+          : exposure.isLoading ? "Loading…"
+          : scanned ? `${CRITICAL} critical, ${HIGH} high`
+          : "Nothing scanned yet. Run a first scan"
+        }
+      />
+      <Alert
+        to="/hosting/render"
+        label="Failed deployments"
+        count={failures.data ? failed : undefined}
+        text={failures.isError ? "Could not load deployments" : failures.isLoading ? "Loading…" : "In the last 24 hours"}
+      />
+      <Alert
+        to={total ? "/hosting/render" : "/databases"}
+        label="Systems with a problem"
+        count={systems.loading || systems.error || !total ? undefined : systems.failing}
+        text={
+          systems.error ? "Could not load your systems"
+          : systems.loading ? "Loading…"
+          : total ? `Of ${total} connected`
+          : "Nothing connected yet. Add a database or host"
+        }
+      />
+    </section>
+  );
+}
+
 const Index = () => (
   <PageLayout
     title="Dashboard"
-    subtitle="Your exposure, connected systems and recent incidents on one sheet."
+    subtitle="What needs you now, and the state of everything you connected."
     fullWidth
   >
+    <Attention />
     <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_320px]">
       <Panel
         title="Exposure"
-        description="Each scan category feeds the open findings, split by severity. Dashed categories were not checked by your scans."
+        description="Where your open findings come from, and how serious they are. Dashed ones have not been checked."
         bodyClassName="p-3 md:p-5"
       >
         <div className="hidden aspect-[1000/430] w-full md:block">

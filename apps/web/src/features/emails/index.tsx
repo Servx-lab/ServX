@@ -196,7 +196,9 @@ const Emails = () => {
                 </div>
               ) : emails.length === 0 ? (
                 <div className="p-4">
-                  <EmptySheet icon={Mail} title="No recent emails found." />
+                  <EmptySheet icon={Mail} title="No recent emails">
+                    New mail to your connected inbox appears here.
+                  </EmptySheet>
                 </div>
               ) : (
                 <ul>

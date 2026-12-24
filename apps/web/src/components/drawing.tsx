@@ -1,7 +1,7 @@
 /**
- * Drawing-set primitives shared by the console and the landing page.
+ * Parts shared by the console's pages.
  * Panel = a framed detail, Status = a markup-coloured tag, EmptySheet = an honest
- * "nothing here yet" state, Figure = a damped number, ThemeToggle = whiteprint/blueprint.
+ * "nothing here yet" state, Figure = a damped number, ThemeToggle = light/dark.
  */
 import * as React from "react";
 import { animate, useReducedMotion } from "framer-motion";
@@ -58,7 +58,7 @@ export function Status({
         className,
       )}
     >
-      {dot && <span aria-hidden className={cn("h-1.5 w-1.5 shrink-0", tone === "hold" ? "bg-hold-mark" : "bg-current")} />}
+      {dot && <span aria-hidden className={cn("h-1.5 w-1.5 shrink-0 rounded-full", tone === "hold" ? "bg-hold-mark" : "bg-current")} />}
       {children}
     </span>
   );
@@ -87,7 +87,7 @@ export function Panel({
   as?: "section" | "div" | "article";
 }) {
   return (
-    <Tag className={cn("min-w-0 rounded-md border bg-card text-card-foreground", className)}>
+    <Tag className={cn("min-w-0 rounded-lg border bg-card text-card-foreground", className)}>
       {(title || actions) && (
         <header className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 border-b px-4 py-3">
           <div className="min-w-0">
@@ -102,7 +102,7 @@ export function Panel({
   );
 }
 
-/** Honest empty state: dashed frame (nothing drawn yet), hatch corner, next step. */
+/** Honest empty state: dashed frame (nothing here yet) and the next step. */
 export function EmptySheet({
   icon: Icon,
   title,
@@ -119,13 +119,12 @@ export function EmptySheet({
   return (
     <div
       className={cn(
-        "relative flex flex-col items-center justify-center gap-3 overflow-hidden rounded-md border border-dashed border-line-strong bg-card/60 px-6 py-10 text-center",
+        "relative flex flex-col items-center justify-center gap-3 overflow-hidden rounded-lg border border-dashed border-line-strong bg-card/60 px-6 py-10 text-center",
         className,
       )}
     >
-      <span aria-hidden className="hatch pointer-events-none absolute right-0 top-0 h-10 w-10 text-line-strong/50 [clip-path:polygon(0_0,100%_0,100%_100%)]" />
       {Icon && (
-        <span className="grid h-10 w-10 place-items-center rounded-sm border border-line-strong bg-background text-muted-foreground">
+        <span className="grid h-10 w-10 place-items-center rounded-md border border-line-strong bg-background text-muted-foreground">
           <Icon className="h-5 w-5" />
         </span>
       )}
@@ -179,7 +178,7 @@ export function Figure({
   return <span className={cn("tabular-nums", className)}>{value == null ? "–" : format(shown)}</span>;
 }
 
-/** Whiteprint (light) / blueprint (dark) switch. */
+/** Light and dark switch. */
 export function ThemeToggle({ className }: { className?: string }) {
   const { resolvedTheme, setTheme } = useTheme();
   const dark = resolvedTheme === "dark";
@@ -188,11 +187,11 @@ export function ThemeToggle({ className }: { className?: string }) {
       type="button"
       onClick={() => setTheme(dark ? "light" : "dark")}
       className={cn(
-        "inline-flex h-8 items-center gap-2 rounded-sm border border-border px-2 text-xs font-medium text-muted-foreground transition-colors hover:border-line-strong hover:text-foreground",
+        "inline-flex h-8 items-center gap-2 rounded-md border border-border px-2 text-xs font-medium text-muted-foreground transition-colors hover:border-line-strong hover:text-foreground",
         className,
       )}
-      aria-label={dark ? "Switch to light sheet" : "Switch to dark sheet"}
-      title={dark ? "Light sheet" : "Dark sheet"}
+      aria-label={dark ? "Switch to light mode" : "Switch to dark mode"}
+      title={dark ? "Light mode" : "Dark mode"}
     >
       {dark ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
       <span>{dark ? "Light" : "Dark"}</span>

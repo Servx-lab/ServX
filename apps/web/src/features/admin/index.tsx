@@ -82,7 +82,7 @@ const Administrator = () => {
                 ) : admins.length === 0 ? (
                   <TableRow className="hover:bg-transparent">
                     <TableCell colSpan={colSpan} className="h-32 text-center text-sm text-muted-foreground">
-                      No team members found.
+                      {isOwner ? "No one here yet. Search above to add the first person." : "No one here yet. A team owner can add people."}
                     </TableCell>
                   </TableRow>
                 ) : (

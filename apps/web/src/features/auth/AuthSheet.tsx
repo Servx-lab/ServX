@@ -4,8 +4,8 @@ import { ThemeToggle } from "@/components/drawing";
 import { cn } from "@/lib/utils";
 
 /**
- * Standalone auth screens (no sidebar): the drafting grid, one framed sheet centred on it,
- * and a title strip closed by a double rule, like PageLayout's.
+ * Standalone auth screens (no sidebar): one framed sheet,
+ * centred, under the logo.
  */
 export function AuthSheet({
   title,
@@ -25,7 +25,7 @@ export function AuthSheet({
   width?: string;
 }) {
   return (
-    <div className="sheet-grid flex min-h-[100dvh] w-full flex-col bg-background text-foreground">
+    <div className="flex min-h-[100dvh] w-full flex-col bg-background text-foreground">
       <header className="flex items-center justify-between px-4 py-4 md:px-8">
         <ServXLogo size="sm" wordmark className="items-start" />
         <ThemeToggle />
@@ -33,8 +33,8 @@ export function AuthSheet({
 
       <main className="flex flex-1 items-start justify-center px-4 pb-12 pt-4 md:items-center md:pt-0">
         <div className={cn("w-full animate-sheet-in", width)}>
-          <div className="min-w-0 border-[1.5px] border-foreground bg-card">
-            <div className="relative flex items-start gap-3 border-b border-line-strong px-5 pb-4 pt-5 md:px-6">
+          <div className="min-w-0 overflow-hidden rounded-2xl border bg-card">
+            <div className="relative flex items-start gap-3 border-b px-5 pb-4 pt-5 md:px-6">
               {icon && (
                 <span
                   className={cn(
@@ -51,10 +51,8 @@ export function AuthSheet({
                 </h1>
                 {subtitle && <p className="mt-1.5 max-w-[60ch] text-sm leading-relaxed text-muted-foreground">{subtitle}</p>}
               </div>
-              {/* Second rule of the double border */}
-              <span aria-hidden className="pointer-events-none absolute inset-x-0 -bottom-[4px] h-px bg-border" />
             </div>
-            <div className="mt-[4px]">{children}</div>
+            {children}
           </div>
         </div>
       </main>

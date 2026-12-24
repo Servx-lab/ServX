@@ -60,13 +60,13 @@ The page has two grounds, and a third for emergencies. The colours are defined i
 
 | Token | Night | Day | Lockdown |
 |---|---|---|---|
-| `--l-bg` ground | `#000000` | `#e4ebf1` | `#1a0305` |
-| Light in the background (`.landing-ground`) | None | `#f8fbfd` | `#6d0d12` |
-| `--l-fg` text | `#eef4fa` | `#0a1320` | `#fff1f0` |
-| `--l-muted` secondary text | `#a9b2bd` | `#43536a` | `#f0b4b1` |
-| `--l-line` borders | `#282d35` | `#b9c6d3` | `#6b2226` |
+| `--l-bg` ground | `#000000` | `#ffffff` | `#000000` |
+| Light in the background (`.landing-ground`) | None | None | `#7a0f15`, behind the demo only |
+| `--l-fg` text | `#f5f5f5` | `#0a0a0a` | `#fff1f0` |
+| `--l-muted` secondary text | `#a8a8a8` | `#525252` | `#f0b4b1` |
+| `--l-line` borders | `#292929` | `#dedede` | `#6b2226` |
 | `--l-accent` accent | `#24d5de` | `#00646d` | `#ff8078` |
-| `--l-panel` panels | `#0b0d10` | `#f4f8fb` | `#2a070a` |
+| `--l-panel` panels | `#0a0a0a` | `#ffffff` | `#2a070a` |
 
 **How a tone changes.** Every section has `data-tone="night"` or `"day"`, and always keeps the colours of its own tone. An `IntersectionObserver` watches a line across the middle of the window. When a section crosses it, its tone goes on the root element, the ground behind the page fades, and the 3D lighting follows through `stage.setNight()`.
 
@@ -108,7 +108,7 @@ No two neighbouring sections share a layout, which keeps a long page from feelin
 | A bar of light crosses the window | Leaving the hero for the first time, once per load | 0.95 s, upwards |
 | Models follow the mouse | Mouse only | Up to 0.2 radians |
 | Panel is knocked | Something breaks | 460 ms |
-| Page turns red | Lockdown | 0.25 s in, 0.7 s out, glow pulses every 1.2 s |
+| Red light behind the demo | Lockdown | 0.25 s in, 0.7 s out, glow pulses every 1.2 s |
 
 ### Entrances
 

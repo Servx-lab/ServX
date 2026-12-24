@@ -12,13 +12,16 @@ import {
 /** Fetches all user connections on mount and exposes a `refetch` callback. */
 export function useConnections() {
   const [connections, setConnections] = useState<ConnectionListItem[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
 
   const refetch = useCallback(async () => {
     setLoading(true);
     try {
       setConnections(await getConnections());
+      setError(false);
     } catch (err) {
+      setError(true);
       console.error('Failed to fetch connections', err);
     } finally {
       setLoading(false);
@@ -29,7 +32,7 @@ export function useConnections() {
     refetch();
   }, [refetch]);
 
-  return { connections, loading, refetch };
+  return { connections, loading, error, refetch };
 }
 
 /** Returns a function that deletes a connection by id, with toast feedback. */

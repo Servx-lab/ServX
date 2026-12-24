@@ -24,7 +24,7 @@ export function Closing() {
         <div
           id="signup"
           data-sheet="night"
-          className="scroll-mt-24 rounded-3xl border !bg-card p-6 text-foreground sm:p-8 lg:col-span-5"
+          className="landing-form scroll-mt-24 rounded-3xl border !bg-card p-6 text-foreground sm:p-8 lg:col-span-5"
         >
           <SignUpBlock idPrefix="close" />
         </div>

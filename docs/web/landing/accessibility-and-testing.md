@@ -70,7 +70,7 @@ Chromium through Playwright, with software rendering:
 | Hero switches, and switching everything off | Units lose power and slide out |
 | Approve and deny a device | The second panel answers |
 | Dock links | Scroll to the section and mark it |
-| Global Ops lockdown | Page turns red |
+| Global Ops lockdown | Red light behind the demo |
 | Kill switch, Attack Paths | Play to the end |
 | Hosting | Plays through connecting, and the cube comes back together |
 | GitHub | Loads the charts, removes access, and the branch breaks off |
