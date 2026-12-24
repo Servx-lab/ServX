@@ -1,132 +1,85 @@
-import type { Request, Response, NextFunction } from 'express';
-import mongoose from 'mongoose';
+import type { NextFunction, Request, Response } from 'express';
 
-import { ValidationError } from '@servx/errors';
-import * as db from './service';
-import { resolveAdapter } from './adapters';
+import { isAppError, ValidationError } from '@servx/errors';
+import type { UserConnectionProvider } from '@servx/types';
+
 import { resolveConnectionOwner } from '../admin/service';
+import type { IDbAdapter, RowQuery } from './adapters/base.adapter';
+import { getDecryptedConfig, withDatabase } from './service';
 
+const PAGE_SIZE = 50;
+/** Databases read and drop every row before the page, so far pages get slow; a filter finds them faster. */
+const MAX_OFFSET = 10_000;
 
-
-// Helper to get initialized adapter
-async function getAdapter(connectionId: string, uid: string) {
-  if (!connectionId) {
-    throw new ValidationError('connectionId is required');
-  }
-  const ownerUid = await resolveConnectionOwner(uid, connectionId, 'database');
-  const { provider, config } = await db.getDecryptedConfig(connectionId, ownerUid);
-  return resolveAdapter(provider, config);
+/** Names and texts come from the request: anything but a text of normal length is refused. */
+function text(value: unknown, name: string): string {
+  if (typeof value !== 'string' || !value || value.length > 1000) throw new ValidationError(`${name} is required`);
+  return value;
 }
 
-export async function listDatabases(
-  req: any,
-  res: Response,
-  next: NextFunction
-): Promise<void> {
+function rowQuery(body: any): RowQuery {
+  const offset = body.offset ?? 0;
+  if (!Number.isInteger(offset) || offset < 0 || offset > MAX_OFFSET) {
+    throw new ValidationError(`Only the first ${MAX_OFFSET.toLocaleString('en-US')} rows can be paged through. Use a filter to find later ones.`);
+  }
+  return {
+    limit: PAGE_SIZE,
+    offset,
+    ...(body.sort ? { sort: { column: text(body.sort.column, 'sort.column'), descending: body.sort.descending === true } } : {}),
+    ...(body.filter ? { filter: { column: text(body.filter.column, 'filter.column'), text: text(body.filter.text, 'filter.text') } } : {}),
+  };
+}
+
+/** Works on a saved connection: the user's own, or one a team owner shared with them. */
+async function withConnection<T>(userId: string, connectionId: string, work: (adapter: IDbAdapter) => Promise<T>): Promise<T> {
+  const ownerUid = await resolveConnectionOwner(userId, connectionId, 'database');
+  const { provider, config } = await getDecryptedConfig(connectionId, ownerUid);
+  return withDatabase(provider, config, work);
+}
+
+type Handler = (userId: string, req: Request) => Promise<unknown>;
+
+const handle = (handler: Handler) => async (req: any, res: Response, next: NextFunction): Promise<void> => {
   try {
-    const { connectionId } = req.query as { connectionId?: string };
-    const adapter = await getAdapter(connectionId!, req.user.uid);
-    const databases = await adapter.listDatabases();
-    res.json({ databases });
+    res.json(await handler(req.user.uid, req));
   } catch (err) {
     next(err);
   }
-}
+};
 
-export async function listCollections(
-  req: any,
-  res: Response,
-  next: NextFunction
-): Promise<void> {
+export const listDatabases = handle(async (userId, req) => ({
+  databases: await withConnection(userId, text(req.query.connectionId, 'connectionId'), (db) => db.listDatabases()),
+}));
+
+export const listCollections = handle(async (userId, req) => {
+  const dbName = text(req.query.dbName, 'dbName');
+  const search = req.query.search ? text(req.query.search, 'search') : '';
+  const { tables, truncated = false } = await withConnection(userId, text(req.query.connectionId, 'connectionId'), (db) => db.listTables(dbName, search));
+  return { collections: tables, truncated };
+});
+
+export const listDocuments = handle(async (userId, { body }) => {
+  const dbName = text(body.dbName, 'dbName');
+  const table = text(body.collectionName, 'collectionName');
+  const query = rowQuery(body);
+  const { rows, ...page } = await withConnection(userId, text(body.connectionId, 'connectionId'), (db) => db.queryRows(dbName, table, query));
+  return { documents: rows, ...page };
+});
+
+/** Answers "it does not work, because…" as a normal result: that is what the user asked. */
+export const testConnection = handle(async (userId, { body }) => {
+  const start = Date.now();
   try {
-    const { connectionId, dbName } = req.query as { connectionId?: string; dbName?: string };
-    if (!dbName) throw new ValidationError('dbName is required');
-    
-    // We alias collections to tables in the response for backward compatibility,
-    // though the new adapter returns 'tables' semantically. We'll return it as collections
-    // for now and let the frontend adapt, or we can just send it as collections.
-    const adapter = await getAdapter(connectionId!, req.user.uid);
-    const result = await adapter.listTables(dbName);
-    
-    // Map to just names if it's an array of strings natively, else map the object name
-    const collections = result.map((t: any) => typeof t === 'string' ? t : t.name);
-    res.json({ collections });
+    const { encrypted } = body.connectionId
+      ? await withConnection(userId, text(body.connectionId, 'connectionId'), (db) => db.ping())
+      : await withDatabase(text(body.provider, 'provider') as UserConnectionProvider, body.config ?? {}, (db) => db.ping());
+    return { ok: true, encrypted, latencyMs: Date.now() - start };
   } catch (err) {
-    next(err);
+    if (isAppError(err) && err.statusCode < 500) return { ok: false, message: err.message };
+    throw err;
   }
-}
+});
 
-export async function listDocuments(
-  req: any,
-  res: Response,
-  next: NextFunction
-): Promise<void> {
-  try {
-    const { connectionId, dbName, collectionName } = req.body as {
-      connectionId?: string;
-      dbName?: string;
-      collectionName?: string;
-    };
-    if (!dbName || !collectionName) {
-      throw new ValidationError('dbName and collectionName are required');
-    }
-
-    const adapter = await getAdapter(connectionId!, req.user.uid);
-    const documents = await adapter.queryRows(dbName, collectionName);
-    
-    res.json({ documents });
-  } catch (err) {
-    next(err);
-  }
-}
-
-export async function testConnection(
-  req: any,
-  res: Response,
-  next: NextFunction
-): Promise<void> {
-  try {
-    const { connectionId, provider, config } = req.body as { 
-      connectionId?: string; 
-      provider?: string; 
-      config?: Record<string, unknown> 
-    };
-    
-    let adapter;
-    if (connectionId) {
-      adapter = await getAdapter(connectionId, req.user.uid);
-    } else if (provider && config) {
-      adapter = resolveAdapter(provider as any, config);
-    } else {
-      throw new ValidationError('Either connectionId or provider/config must be provided');
-    }
-
-    const start = Date.now();
-    await adapter.ping();
-    const latencyMs = Date.now() - start;
-    
-    res.json({ ok: true, latencyMs });
-  } catch (err: any) {
-    res.json({ ok: false, message: err.message || 'Connection failed' });
-  }
-}
-
-export async function getStats(
-  req: any,
-  res: Response,
-  next: NextFunction
-): Promise<void> {
-  try {
-    const { connectionId } = req.query as { connectionId?: string };
-    const adapter = await getAdapter(connectionId!, req.user.uid);
-    
-    if (adapter.getStats) {
-      const stats = await adapter.getStats();
-      res.json({ stats });
-    } else {
-      res.json({ stats: null });
-    }
-  } catch (err) {
-    next(err);
-  }
-}
+export const getStats = handle(async (userId, req) => ({
+  stats: await withConnection(userId, text(req.query.connectionId, 'connectionId'), (db) => db.getStats()),
+}));

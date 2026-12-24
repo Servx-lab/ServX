@@ -1,117 +1,62 @@
-import { useState, useEffect, useCallback } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useAuth } from '@/contexts/AuthContext';
-import { useToast } from '@/hooks/use-toast';
-import type { ConnectionListItem, DbInfo } from './types';
-import {
-  getConnections,
-  deleteConnection as apiDeleteConnection,
-  exploreDatabases,
-  exploreCollections,
-  exploreDocuments,
-} from './api';
+import type { ConnectionListItem, RowQuery } from './types';
+import { getConnections, getDatabases, getRows, getStats, getTables } from './api';
 
 const NONE: ConnectionListItem[] = [];
 
 /** All connections of the user: one request, shared by the sidebar, the dashboard and the hosting pages. */
 export function useConnections() {
   const { user } = useAuth();
-  const { data = NONE, isPending, isError, refetch } = useQuery({
+  const { data = NONE, isPending, isFetching, isError, refetch } = useQuery({
     queryKey: ['connections', user?.id],
     queryFn: getConnections,
     enabled: !!user,
   });
 
-  return { connections: data, loading: isPending, failed: isError, refetch };
+  return { connections: data, loading: isPending, fetching: isFetching, failed: isError, refetch };
 }
 
-/** Returns a function that deletes a connection by id, with toast feedback. */
-export function useDeleteConnection(onSuccess: () => void) {
-  const [isDeleting, setIsDeleting] = useState(false);
-  const { toast } = useToast();
+// Every key holds all that was asked for, so an answer that comes late never shows under a newer selection.
+// No second try by itself: the database already answered, and the user can ask again.
 
-  const handleDelete = useCallback(
-    async (id: string) => {
-      setIsDeleting(true);
-      try {
-        await apiDeleteConnection(id);
-        toast({ title: 'Connection Deleted', description: 'The database connection has been removed.' });
-        onSuccess();
-      } catch {
-        toast({ title: 'Error', description: 'Failed to delete connection.', variant: 'destructive' });
-      } finally {
-        setIsDeleting(false);
-      }
-    },
-    [onSuccess, toast],
-  );
+export const useDatabases = (connectionId: string) =>
+  useQuery({
+    queryKey: ['db', connectionId, 'databases'],
+    queryFn: ({ signal }) => getDatabases(connectionId, signal),
+    retry: false,
+  });
 
-  return { deleteConnection: handleDelete, isDeleting };
-}
+export const useTables = (connectionId: string, dbName: string | null, search: string) =>
+  useQuery({
+    queryKey: ['db', connectionId, 'tables', dbName, search],
+    queryFn: ({ signal }) => getTables(connectionId, dbName!, search, signal),
+    enabled: dbName !== null,
+    // While a search runs, the list of the same database stays
+    placeholderData: (previous, query) => (query?.queryKey[3] === dbName && query?.queryKey[1] === connectionId ? previous : undefined),
+    retry: false,
+  });
 
-/** Fetches MongoDB databases whenever `connectionId` is non-null. */
-export function useExploreDatabases(connectionId: string | null) {
-  const [databases, setDatabases] = useState<DbInfo[]>([]);
-  const [loading, setLoading] = useState(false);
+/** Use it in a component that is mounted anew for every table: it shows the old page while the next one loads. */
+export const useRows = (connectionId: string, dbName: string, table: string, query: RowQuery) =>
+  useQuery({
+    queryKey: ['db', connectionId, 'rows', dbName, table, query],
+    queryFn: ({ signal }) => getRows(connectionId, dbName, table, query, signal),
+    placeholderData: keepPreviousData,
+    // Rows change all the time: opening a table again reads it again
+    staleTime: 0,
+    retry: false,
+  });
 
-  useEffect(() => {
-    if (!connectionId) {
-      setDatabases([]);
-      return;
-    }
-    setLoading(true);
-    setDatabases([]);
-    exploreDatabases(connectionId)
-      .then((res) => setDatabases(res.databases))
-      .catch(console.error)
-      .finally(() => setLoading(false));
-  }, [connectionId]);
+export const useStats = (connectionId: string) =>
+  useQuery({
+    queryKey: ['db', connectionId, 'stats'],
+    queryFn: ({ signal }) => getStats(connectionId, signal),
+    // Each refresh opens a connection to the user's database; none while the tab is in the background
+    refetchInterval: 60_000,
+    retry: false,
+  });
 
-  return { databases, loading };
-}
-
-/** Fetches collections for a given database whenever both args are non-null. */
-export function useExploreCollections(connectionId: string | null, dbName: string | null) {
-  const [collections, setCollections] = useState<string[]>([]);
-  const [loading, setLoading] = useState(false);
-
-  useEffect(() => {
-    if (!connectionId || !dbName) {
-      setCollections([]);
-      return;
-    }
-    setLoading(true);
-    setCollections([]);
-    exploreCollections(connectionId, dbName)
-      .then((res) => setCollections(res.collections))
-      .catch(console.error)
-      .finally(() => setLoading(false));
-  }, [connectionId, dbName]);
-
-  return { collections, loading };
-}
-
-/** Fetches documents for a given collection whenever all three args are non-null. */
-export function useExploreDocuments(
-  connectionId: string | null,
-  dbName: string | null,
-  collection: string | null,
-) {
-  const [documents, setDocuments] = useState<unknown[]>([]);
-  const [loading, setLoading] = useState(false);
-
-  useEffect(() => {
-    if (!connectionId || !dbName || !collection) {
-      setDocuments([]);
-      return;
-    }
-    setLoading(true);
-    setDocuments([]);
-    exploreDocuments(connectionId, dbName, collection)
-      .then((res) => setDocuments(res.documents))
-      .catch(console.error)
-      .finally(() => setLoading(false));
-  }, [connectionId, dbName, collection]);
-
-  return { documents, loading };
-}
+/** The reason the server gave, written for the user. */
+export const reason = (err: unknown): string =>
+  (err as { response?: { data?: { message?: string } } } | null)?.response?.data?.message || 'The ServX server did not answer. Try again in a moment.';

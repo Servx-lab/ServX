@@ -1,115 +1,138 @@
 /**
- * oracle.adapter.ts
- * Adapter for Oracle Database using `node-oracledb` in thin mode (no Oracle Instant Client needed).
+ * Oracle Database, using `oracledb` in thin mode: no Oracle Instant Client needed.
  */
 
-import type { IDbAdapter, AdapterDatabase, AdapterTable, DbStats } from './base.adapter';
+import { NotFoundError, ValidationError } from '@servx/errors';
 
-interface OracleConfig {
-  host: string;
-  port?: string;
-  serviceName: string; // e.g. "XEPDB1"
-  username: string;
-  password: string;
+import { databaseAddress } from '../../../utils/publicNetwork';
+import type { AdapterColumn, AdapterDatabase, DbStats, IDbAdapter, RowPage, RowQuery, TableList } from './base.adapter';
+import { assertColumns, CONNECT_TIMEOUT_MS, likePattern, MAX_TEXT, QUERY_TIMEOUT_MS, toPage } from './shared';
+
+const MAX_TABLES = 2000;
+
+/** Oracle has no way to write a double quote inside a name. */
+const quote = (name: string) => {
+  if (name.includes('"')) throw new ValidationError(`"${name}" is not a valid Oracle name.`);
+  return `"${name}"`;
+};
+
+/** Reads one column. Large objects are cut by the database. */
+function selectColumn({ name, type = '' }: AdapterColumn): string {
+  const c = `t.${quote(name)}`;
+  const as = ` AS ${quote(name)}`;
+  if (type === 'BLOB') return `CASE WHEN ${c} IS NULL THEN NULL ELSE '(' || DBMS_LOB.GETLENGTH(${c}) || ' bytes)' END${as}`;
+  if (type === 'CLOB' || type === 'NCLOB') return `DBMS_LOB.SUBSTR(${c}, ${MAX_TEXT / 2}, 1)${as}`;
+  return `${c}${as}`;
 }
 
 export class OracleAdapter implements IDbAdapter {
-  private readonly config: OracleConfig;
+  private readonly config: { host: string; port: string; serviceName: string; username: string; password: string };
 
   constructor(config: Record<string, unknown>) {
-    const c = config as Partial<OracleConfig>;
-    if (!c.host || !c.serviceName || !c.username || !c.password) {
-      throw new Error('Oracle adapter requires host, serviceName, username and password');
+    const read = (key: string) => String(config[key] ?? '').trim();
+    this.config = {
+      host: read('host'),
+      port: read('port') || '1521',
+      serviceName: read('serviceName'),
+      username: read('username'),
+      password: String(config.password ?? ''),
+    };
+    if (!this.config.host || !this.config.serviceName || !this.config.username || !this.config.password) {
+      throw new ValidationError('Oracle needs a host, service name, user name and password.');
     }
-    this.config = c as OracleConfig;
+    // Together they form the connect string, where other characters have a meaning
+    if (!/^[\w.-]+$/.test(this.config.host) || !/^\d+$/.test(this.config.port) || !/^[\w.$#-]+$/.test(this.config.serviceName)) {
+      throw new ValidationError('Check the host, port and service name: they hold characters that Oracle does not allow.');
+    }
   }
 
-  private async withConnection<T>(fn: (conn: any) => Promise<T>): Promise<T> {
-    // Thin mode (no Oracle Instant Client) is the default; `oracledb.thin` is read-only
+  private async withConnection<T>(fn: (select: (sql: string, binds?: Record<string, string>) => Promise<any[]>) => Promise<T>): Promise<T> {
+    // Loaded on first use: most servers never open an Oracle database
     const oracledb = require('oracledb');
-    oracledb.outFormat = oracledb.OUT_FORMAT_OBJECT;
-
+    const host = await databaseAddress(this.config.host);
     const conn = await oracledb.getConnection({
       user: this.config.username,
       password: this.config.password,
-      connectString: `${this.config.host}:${this.config.port || 1521}/${this.config.serviceName}`,
+      connectString: `${host}:${this.config.port}/${this.config.serviceName}`,
+      connectTimeout: CONNECT_TIMEOUT_MS / 1000,
+      transportConnectTimeout: CONNECT_TIMEOUT_MS / 1000,
     });
     try {
-      return await fn(conn);
+      conn.callTimeout = QUERY_TIMEOUT_MS;
+      const select = async (sql: string, binds: Record<string, string> = {}) =>
+        (await conn.execute(sql, binds, {
+          outFormat: oracledb.OUT_FORMAT_OBJECT,
+          // Large numbers lose digits as a JavaScript number
+          fetchTypeHandler: (column: any) => (column.dbType === oracledb.DB_TYPE_NUMBER ? { type: oracledb.STRING } : undefined),
+        })).rows ?? [];
+      await conn.execute('SET TRANSACTION READ ONLY');
+      return await fn(select);
     } finally {
-      await conn.close();
+      conn.close({ drop: true }).catch(() => undefined);
     }
   }
 
-  /**
-   * In Oracle a "database" maps to a Schema/User.
-   * We list all accessible schemas for the connected user.
-   */
+  /** In Oracle every user owns one schema; that is what is listed. */
   async listDatabases(): Promise<AdapterDatabase[]> {
-    return this.withConnection(async (conn) => {
-      const result = await conn.execute(
-        `SELECT username AS name FROM all_users WHERE oracle_maintained = 'N' ORDER BY username`
+    return this.withConnection(async (select) => {
+      const rows = await select(
+        `SELECT username AS "name" FROM all_users WHERE oracle_maintained = 'N' OR username = USER
+         ORDER BY CASE WHEN username = USER THEN 0 ELSE 1 END, username`
       );
-      return (result.rows as { NAME: string }[]).map((r) => ({ name: r.NAME }));
+      return rows.map((r) => ({ name: r.name }));
     });
   }
 
-  async listTables(dbName: string): Promise<AdapterTable[]> {
-    return this.withConnection(async (conn) => {
-      const result = await conn.execute(
-        `SELECT table_name AS "name", 'table' AS "type", num_rows AS "rowCount"
-         FROM all_tables
-         WHERE owner = UPPER(:owner)
-         ORDER BY table_name`,
-        { owner: dbName }
+  async listTables(dbName: string, search = ''): Promise<TableList> {
+    return this.withConnection(async (select) => {
+      const rows = await select(
+        `SELECT * FROM (
+           SELECT table_name AS "name", 'table' AS "type", num_rows AS "estimate" FROM all_tables WHERE owner = :owner
+           UNION ALL
+           SELECT view_name, 'view', NULL FROM all_views WHERE owner = :owner
+         ) WHERE LOWER("name") LIKE LOWER(:search) ESCAPE '|'
+         ORDER BY "name" FETCH FIRST ${MAX_TABLES + 1} ROWS ONLY`,
+        { owner: dbName, search: likePattern(search) }
       );
-      return (result.rows as { name: string; type: string; rowCount: number }[]).map((r) => ({
-        name: r.name,
-        type: r.type,
-        rowCount: r.rowCount,
-      }));
+      return {
+        tables: rows.slice(0, MAX_TABLES).map((r) => ({ name: r.name, type: r.type, ...(r.estimate === null ? {} : { rowCount: Number(r.estimate) }) })),
+        truncated: rows.length > MAX_TABLES,
+      };
     });
   }
 
-  async queryRows(dbName: string, table: string, limit = 50): Promise<unknown[]> {
-    return this.withConnection(async (conn) => {
-      const result = await conn.execute(
-        `SELECT * FROM "${dbName}"."${table}" FETCH FIRST :lim ROWS ONLY`,
-        { lim: limit }
+  async queryRows(dbName: string, table: string, query: RowQuery): Promise<RowPage> {
+    return this.withConnection(async (select) => {
+      const found = await select(
+        `SELECT c.column_name AS "name", c.data_type AS "type",
+                (SELECT COUNT(*) FROM all_constraints k JOIN all_cons_columns kc ON kc.owner = k.owner AND kc.constraint_name = k.constraint_name
+                 WHERE k.owner = c.owner AND k.table_name = c.table_name AND k.constraint_type = 'P' AND kc.column_name = c.column_name) AS "key"
+         FROM all_tab_columns c WHERE c.owner = :owner AND c.table_name = :name ORDER BY c.column_id`,
+        { owner: dbName, name: table }
       );
-      return result.rows as unknown[];
+      if (!found.length) throw new NotFoundError(`"${table}" no longer exists in this schema.`);
+      const columns: AdapterColumn[] = found.map((r) => ({ name: r.name, type: r.type, key: Number(r.key) > 0 }));
+      assertColumns(columns, query);
+
+      let sql = `SELECT ${columns.map(selectColumn).join(', ')} FROM ${quote(dbName)}.${quote(table)} t`;
+      if (query.filter) sql += ` WHERE LOWER(TO_CHAR(t.${quote(query.filter.column)})) LIKE LOWER(:search) ESCAPE '|'`;
+      const order = columns.filter((c) => c.key && c.name !== query.sort?.column).map((c) => `t.${quote(c.name)}`);
+      if (query.sort) order.unshift(`t.${quote(query.sort.column)}${query.sort.descending ? ' DESC' : ''}`);
+      if (order.length) sql += ` ORDER BY ${order.join(', ')}`;
+      sql += ` OFFSET ${query.offset} ROWS FETCH NEXT ${query.limit + 1} ROWS ONLY`;
+      return toPage(await select(sql, query.filter ? { search: likePattern(query.filter.text) } : {}), query, columns);
     });
   }
 
-  async ping(): Promise<true> {
-    await this.withConnection(async (conn) => {
-      await conn.execute('SELECT 1 FROM DUAL');
-    });
-    return true;
+  async ping(): Promise<{ encrypted: boolean }> {
+    await this.withConnection((select) => select('SELECT 1 FROM DUAL'));
+    return { encrypted: false };
   }
 
   async getStats(): Promise<DbStats> {
-    return this.withConnection(async (conn) => {
-      const [versionResult, instanceResult] = await Promise.allSettled([
-        conn.execute(
-          `SELECT version FROM v$instance`
-        ),
-        conn.execute(
-          `SELECT startup_time FROM v$instance`
-        ),
-      ]);
-
-      const version =
-        versionResult.status === 'fulfilled'
-          ? (versionResult.value.rows as { VERSION: string }[])[0]?.VERSION
-          : undefined;
-
-      return {
-        version,
-        extra: {
-          note: 'Session-level stats. Full metrics require DBA_HIST access.',
-        },
-      };
+    return this.withConnection(async (select) => {
+      const [row] = await select(`SELECT version AS "version" FROM product_component_version WHERE ROWNUM = 1`);
+      return { version: row?.version };
     });
   }
 }

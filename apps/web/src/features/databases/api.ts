@@ -1,60 +1,43 @@
 import apiClient from '@/lib/apiClient';
-import type { CreateConnectionBody } from '@servx/types';
-import type {
-  ConnectionListItem,
-  ConnectionResponse,
-  DbInfo,
-  DatabaseType,
-} from './types';
+import type { UserConnectionProvider } from '@servx/types';
+import type { ConnectionListItem, DbInfo, DbStats, RowPage, RowQuery, TableList, TestResult } from './types';
 
 export async function getConnections(): Promise<ConnectionListItem[]> {
-  const res = await apiClient.get('/connections');
-  return res.data;
+  return (await apiClient.get('/connections')).data;
 }
 
-export async function addConnection(payload: CreateConnectionBody): Promise<ConnectionResponse> {
-  const res = await apiClient.post('/connections', payload);
-  return res.data;
+export async function saveConnection(payload: { name: string; provider: UserConnectionProvider; config: Record<string, string> }): Promise<void> {
+  await apiClient.post('/connections', payload);
 }
 
 export async function deleteConnection(id: string): Promise<void> {
   await apiClient.delete(`/connections/${id}`);
 }
 
-export async function exploreDatabases(connectionId: string): Promise<{ databases: DbInfo[] }> {
-  const res = await apiClient.get(`/db/explore/databases?connectionId=${connectionId}`);
-  return res.data;
+export async function getDatabases(connectionId: string, signal?: AbortSignal): Promise<DbInfo[]> {
+  return (await apiClient.get('/db/explore/databases', { params: { connectionId }, signal })).data.databases;
 }
 
-export async function exploreCollections(
-  connectionId: string,
-  dbName: string,
-): Promise<{ collections: string[] }> {
-  const res = await apiClient.get(
-    `/db/explore/collections?connectionId=${connectionId}&dbName=${encodeURIComponent(dbName)}`,
+export async function getTables(connectionId: string, dbName: string, search: string, signal?: AbortSignal): Promise<TableList> {
+  const { data } = await apiClient.get('/db/explore/collections', { params: { connectionId, dbName, search: search || undefined }, signal });
+  return { tables: data.collections, truncated: Boolean(data.truncated) };
+}
+
+export async function getRows(connectionId: string, dbName: string, table: string, query: RowQuery, signal?: AbortSignal): Promise<RowPage> {
+  const { data } = await apiClient.post(
+    '/db/explore/documents',
+    { connectionId, dbName, collectionName: table, ...query },
+    // It only reads, so sending it again after the server woke up is harmless
+    { signal, retryWhenAwake: true },
   );
-  return res.data;
+  const { documents, ...page } = data;
+  return { rows: documents, ...page };
 }
 
-export async function exploreDocuments(
-  connectionId: string,
-  dbName: string,
-  collectionName: string,
-): Promise<{ documents: unknown[] }> {
-  const res = await apiClient.post('/db/explore/documents', {
-    connectionId,
-    dbName,
-    collectionName,
-  });
-  return res.data;
+export async function getStats(connectionId: string, signal?: AbortSignal): Promise<DbStats> {
+  return (await apiClient.get('/db/stats', { params: { connectionId }, signal })).data.stats;
 }
 
-export async function testConnection(payload: { connectionId?: string; provider?: DatabaseType; config?: any }): Promise<{ ok: boolean; latencyMs?: number; message?: string }> {
-  const res = await apiClient.post('/db/test-connection', payload);
-  return res.data;
-}
-
-export async function getStats(connectionId: string): Promise<{ stats: any }> {
-  const res = await apiClient.get(`/db/stats?connectionId=${connectionId}`);
-  return res.data;
+export async function testConnection(payload: { provider: UserConnectionProvider; config: Record<string, string> }): Promise<TestResult> {
+  return (await apiClient.post('/db/test-connection', payload, { retryWhenAwake: true })).data;
 }

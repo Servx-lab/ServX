@@ -1,108 +1,95 @@
 /**
- * firebase.adapter.ts
- * Adapter for Firebase Firestore using firebase-admin.
- * Supports listing top-level collections and fetching documents.
+ * Firebase Firestore, using `firebase-admin`.
  */
 
-import type { IDbAdapter, AdapterDatabase, AdapterTable, DbStats } from './base.adapter';
+import { randomUUID } from 'crypto';
 
-interface FirebaseConfig {
-  serviceAccountJson?: string;
-  projectId?: string;
-}
+import { ValidationError } from '@servx/errors';
+import type { App } from 'firebase-admin/app';
+import type { Firestore, Query } from 'firebase-admin/firestore';
+
+import type { AdapterDatabase, DbStats, IDbAdapter, RowPage, RowQuery, TableList } from './base.adapter';
+import { toPage } from './shared';
 
 export class FirebaseAdapter implements IDbAdapter {
-  private readonly config: FirebaseConfig;
-  private appInstance: any = null;
+  private readonly account: { project_id: string; client_email: string; private_key: string };
+  private app: App | null = null;
 
   constructor(config: Record<string, unknown>) {
-    this.config = config as FirebaseConfig;
-    if (!this.config.serviceAccountJson) {
-      throw new Error('Firebase adapter requires a serviceAccountJson');
+    let account: any = null;
+    try {
+      account = JSON.parse(String(config.serviceAccountJson ?? ''));
+    } catch {
+      // Reported below
     }
-  }
-
-  private getApp(): any {
-    if (this.appInstance) return this.appInstance;
-
-    // Dynamically import firebase-admin to avoid top-level side effects
-    const admin = require('firebase-admin');
-
-    const serviceAccount = JSON.parse(this.config.serviceAccountJson!);
-    const appName = `servx-db-${serviceAccount.project_id}-${Date.now()}`;
-
-    // Check if app with different config already exists
-    const existingApps: any[] = admin.apps || [];
-    const existing = existingApps.find((a: any) => a?.name === appName);
-    if (existing) {
-      this.appInstance = existing;
-      return existing;
+    if (!account?.project_id || !account.client_email || !account.private_key) {
+      throw new ValidationError('Firebase needs the complete service account JSON file.');
     }
-
-    this.appInstance = admin.initializeApp(
-      {
-        credential: admin.credential.cert(serviceAccount),
-        projectId: serviceAccount.project_id,
-      },
-      appName
-    );
-    return this.appInstance;
+    this.account = account;
   }
 
-  private getFirestore(): any {
-    const admin = require('firebase-admin');
-    return admin.firestore(this.getApp());
+  private firestore(): Firestore {
+    // Loaded on first use: the package is large
+    const { initializeApp, cert } = require('firebase-admin/app') as typeof import('firebase-admin/app');
+    const { getFirestore } = require('firebase-admin/firestore') as typeof import('firebase-admin/firestore');
+    if (!this.app) {
+      const { project_id: projectId, client_email: clientEmail, private_key: privateKey } = this.account;
+      try {
+        this.app = initializeApp({ credential: cert({ projectId, clientEmail, privateKey }), projectId }, randomUUID());
+      } catch {
+        throw new ValidationError('The private key in the service account JSON is not valid.');
+      }
+    }
+    return getFirestore(this.app);
   }
 
-  /**
-   * Firebase is a single project, so we return one pseudo-database entry.
-   */
   async listDatabases(): Promise<AdapterDatabase[]> {
-    const serviceAccount = JSON.parse(this.config.serviceAccountJson!);
-    return [{ name: serviceAccount.project_id || 'firebase-project' }];
+    return [{ name: this.account.project_id }];
   }
 
-  /**
-   * List top-level Firestore collections.
-   */
-  async listTables(dbName: string): Promise<AdapterTable[]> {
-    const db = this.getFirestore();
-    const collections = await db.listCollections();
-    return collections.map((col: any) => ({
-      name: col.id,
-      type: 'collection',
-    }));
+  /** Top-level collections. */
+  async listTables(_dbName: string, search = ''): Promise<TableList> {
+    const collections = await this.firestore().listCollections();
+    const names = collections.map((c) => c.id).filter((id) => id.toLowerCase().includes(search.toLowerCase())).sort();
+    return { tables: names.map((name) => ({ name, type: 'collection' })) };
   }
 
-  /**
-   * Fetch up to `limit` documents from a top-level collection.
-   */
-  async queryRows(dbName: string, table: string, limit = 50): Promise<unknown[]> {
-    const db = this.getFirestore();
-    const snapshot = await db.collection(table).limit(limit).get();
-    return snapshot.docs.map((doc: any) => ({ _id: doc.id, ...doc.data() }));
+  async queryRows(_dbName: string, table: string, { limit, offset, sort, filter }: RowQuery): Promise<RowPage> {
+    if (table.includes('/')) throw new ValidationError('Only top-level collections can be opened.');
+    const { FieldPath } = require('firebase-admin/firestore') as typeof import('firebase-admin/firestore');
+    const field = (name: string) => (name === '_id' ? FieldPath.documentId() : new FieldPath(name));
+
+    let query: Query = this.firestore().collection(table);
+    if (filter) {
+      if (filter.column === '_id') {
+        if (filter.text.includes('/')) throw new ValidationError('A document id has no "/".');
+        query = query.where(field('_id'), '==', filter.text);
+      } else {
+        // Firestore cannot search inside a text, and "5" is not 5 there
+        const values: unknown[] = [filter.text];
+        if (filter.text.trim() !== '' && Number.isFinite(Number(filter.text))) values.push(Number(filter.text));
+        if (filter.text === 'true' || filter.text === 'false') values.push(filter.text === 'true');
+        query = query.where(field(filter.column), 'in', values);
+      }
+    }
+    if (sort) query = query.orderBy(field(sort.column), sort.descending ? 'desc' : 'asc');
+    const { docs } = await query.offset(offset).limit(limit + 1).get();
+    return toPage(docs.map((doc) => ({ _id: doc.id, ...doc.data() })), { limit, offset });
   }
 
-  async ping(): Promise<true> {
-    const db = this.getFirestore();
-    await db.listCollections();
-    return true;
+  async ping(): Promise<{ encrypted: boolean }> {
+    await this.firestore().listCollections();
+    return { encrypted: true };
   }
 
   async getStats(): Promise<DbStats> {
-    const serviceAccount = JSON.parse(this.config.serviceAccountJson!);
-    return {
-      extra: {
-        projectId: serviceAccount.project_id,
-        note: 'Detailed metrics available in the Firebase Console',
-      },
-    };
+    return { extra: { note: 'Firebase shows metrics in its own console.' } };
   }
 
-  async cleanup(): Promise<void> {
-    if (this.appInstance) {
-      await this.appInstance.delete();
-      this.appInstance = null;
-    }
+  /** An app stays in memory until it is deleted. */
+  async close(): Promise<void> {
+    const { app } = this;
+    this.app = null;
+    if (app) await (require('firebase-admin/app') as typeof import('firebase-admin/app')).deleteApp(app);
   }
 }

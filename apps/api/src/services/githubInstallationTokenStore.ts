@@ -1,7 +1,6 @@
 import { encrypt, decrypt } from '@servx/crypto';
 import { NotFoundError, ValidationError } from '@servx/errors';
 
-import admin from '../../utils/firebaseAdmin';
 import User from '../domains/auth/model';
 
 type StoredTokenDoc = {
