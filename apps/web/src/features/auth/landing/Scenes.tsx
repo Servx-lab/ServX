@@ -1,9 +1,7 @@
 import { lazy } from "react";
 import { DemoFrame } from "./DemoFrame";
 import { Heading, Section } from "./parts";
-import { isMirrored } from "./sides";
 import { StageSlot } from "./stage/Stage";
-import { cn } from "@/lib/utils";
 
 const AutoMedic = lazy(() => import("./showcases/AutoMedicShowcase").then((m) => ({ default: m.AutoMedicShowcase })));
 const Databases = lazy(() => import("./showcases/DatabaseShowcase").then((m) => ({ default: m.DatabaseShowcase })));
@@ -88,24 +86,35 @@ export function HostingScene() {
   );
 }
 
+const OPERATIONS = [
+  { title: "See what they see", text: "Pick a teammate and preview exactly which repositories they can reach." },
+  { title: "Follow what happens", text: "Sign-ins, warnings and admin actions arrive in one live audit stream." },
+  { title: "Close it in one move", text: "Switch your app to maintenance, and open pages follow within about 15 seconds. Switch it back the same way." },
+];
+
+/** The one section without a model: the demo gets the room instead */
 export function GlobalOpsScene({ onLockdown }: { onLockdown: (on: boolean) => void }) {
-  const left = isMirrored("global-ops");
   return (
-    <Section id="global-ops" tone="night" inner="landing-rows landing-horizon landing-swap relative">
-      <StageSlot
-        id="globalops"
-        className={cn("mx-auto -mb-4 h-[340px] lg:absolute lg:-top-20 lg:mb-0 lg:h-[640px] lg:w-[50%]", left ? "lg:-left-4" : "lg:-right-4")}
-      />
-      <Heading enter="drop" className="relative lg:flex lg:min-h-[400px] lg:max-w-[36rem] lg:flex-col lg:justify-center" title="When it goes wrong, lock it all down.">
-        See the product as any teammate sees it, watch every action in the audit stream, and close the whole system with
-        one control.
-      </Heading>
+    <Section id="global-ops" tone="night" inner="landing-rows">
+      <div>
+        <Heading enter="drop" className="lg:max-w-none" title="When it goes wrong, lock it all down.">
+          A leaked key or a stolen account needs a fast answer. Global Operations puts the checks and the switch on one page.
+        </Heading>
+        <ul className="landing-points mt-8 grid gap-x-10 gap-y-5 md:grid-cols-3">
+          {OPERATIONS.map(({ title, text }) => (
+            <li key={title} className="border-t border-[color:var(--l-line)] pt-3">
+              <h3 className="font-semibold">{title}</h3>
+              <p className="mt-1 text-[15px] leading-snug text-[color:var(--l-muted)]">{text}</p>
+            </li>
+          ))}
+        </ul>
+      </div>
       <DemoFrame
         enter="horizon"
-        className="relative mt-10 lg:mt-28"
+        className="mt-10"
         width={1180}
         height={520}
-        label="Demo of global operations. A teammate is chosen, their session is viewed, then a lockdown is started. The page turns red and the armour plates of the globe lift."
+        label="Demo of global operations. A teammate is chosen, their session is viewed, then a lockdown is started and the page turns red."
       >
         <GlobalOps onLockdown={onLockdown} />
       </DemoFrame>

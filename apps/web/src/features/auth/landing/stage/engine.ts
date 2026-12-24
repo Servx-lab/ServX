@@ -54,7 +54,6 @@ const SCENES: Record<SceneId, SceneConfig> = {
   automedic: { yaw: 0.3, pitch: 0.1, size: 0.72, turn: 0.2, facet: true },
   database: { yaw: 0.2, pitch: 0.42, size: 0.8, turn: 0.12, spinLit: true, enter: { y: 1.7, spin: 5, burst: 0 } },
   hosting: { yaw: 0.62, pitch: 0.46, size: 0.8, turn: 0.16, enter: { spin: 2.4, burst: 1.5 } },
-  globalops: { yaw: -0.4, pitch: 0.28, size: 0.92, turn: 0.14, enter: { size: 0.12, spin: -4, burst: 0.35 } },
   vscode: { yaw: -0.42, pitch: 0.14, size: 0.84, turn: 0, sway: 0.3, enter: { y: 1.9, roll: 0.9, burst: 0 } },
   github: { yaw: -0.36, pitch: 0.08, size: 1.12, turn: 0, sway: 0.34, enter: { x: -1.4, spin: -3, burst: 0.2 } },
   attackpath: { yaw: 0.66, pitch: 0.48, size: 0.74, turn: 0.1, enter: { size: 0.3, spin: 4.2, roll: 1.6, burst: 0.5 } },

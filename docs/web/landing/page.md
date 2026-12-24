@@ -91,7 +91,7 @@ No two neighbouring sections share a layout, which keeps a long page from feelin
 | Auto-Medic | Night | Heading on top; model 4 columns, demo 8 |
 | Databases | Day | Words 7, model 5; demo full width below |
 | Hosting | Night | Heading on top; demo 8, model 4 |
-| Global Ops | Night | Large globe behind the heading; demo full width |
+| Global Ops | Night | No model: heading and three points in short lines, then the demo as large as fits |
 | Kill switch | Day | Words over model in 4; demo 8 |
 | GitHub | Day | Wide heading; model 3, demo 9 |
 | Attack Paths | Night | Words over model in 5; demo 7 |
@@ -120,7 +120,7 @@ No two neighbouring sections share a layout, which keeps a long page from feelin
 | Auto-Medic | `swing`: turns from its model | Tip up | Pulls itself together |
 | Databases | `shutter`: opens from a line | From the left | Drops in, spinning |
 | Hosting | `swing` | Out of the distance | Bursts inwards from far apart |
-| Global Ops | `horizon`: stands up from the floor | Drop | Grows from a point |
+| Global Ops | `horizon`: stands up from the floor | Drop | None |
 | Kill switch | `iris`: opens like a lens | From the right | Falls in, tilted |
 | GitHub | `slide`: from the side | From the left | Swings in from the left |
 | Attack Paths | `flip`: turns over like a card | Out of the distance | Tumbles closer |

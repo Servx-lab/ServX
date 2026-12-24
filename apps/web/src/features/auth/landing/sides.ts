@@ -7,7 +7,6 @@ const WRITTEN = {
   "auto-medic": "left",
   databases: "right",
   hosting: "right",
-  "global-ops": "right",
   "kill-switch": "left",
   github: "left",
   "attack-paths": "left",

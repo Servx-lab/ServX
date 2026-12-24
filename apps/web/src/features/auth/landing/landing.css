@@ -123,10 +123,8 @@
   /* Words beside a model, above the demo */
   .landing .landing-head { grid-template-rows: clamp(11rem, 31svh, 22rem) minmax(0, 1fr); }
 
-  /* The globe rises behind the demo like a planet */
-  .landing .landing-horizon { grid-template-rows: clamp(11rem, 31svh, 22rem) minmax(0, 1fr); }
-  .landing .landing-horizon > [data-heading] { min-height: 0; max-width: 36rem; }
-  .landing .landing-horizon > [data-stage-slot] { top: -2svh; height: 62svh; }
+  .landing .landing-points { margin-top: clamp(0.6rem, 2svh, 1.25rem); }
+  .landing .landing-rows > div > [data-heading] p { max-width: none; }
 
   /* Words and model in one column, a tall demo in the other */
   .landing .landing-beside { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 4fr) minmax(0, 8fr); gap: 2rem; }

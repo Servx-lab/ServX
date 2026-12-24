@@ -74,7 +74,7 @@ A model that takes 65 ms here could take several times longer on a cheap phone a
 ## Checking on a real device
 
 1. Open the page in Chrome, then DevTools → **Performance** → record while scrolling from top to bottom.
-2. Look at the hero, the shattering cube and the globe. Frames should stay under 16.7 ms at 60 Hz.
+2. Look at the hero, the shattering cube and the vault. Frames should stay under 16.7 ms at 60 Hz.
 3. Repeat with **CPU: 4× slowdown**.
 4. Test one ordinary Android phone and one iPhone. Watch for warmth and battery use, which desktop tools do not show.
 5. Run Lighthouse for loading. Its score does not judge how smooth the 3D is.

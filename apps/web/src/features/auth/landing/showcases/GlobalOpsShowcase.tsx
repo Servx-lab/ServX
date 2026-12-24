@@ -1,7 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { ShieldAlert, Terminal, MousePointer2, Eye, Lock, ChevronDown } from 'lucide-react';
 import { motion, useAnimationControls } from 'framer-motion';
-import { useStage } from '../stage/Stage';
 import { cursorAt, sleep, useDemoRunning, useJolt, type Target } from './demo';
 
 const Avatar = ({ name, className }: { name: string; className: string }) => (
@@ -101,21 +100,13 @@ export const GlobalOpsShowcase = ({ onLockdown }: { onLockdown?: (on: boolean) =
   };
 
   const running = useDemoRunning();
-  const stage = useStage();
   const jolt = useJolt();
 
-  // Lockdown raises every armour plate on the globe, and the page goes red with it
+  // The page goes red with the lockdown
   useEffect(() => {
-    stage.set('globalops', {
-      heat: isLockdown ? 1 : 0,
-      shatter: isLockdown ? 0.16 : 0,
-      distort: isLockdown ? 0.35 : 0,
-      shake: isLockdown ? 0.6 : 0,
-      spin: isLockdown ? 6 : 1,
-    });
     onLockdown?.(isLockdown);
     if (isLockdown) jolt();
-  }, [isLockdown, onLockdown, stage, jolt]);
+  }, [isLockdown, onLockdown, jolt]);
 
   useEffect(() => {
     if (!running) return;
