@@ -1,3 +1,5 @@
+> History: how this was first built. How it works now: [Global Operations](../global-operations.md).
+
 # Local Testing & E2E Verification Guide: @servx/cli
 
 Use this checklist to run the locally developed `@servx/cli` script inside your monorepo, trigger real-time state machine changes, and verify active dashboard UI responsiveness.

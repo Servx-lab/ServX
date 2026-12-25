@@ -1,80 +1,34 @@
 import apiClient from '@/lib/apiClient';
-import type {
-  ExecuteTaskBody,
-  Project,
-  ToggleMaintenanceBody,
-  ToggleMaintenanceResponse,
-  Incident,
-  AssessTaskBody,
-  AssessTaskResponse,
-} from './types';
+import type { Incident, MaintenanceSwitch, TaskAssessment, TaskBody, TaskResult } from './types';
 
-/**
- * Fetches hosting projects from the backend.
- */
-export async function getProjects(): Promise<{ projects: Project[] }> {
-  const res = await apiClient.get<{ projects: Project[] }>('/operations/projects');
-  return res.data;
+export async function getSwitches(): Promise<MaintenanceSwitch[]> {
+  return (await apiClient.get('/repositories')).data.repositories;
 }
 
-/**
- * Toggles maintenance mode for a project.
- */
-export async function toggleMaintenance(
-  body: ToggleMaintenanceBody,
-): Promise<ToggleMaintenanceResponse> {
-  const res = await apiClient.post<ToggleMaintenanceResponse>(
-    '/operations/toggle-maintenance',
-    body,
-  );
-  return res.data;
+export async function createSwitch(githubRepoId: string): Promise<void> {
+  await apiClient.post('/repositories', { githubRepoId });
 }
 
-/**
- * Executes a remote infrastructure task.
- */
-export async function executeTask(
-  body: ExecuteTaskBody,
-): Promise<{ success: boolean; message: string }> {
-  const res = await apiClient.post<{ success: boolean; message: string }>('/tasks/execute', body);
-  return res.data;
+/** Sends the wanted state, not "the other one", so sending it twice is harmless. */
+export async function setMaintenance(pin: string, isMaintenance: boolean): Promise<MaintenanceSwitch> {
+  return (await apiClient.patch(`/repositories/${pin}/maintenance`, { isMaintenance }, { retryWhenAwake: true })).data.repository;
 }
 
-/**
- * Fetches the most recent server-side incident.
- */
+export async function removeSwitch(pin: string): Promise<void> {
+  await apiClient.delete(`/repositories/${pin}`);
+}
+
+/** The most recent server-side incident. */
 export async function getLatestIncident(deploymentId?: string | null): Promise<{ incident: Incident | null }> {
-  let url = '/operations/incidents/latest';
-  if (deploymentId) {
-    url += `?deploymentId=${encodeURIComponent(deploymentId)}`;
-  }
-  const res = await apiClient.get<{ incident: Incident | null }>(url);
-  return res.data;
+  return (await apiClient.get('/operations/incidents/latest', { params: { deploymentId: deploymentId || undefined } })).data;
 }
 
-/**
- * Assesses the blast radius of a task before execution.
- */
-export async function assessTask(
-  body: AssessTaskBody,
-): Promise<AssessTaskResponse> {
-  const res = await apiClient.post<AssessTaskResponse>(
-    '/operations/tasks/assess',
-    body,
-  );
-  return res.data;
+/** What a task would do. Nothing changes. */
+export async function assessTask(body: TaskBody): Promise<TaskAssessment> {
+  return (await apiClient.post('/operations/tasks/assess', body, { retryWhenAwake: true })).data;
 }
 
-/**
- * Log client-side actions to the operational audit log.
- */
-export async function logClientEvent(
-  type: 'security' | 'auth' | 'task' | 'maintenance',
-  message: string,
-): Promise<{ success: boolean }> {
-  const res = await apiClient.post<{ success: boolean }>(
-    '/operations/audit/log',
-    { type, message },
-  );
-  return res.data;
+export async function executeTask(body: TaskBody): Promise<TaskResult> {
+  const { message, download } = (await apiClient.post('/tasks/execute', body)).data;
+  return { message, download: download && `${apiClient.defaults.baseURL}${download}` };
 }

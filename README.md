@@ -54,7 +54,7 @@ The ServX monorepo operates as a distributed mesh. For dedicated integration log
 * **Deployment Interoperability** – Instant visibility into Git-to-Cloud builds and rollback status.
 
 ### 🛡️ Global Operations & Circuit Breakers
-* **Global Maintenance Mode** – Push-button activation to hard-block all user traffic in seconds.
+* **Maintenance Mode** – One switch per repository that shows a maintenance screen in your React app within about 15 seconds.
 * **Granular Feature Flags** – Feature toggles (e.g., Image Uploads, AI Integrations, New Signups) controllable on a per-project or global level.
 * **DEFCON Threat Controls** – 5-tier threat response matrix designed to throttle APIs, restrict access, or initiate lockdowns.
 * **Granular Circuit Breakers** – Stop operations instantly for single channels (e.g., Gmail notifications, database queries).
@@ -167,8 +167,7 @@ All backend control plane endpoints mapped within `apps/api/src/app.ts`:
 * `POST /api/connections/hosting/:provider` – Securely store hosting provider credentials.
 
 ### 🚨 Operations & Live Telemetry
-* `GET /api/operations/projects` – List active projects under management.
-* `POST /api/operations/toggle-maintenance` – Trigger global kill-switch takeover.
+* `GET /api/operations/backups?key=` – Download a backup that just finished.
 * `POST /api/operations/tasks/execute` | `POST /api/tasks/execute` – Trigger a remote task.
 * `GET /api/operations/defcon` – Retrieve real-time DEFCON threat state.
 * `POST /api/operations/defcon` – Modify active DEFCON threat level.
@@ -176,7 +175,6 @@ All backend control plane endpoints mapped within `apps/api/src/app.ts`:
 * `POST /api/operations/circuits/toggle` – Toggle an individual circuit breaker.
 * `GET /api/operations/incidents/latest` – Retrieve current Auto-Medic incident streams.
 * `POST /api/operations/tasks/assess` – Run pre-flight impact assessment on a queued task.
-* `POST /api/operations/audit/log` – Log custom audit events from clients.
 * `GET /api/operations/audit/stream` – Stream real-time operational audits via Server-Sent Events (SSE).
 
 ### 🏷️ Repositories & SDK Interceptors
@@ -262,14 +260,14 @@ Using `@servx/cli` and `@servx/react`, any client app can hook directly into Ser
 ### 1. Codebase Handshake
 Initialize connection to the control plane using the CLI:
 ```bash
-npx https://servx.vercel.app/sdk/servx-cli-1.0.0.tgz init --key=<YOUR_SERVX_PIN>
+npx https://servx.vercel.app/sdk/servx-cli-1.0.1.tgz init --key=<YOUR_SERVX_PIN>
 ```
 *Passes env verification, establishes a temporary SSE signal tunnel, and appends `VITE_SERVX_PIN` into your local `.env`.*
 
 ### 2. Wrap your Application
 Install the SDK and wrap your entrypoint:
 ```bash
-npm install https://servx.vercel.app/sdk/servx-react-1.0.0.tgz
+npm install https://servx.vercel.app/sdk/servx-react-1.0.1.tgz
 ```
 
 ```tsx
@@ -283,7 +281,7 @@ export default function App() {
   );
 }
 ```
-*Whenever you toggle maintenance in the ServX panel, your app renders a gorgeous, full-screen glassmorphic takeover blocking user operations.*
+*While maintenance is on in ServX, your app shows a maintenance screen instead of its pages. It hides the app; it does not protect your server or API.*
 
 ---
 

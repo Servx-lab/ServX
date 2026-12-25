@@ -1,28 +1,41 @@
-import { spawn } from 'child_process';
-import { createWriteStream } from 'fs';
-import { mkdtemp, rm, writeFile } from 'fs/promises';
+import { execFile, spawn } from 'child_process';
+import { createWriteStream, existsSync } from 'fs';
+import { mkdtemp, rm, stat, writeFile } from 'fs/promises';
 import os from 'os';
 import path from 'path';
-import { PassThrough } from 'stream';
+import { PassThrough, Transform } from 'stream';
 import { pipeline } from 'stream/promises';
+import { promisify } from 'util';
 import { createGzip } from 'zlib';
 
-import { AppError, ValidationError } from '@servx/errors';
+import { AppError, ConflictError, ValidationError } from '@servx/errors';
 
 import { databaseAddress } from '../../utils/publicNetwork';
 import { getBackupStorage, uploadBackup } from '../../utils/s3Upload';
 import { RedisAdapter } from '../databases/adapters/redis.adapter';
 import { createMongoClient } from '../databases/adapters/mongodb.adapter';
-import { resolveSqlUri, sqlEngine } from '../databases/adapters/shared';
+import { resolveSqlUri, sqlEngine, tlsMode } from '../databases/adapters/shared';
 import { toDatabaseError } from '../databases/errors';
 import { getDecryptedConfig } from '../databases/service';
 import { syncRepoDetails } from '../github/controller';
+import { KEEP_MINUTES, keepBackup } from './backups';
+
+/** What install-backup-tools.mjs installed on this server; elsewhere the programs of the system are used. */
+const TOOLS = path.resolve(__dirname, '../../../.tools');
+const MINUTE = 60_000;
+const GB = 1024 ** 3;
+
+interface TaskResult {
+  message: string;
+  /** Path under the API address, for a file the user takes home. */
+  download?: string;
+}
 
 interface TaskPlan {
   impactLevel: 'low' | 'medium' | 'high';
   description: string;
-  /** Does the work and resolves to a message for the user. */
-  run: () => Promise<string>;
+  /** Does the work. The message is for the user. */
+  run: () => Promise<TaskResult>;
 }
 
 interface DumpCommand {
@@ -58,8 +71,10 @@ export function buildDumpCommand(provider: string, config: Record<string, unknow
   const password = decodeURIComponent(url.password);
   const database = decodeURIComponent(url.pathname.slice(1));
 
+  const tls = tlsMode(url);
+  const verify = tls === 'verify' || tls === 'verify-ca';
+
   if (engine === 'postgresql') {
-    const sslmode = url.searchParams.get('sslmode');
     return {
       command: 'pg_dump',
       args: ['--format=custom'],
@@ -70,7 +85,9 @@ export function buildDumpCommand(provider: string, config: Record<string, unknow
         PGPASSWORD: password,
         PGDATABASE: database || user,
         PGCONNECT_TIMEOUT: '10',
-        ...(sslmode ? { PGSSLMODE: sslmode } : {}),
+        // Checking the server's certificate means checking the name too: libpq has no other way with the system's authorities
+        ...(verify ? { PGSSLMODE: 'verify-full', PGSSLROOTCERT: 'system' } : { PGSSLMODE: { off: 'disable', prefer: 'prefer', require: 'require' }[tls] }),
+        ...(url.searchParams.get('options') ? { PGOPTIONS: url.searchParams.get('options')! } : {}),
       },
       extension: 'dump',
     };
@@ -88,6 +105,12 @@ export function buildDumpCommand(provider: string, config: Record<string, unknow
       '--no-tablespaces',
       // MySQL 8 clients query a table that MariaDB and MySQL 5.7 servers lack
       '--loose-column-statistics=0',
+      // Would make the file refuse to load on another server
+      '--loose-set-gtid-purged=OFF',
+      // MySQL 8 asks for it when the connection is not encrypted
+      '--loose-get-server-public-key',
+      `--loose-ssl-mode=${{ off: 'DISABLED', prefer: 'PREFERRED', require: 'REQUIRED', 'verify-ca': 'VERIFY_CA', verify: 'VERIFY_IDENTITY' }[tls]}`,
+      ...(verify ? ['--ssl-ca=/etc/ssl/certs/ca-certificates.crt'] : []),
       // "--" stops a database name such as "--result-file=x" being read as an option
       ...(database ? ['--', database] : ['--all-databases']),
     ],
@@ -97,7 +120,36 @@ export function buildDumpCommand(provider: string, config: Record<string, unknow
   };
 }
 
-async function dumpToFile(dump: DumpCommand, dir: string): Promise<string> {
+/** The program to start, and an environment with only what it needs: the API's own secrets stay out of it. */
+function tool(command: string, env: Record<string, string> = {}): [string, NodeJS.ProcessEnv] {
+  const own = path.join(TOOLS, 'bin', command);
+  const base = { PATH: process.env.PATH, HOME: process.env.HOME, ...env };
+  return existsSync(own)
+    ? [own, { ...base, LD_LIBRARY_PATH: path.join(TOOLS, 'lib') } as unknown as NodeJS.ProcessEnv]
+    : [command, base as unknown as NodeJS.ProcessEnv];
+}
+
+/** Said before the user confirms, not after. */
+async function assertToolWorks(command: string): Promise<void> {
+  const [file, env] = tool(command);
+  await promisify(execFile)(file, ['--version'], { env, timeout: 10_000 }).catch((err) => {
+    console.error(`[Backups] ${command} does not start:`, err.message);
+    throw new AppError(`The ServX server lacks ${command}, so it cannot back up this database.`, 503, 'BACKUP_TOOL_UNAVAILABLE');
+  });
+}
+
+const limitTo = (bytes: number) => {
+  let size = 0;
+  return new Transform({
+    transform(chunk, _encoding, done) {
+      size += chunk.length;
+      if (size <= bytes) return done(null, chunk);
+      done(new AppError(`This backup is larger than ${bytes / GB} GB, the most ServX can hold.`, 422, 'BACKUP_TOO_LARGE'));
+    },
+  });
+};
+
+async function dumpToFile(dump: DumpCommand, dir: string, maxBytes: number): Promise<string> {
   const filePath = path.join(dir, 'dump');
   const args = [...dump.args];
   if (dump.configFile) {
@@ -106,34 +158,27 @@ async function dumpToFile(dump: DumpCommand, dir: string): Promise<string> {
     args.unshift(`--config=${configPath}`);
   }
 
-  const child = spawn(dump.command, args, {
-    // Only what the tool needs: the API's own secrets stay out of the child process
-    env: { PATH: process.env.PATH, HOME: process.env.HOME, ...dump.env } as NodeJS.ProcessEnv,
-    stdio: ['ignore', 'pipe', 'pipe'],
-  });
+  const [file, env] = tool(dump.command, dump.env);
+  const child = spawn(file, args, { env, stdio: ['ignore', 'pipe', 'pipe'], timeout: 30 * MINUTE });
 
   let stderr = '';
   child.stderr.on('data', (chunk) => { stderr = (stderr + chunk).slice(-2000); });
   const exited = new Promise<void>((resolve, reject) => {
-    child.on('error', (err: NodeJS.ErrnoException) => {
-      reject(new AppError(
-        err.code === 'ENOENT'
-          ? `${dump.command} is not installed on the ServX API server, so this database cannot be backed up.`
-          : `Could not start ${dump.command}: ${err.message}`,
-        503,
-        'BACKUP_TOOL_UNAVAILABLE'
-      ));
-    });
-    child.on('close', (code) => {
+    child.on('error', (err) => reject(new AppError(`Could not start ${dump.command}: ${err.message}`, 503, 'BACKUP_TOOL_UNAVAILABLE')));
+    child.on('close', (code, signal) => {
       if (code === 0) resolve();
-      else reject(new AppError(`${dump.command} failed: ${stderr.trim() || `exit code ${code}`}`, 502, 'BACKUP_FAILED'));
+      else reject(new AppError(`${dump.command} failed: ${stderr.trim() || signal || `exit code ${code}`}`, 422, 'BACKUP_FAILED'));
     });
   });
 
-  await Promise.all([
-    exited,
-    pipeline(child.stdout, dump.gzip ? createGzip() : new PassThrough(), createWriteStream(filePath, { mode: 0o600 })),
-  ]);
+  try {
+    await Promise.all([
+      exited,
+      pipeline(child.stdout, dump.gzip ? createGzip() : new PassThrough(), limitTo(maxBytes), createWriteStream(filePath, { mode: 0o600 })),
+    ]);
+  } finally {
+    child.kill();
+  }
   return filePath;
 }
 
@@ -150,38 +195,51 @@ async function assertDumpTarget(provider: string, config: Record<string, unknown
   }
 }
 
+const size = (bytes: number) => (bytes < 1024 ** 2 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 ** 2).toFixed(1)} MB`);
+
+const running = new Set<string>();
+
 async function planBackup(userId: string, connectionId: string): Promise<TaskPlan> {
-  const { provider, config } = await getDecryptedConfig(connectionId, userId);
+  const { name, provider, config } = await getDecryptedConfig(connectionId, userId);
   const dump = buildDumpCommand(provider, config);
   await assertDumpTarget(provider, config);
-
+  await assertToolWorks(dump.command);
   const storage = getBackupStorage();
-  if (!storage) {
-    throw new AppError(
-      'Backup storage is not configured. Set BACKUP_S3_BUCKET, BACKUP_S3_ACCESS_KEY_ID and BACKUP_S3_SECRET_ACCESS_KEY on the API server.',
-      503,
-      'BACKUP_NOT_CONFIGURED'
-    );
-  }
 
   return {
     impactLevel: 'low',
-    description: `Exports this ${provider} database with ${dump.command} and uploads it to the "${storage.bucket}" S3 bucket. The database stays online, with extra read load while the export runs.`,
-    // shortcut: runs inside the request, so a proxy timeout caps the duration; move to a job queue for large databases
+    description: `Exports this ${provider} database with ${dump.command} and ${
+      storage ? `uploads the file to the "${storage.bucket}" bucket` : `gives you the file as a download, up to 1 GB. ServX deletes its copy after ${KEEP_MINUTES} minutes`
+    }. The database stays online, with extra read load while the export runs.`,
+    // shortcut: runs inside the request, so the page has to stay open; move to a job queue for large databases
     run: async () => {
+      if (running.has(userId)) throw new ConflictError('A backup of yours is still running. Wait until it is finished.');
+      running.add(userId);
       const dir = await mkdtemp(path.join(os.tmpdir(), 'servx-backup-'));
+      let kept = false;
       try {
-        const file = await dumpToFile(dump, dir);
-        const key = `servx-backups/${userId}/${connectionId}/${new Date().toISOString().replace(/[:.]/g, '-')}.${dump.extension}`;
+        // One upload to S3 takes 5 GB at most
+        const file = await dumpToFile(dump, dir, storage ? 5 * GB : GB);
+        const { size: bytes } = await stat(file);
+        const time = new Date().toISOString().replace(/[:.]/g, '-');
+        if (!storage) {
+          const fileName = `${name.replace(/[^\w-]+/g, '-').replace(/^-+|-+$/g, '') || 'database'}-${time.slice(0, 16)}.${dump.extension}`;
+          const key = keepBackup(userId, dir, file, fileName);
+          kept = true;
+          return { message: `Backup of ${name} is ready (${size(bytes)}).`, download: `/operations/backups?key=${key}` };
+        }
+
+        const key = `servx-backups/${userId}/${connectionId}/${time}.${dump.extension}`;
         try {
           await uploadBackup(storage, key, file);
         } catch (err: any) {
           // The axios error carries the signed URL; keep it out of logs and incident records
           throw new AppError(`Backup upload failed: ${err.response?.status ?? err.code ?? 'network error'}`, 502, 'BACKUP_UPLOAD_FAILED');
         }
-        return `Backup saved to s3://${storage.bucket}/${key}`;
+        return { message: `Backup saved to s3://${storage.bucket}/${key} (${size(bytes)})` };
       } finally {
-        await rm(dir, { recursive: true, force: true });
+        running.delete(userId);
+        if (!kept) await rm(dir, { recursive: true, force: true });
       }
     },
   };
@@ -202,7 +260,7 @@ async function planRedisFlush(userId: string, connectionId: string): Promise<Tas
   return {
     impactLevel: 'high',
     description: `Permanently deletes all ${keys} keys in this Redis database, including any that are not cache entries. This cannot be undone.`,
-    run: async () => `Deleted ${await redis.flush()} Redis keys`,
+    run: async () => ({ message: `Deleted ${await redis.flush()} Redis keys` }),
   };
 }
 
@@ -215,7 +273,7 @@ function planGithubSync(userId: string, fullName: string): TaskPlan {
     description: `Fetches the latest commits, contributors, languages and deployments for ${fullName} from GitHub. Nothing in the repository changes.`,
     run: async () => {
       await syncRepoDetails(userId, owner, repo);
-      return `Synced ${fullName} from GitHub`;
+      return { message: `Synced ${fullName} from GitHub` };
     },
   };
 }

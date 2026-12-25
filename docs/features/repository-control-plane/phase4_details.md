@@ -1,3 +1,5 @@
+> History: how this was first built. How it works now: [Global Operations](../global-operations.md).
+
 # Repository Control Plane - Phase 4 Details
 
 ## Objective

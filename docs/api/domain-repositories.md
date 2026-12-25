@@ -1,15 +1,11 @@
-# Domain: Repositories & SDK
-
-**Route:** `/api/repositories`  
-**Location:** `apps/api/src/domains/repositories/`
-
-This domain bridges the gap between the Main-UI configuration of repositories and the public SDK endpoints utilized by deployed applications for maintenance windows.
-
-## Endpoints
+# API domain: Maintenance switches (`/api/repositories`)
 
 | Method | Path | Auth | Description |
 |--------|------|------|-------------|
-| `POST` | `/` | `requireAuth` | Registers a new repository into the ServX dashboard ecosystem. |
-| `GET`  | `/` | `requireAuth` | Retrieves the list of user-registered repositories. |
-| `PATCH` | `/:pin/maintenance` | `requireAuth` | Toggles the active maintenance mode state for a specific project PIN. |
-| `GET`  | `/sdk/:pin/status` | `Public` | An unauthenticated, high-throughput polling endpoint utilized by the remote frontend SDKs to check if the app should display a maintenance screen. |
+| GET | `/` | requireAuth | Own switches, and those the owner shared (`shared: true`) |
+| POST | `/` | requireAuth | Create one. Body: `githubRepoId`. The name is read from GitHub |
+| PATCH | `/:pin/maintenance` | requireAuth | Flip it. Body: `isMaintenance`. 409 before the app is connected |
+| DELETE | `/:pin` | requireAuth | Remove it. Owner only, and only while it is off |
+| GET | `/sdk/:pin/status` | public | `{ isMaintenance, known }`. `known: false` means that ServX has no such PIN. 5xx means "keep what you had" |
+
+Details: [Global Operations](../features/global-operations.md).

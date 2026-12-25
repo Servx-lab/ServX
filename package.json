@@ -15,6 +15,7 @@
     "dev:worker": "npm run dev --workspace servx-worker",
     "build": "npm run build --workspace @servx/react && npm run build --workspace @servx/cli && vite build apps/web --config apps/web/vite.config.ts",
     "pack:sdk": "npm run build --workspace @servx/react && npm run build --workspace @servx/cli && npm pack --workspace @servx/react --workspace @servx/cli --pack-destination apps/web/public/sdk",
+    "postinstall": "node apps/api/scripts/install-backup-tools.mjs",
     "render-build": "npm install && npm run build",
     "start": "cross-env NODE_ENV=production NODE_OPTIONS='--max-old-space-size=768' tsx apps/api/server.js",
     "lint": "eslint .",
