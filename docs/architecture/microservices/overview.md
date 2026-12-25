@@ -113,12 +113,8 @@ User clicks "Scan Repository" in frontend
 1. User logs in via Supabase GitHub OAuth
    → Supabase stores provider_token (GitHub OAuth access token)
    → AuthContext calls syncUser() → stores token in Supabase `github_vault`
-   → AuthContext calls saveGitHubInstallationToken() → stores in Supabase `github_vault` table
 
-2. User installs ServX GitHub App
-   → GitHub redirects to /github?installation_id=xxx
-   → Frontend calls POST /api/github/link { installation_id }
-   → Main-UI stores installation_id in Supabase `github_vault`
+2. User installs the ServX GitHub App on the private repositories ServX may read
 
 3. Exposure service needs GitHub access:
    → Calls GET /api/internal/github-token?userId=xxx on Main-UI

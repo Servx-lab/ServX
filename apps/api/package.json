@@ -15,7 +15,6 @@
   "dependencies": {
     "@langchain/textsplitters": "^1.0.1",
     "@octokit/graphql": "^9.0.3",
-    "@octokit/rest": "^22.0.1",
     "@pinecone-database/pinecone": "^8.0.0",
     "@servx/config": "*",
     "@servx/crypto": "*",

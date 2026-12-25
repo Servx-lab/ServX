@@ -1,65 +1,32 @@
 import apiClient from '@/lib/apiClient';
-import type { RepoSummary } from '@servx/types';
-import type { Repository, RepoDetails, Commit, Collaborator } from './types';
+import type { GithubStatus, RepoCollaborator, RepoOverview, RepoSummary } from '@servx/types';
 
-export interface GitHubConnectionStatus {
-  connected: boolean;
-  tokenPresent: boolean;
-  expired: boolean;
+export async function getGitHubStatus(): Promise<GithubStatus> {
+  return (await apiClient.get('/github/status')).data;
 }
 
-export async function saveGitHubInstallationToken(
-  token: string,
-  installationId?: string,
-): Promise<void> {
-  await apiClient.post('/security/installation-token', {
-    token,
-    installationId,
-  });
+/** The user's repositories and those a team owner shares with them. */
+export async function getRepos(): Promise<RepoSummary[]> {
+  return (await apiClient.get('/github/repos', { params: { shared: 1 }, skipAuthErrorLog: true })).data;
 }
 
-export async function getGitHubStatus(): Promise<GitHubConnectionStatus> {
-  const res = await apiClient.get('/github/status', { skipAuthErrorLog: true });
-  return res.data;
+export async function getRepoDetails(fullName: string): Promise<RepoOverview> {
+  return (await apiClient.get(`/github/repos/${fullName}/details`, { skipAuthErrorLog: true })).data;
 }
 
-export async function getRepos(forceRefresh = false): Promise<RepoSummary[]> {
-  const res = await apiClient.get('/github/repos', {
-    params: forceRefresh ? { refresh: 1 } : undefined,
-  });
-  return res.data;
-}
-
-export async function getDashboardRepos(forceRefresh = false): Promise<Repository[]> {
-  const res = await apiClient.get('/github/repos', {
-    params: forceRefresh ? { refresh: 1 } : undefined,
-  });
-  return res.data;
-}
-
-export async function getRepoStack(repoName: string): Promise<string[]> {
-  const res = await apiClient.get(`/github/repos/${repoName}/stack`);
-  return res.data.stack;
-}
-
-export async function getRepoCommits(repoName: string): Promise<Commit[]> {
-  const res = await apiClient.get(`/github/repos/${repoName}/commits`);
-  return res.data;
-}
-
-export async function getRepoDetails(owner: string, name: string, forceRefresh = false): Promise<RepoDetails> {
-  const res = await apiClient.get(`/github/repos/${owner}/${name}/details`, {
-    params: forceRefresh ? { refresh: 1 } : undefined,
-  });
-  const { details, commits, contributors, languages, deployments } = res.data;
-  return { ...details, commits, contributors, languages, deployments };
+export async function getCollaborators(fullName: string): Promise<RepoCollaborator[]> {
+  return (await apiClient.get(`/github/repos/${fullName}/collaborators`)).data;
 }
 
 export async function disconnectGitHub(): Promise<void> {
   await apiClient.post('/auth/github/disconnect');
 }
 
-export async function getCollaborators(repoFullName: string): Promise<Collaborator[]> {
-  const res = await apiClient.get(`/github/repos/${repoFullName}/collaborators`);
-  return res.data;
+/** What the server said about a failed request, and whether connecting GitHub (again) solves it. */
+export function githubProblem(error: unknown): { message: string; needsConnection: boolean } {
+  const data = (error as { response?: { data?: { error?: string; message?: string } } } | null)?.response?.data;
+  return {
+    message: data?.message ?? 'ServX could not reach its server. Try again in a moment.',
+    needsConnection: data?.error === 'GITHUB_NOT_CONNECTED',
+  };
 }

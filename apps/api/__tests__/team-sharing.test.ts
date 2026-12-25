@@ -25,7 +25,6 @@ const mockQuery = (table: string) => {
 
 jest.mock('../src/utils/supabaseAdmin', () => ({ supabaseAdmin: { from: (table: string) => mockQuery(table) } }));
 jest.mock('../src/core/services/redisCache', () => ({ getRedisClient: async () => null }));
-jest.mock('../src/domains/github/service', () => ({})); // pulls in ESM-only Octokit
 jest.mock('../models/Admin', () => ({ findOne: () => ({ select: async () => teamMember }) }));
 jest.mock('../models/AccessControl', () => ({ findOne: () => ({ select: async () => null }) }));
 

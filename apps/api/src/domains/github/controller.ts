@@ -1,233 +1,96 @@
-import { AuthError, NotFoundError, ValidationError } from '@servx/errors';
+import type { NextFunction, Request, Response } from 'express';
 
-import {
-  fetchRepoDetails,
-  fetchRepos,
-  getGithubToken,
-  refreshGithubToken,
-  fetchCollaborators,
-} from './service';
-import { supabaseAdmin } from '../../utils/supabaseAdmin';
+import type { GithubStatus, RepoOverview, RepoSummary } from '@servx/types';
+import { isAppError, ValidationError } from '@servx/errors';
 import { cacheGet, cacheSet } from '../../core/services/redisCache';
+import { canSeeRepo, getTeamGrant } from '../admin/service';
+import { NOT_CONNECTED } from './client';
+import { fetchCollaborators, fetchRepoDetails, fetchRepos, fetchStatus } from './service';
+import { withGithub } from './token';
 
-const REPOS_TTL = 45;       // 45 seconds
-const DETAILS_TTL = 30;     // 30 seconds
+const TTL = { status: 60, repos: 60, details: 30 };
 
-function reposCacheKey(uid: string) { return `gh:repos:${uid}`; }
-function detailsCacheKey(uid: string, owner: string, repo: string) { return `gh:details:${uid}:${owner}/${repo}`; }
 export function userGhCachePattern(uid: string) { return `gh:*:${uid}*`; }
 
-import { getEffectivePermissions } from '../admin/service';
-import { ForbiddenError } from '@servx/errors';
+async function cached<T>(req: Request, res: Response, key: string, ttl: number, read: () => Promise<T>): Promise<T> {
+  const forced = req.query?.refresh === '1' || req.query?.refresh === 'true';
+  const known = forced ? null : await cacheGet<T>(key);
+  res.setHeader('X-Cache-Status', known ? 'HIT' : 'MISS');
+  if (known) return known;
+  const fresh = await read();
+  await cacheSet(key, fresh, ttl);
+  return fresh;
+}
 
-const pendingRefreshes = new Map<string, Promise<string>>();
-
-async function handleGithubRequest<T>(
-  uid: string,
-  requestFn: (token: string) => Promise<T>
-): Promise<T> {
-  const { accessToken, refreshToken, expiry } = await getGithubToken(uid);
-  
-  let currentToken = accessToken;
-
-  if (expiry && expiry.getTime() < Date.now() && refreshToken) {
-    let newToken: string | undefined;
+const handle = (answer: (req: Request, res: Response, uid: string) => Promise<unknown>) =>
+  async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      if (pendingRefreshes.has(uid)) {
-        console.log(`[GitHub Auth] Re-using existing pre-emptive refresh process for user ${uid}...`);
-        newToken = await pendingRefreshes.get(uid)!;
-      } else {
-        const refreshPromise = refreshGithubToken(uid, refreshToken);
-        pendingRefreshes.set(uid, refreshPromise);
-        try {
-          newToken = await refreshPromise;
-        } finally {
-          pendingRefreshes.delete(uid);
-        }
-      }
-    } catch (refreshErr) {
-      console.error(`[GitHub Auth] Pre-emptive refresh failed for user ${uid}:`, refreshErr);
+      res.json(await answer(req, res, req.user!.uid));
+    } catch (error) {
+      next(error);
     }
+  };
 
-    if (newToken) {
-      currentToken = newToken;
-    }
-  }
-
-  try {
-    return await requestFn(currentToken);
-  } catch (error: any) {
-    if ((error?.response?.status === 401 || error?.status === 401) && refreshToken) {
-      try {
-        console.log(`[GitHub Auth] 401 detected for user ${uid}, attempting refresh...`);
-        let newToken: string;
-        if (pendingRefreshes.has(uid)) {
-          console.log(`[GitHub Auth] Re-using existing refresh process for user ${uid}...`);
-          newToken = await pendingRefreshes.get(uid)!;
-        } else {
-          const refreshPromise = refreshGithubToken(uid, refreshToken);
-          pendingRefreshes.set(uid, refreshPromise);
-          try {
-            newToken = await refreshPromise;
-          } finally {
-            pendingRefreshes.delete(uid);
-          }
-        }
-        return await requestFn(newToken);
-      } catch (refreshErr: any) {
-        console.error(`[GitHub Auth] Refresh attempt failed after 401 for user ${uid}:`, refreshErr);
-        throw new AuthError(`GitHub authentication failed: ${refreshErr?.message || 'Token refresh failed'}`);
-      }
-    }
-    if (error?.response?.status === 401 || error?.status === 401) {
-      throw new AuthError('GitHub authentication failed: Token is invalid or expired.');
-    }
-    // GitHub's own refusals are answers, not faults of ServX
-    const status = error?.response?.status ?? error?.status;
-    if (status === 404) throw new NotFoundError('GitHub could not find this, or your account cannot see it.');
-    if (status === 403 || status === 429) {
-      throw new ForbiddenError(`GitHub refused this request: ${error?.response?.data?.message || error.message}`);
-    }
-    throw error;
-  }
+function repoOf(req: Request): { owner: string; repo: string } {
+  const { owner, repo } = req.params as Record<string, string>;
+  const valid = (name: string) => /^[\w.-]{1,100}$/.test(name) && !/^\.+$/.test(name);
+  if (!valid(owner) || !valid(repo)) throw new ValidationError('This is not the name of a GitHub repository.');
+  return { owner, repo };
 }
 
-export async function getRepos(req: any, res: any, next: any): Promise<void> {
-  const uid = req.user?.uid;
-  const forceRefresh = req.query?.refresh === '1' || req.query?.refresh === 'true';
+const failedWith = (err: unknown, ...codes: string[]) => isAppError(err) && codes.includes(err.code);
 
-  if (!uid) {
-    next(new AuthError('Missing authenticated user context'));
-    return;
-  }
+export const getGitHubStatus = handle((req, res, uid) =>
+  cached<GithubStatus>(req, res, `gh:status:${uid}`, TTL.status, () => withGithub(uid, fetchStatus)).catch((err) => {
+    if (failedWith(err, NOT_CONNECTED)) return { connected: false } satisfies GithubStatus;
+    throw err;
+  })
+);
 
-  try {
-    // 1. Check Permissions (Master Toggle)
-    const perms = await getEffectivePermissions(uid, uid); 
-    if (!perms.global.canAccessGithub && !perms.global.isFullControl) {
-      throw new ForbiddenError('GitHub access is disabled for your account');
-    }
+const ownRepos = (req: Request, res: Response, uid: string) =>
+  cached<RepoSummary[]>(req, res, `gh:repos:${uid}`, TTL.repos, () => withGithub(uid, fetchRepos));
 
-    // 2. Check Cache
-    const cached = !forceRefresh ? await cacheGet<any[]>(reposCacheKey(uid)) : null;
-    if (cached) {
-      res.setHeader('X-Cache-Status', 'HIT');
-      res.json(cached);
-      return;
-    }
+/** The user's repositories; with `shared=1` also those a team owner shares with them. */
+export const getRepos = handle(async (req, res, uid) => {
+  const grant = req.query?.shared === '1' ? await getTeamGrant(uid) : null;
+  if (!grant) return ownRepos(req, res, uid);
 
-    // 3. Fetch Fresh
-    const repos = await handleGithubRequest(uid, (token) => fetchRepos(token));
-
-    // 4. Filter by Granular Allow List (only if not full control admin)
-    let filtered = repos;
-    if (perms.granularAllow && perms.granularAllow.repoKeys && !perms.global.isFullControl) {
-      const allowed = new Set(perms.granularAllow.repoKeys);
-      filtered = repos.filter(r => allowed.has(r.full_name));
-    }
-
-    await cacheSet(reposCacheKey(uid), filtered, REPOS_TTL);
-    res.setHeader('X-Cache-Status', 'MISS');
-    res.json(filtered);
-  } catch (error) {
-    next(error);
-  }
-}
+  const shared = await ownRepos(req, res, grant.ownerId).then(
+    (repos) => repos.filter((repo) => canSeeRepo(grant.permissions, repo.full_name)).map((repo) => ({ ...repo, shared: true })),
+    () => [] // the owner's connection is theirs to repair
+  );
+  const own = await ownRepos(req, res, uid).catch((err) => {
+    if (shared.length && failedWith(err, NOT_CONNECTED)) return [];
+    throw err;
+  });
+  const mine = new Set(own.map((repo) => repo.id));
+  return [...own, ...shared.filter((repo) => !mine.has(repo.id))];
+});
 
 /** Fetches repo details from GitHub and refreshes the cache. */
-export async function syncRepoDetails(uid: string, owner: string, repo: string): Promise<any> {
-  const result = await handleGithubRequest(uid, (token) => fetchRepoDetails(token, owner, repo));
-  await cacheSet(detailsCacheKey(uid, owner, repo), result, DETAILS_TTL);
+export async function syncRepoDetails(uid: string, owner: string, repo: string): Promise<RepoOverview> {
+  const result = await withGithub(uid, (token) => fetchRepoDetails(token, owner, repo));
+  await cacheSet(`gh:details:${uid}:${owner}/${repo}`, result, TTL.details);
   return result;
 }
 
-export async function getRepoDetails(req: any, res: any, next: any): Promise<void> {
-  const uid = req.user?.uid;
-  const forceRefresh = req.query?.refresh === '1' || req.query?.refresh === 'true';
-
-  if (!uid) {
-    next(new AuthError('Missing authenticated user context'));
-    return;
-  }
-
-  const owner = req.params?.owner as string;
-  const repo = req.params?.repo as string;
-
+export const getRepoDetails = handle(async (req, res, uid) => {
+  const { owner, repo } = repoOf(req);
+  const read = (user: string) => cached(req, res, `gh:details:${user}:${owner}/${repo}`, TTL.details, () => withGithub(user, (token) => fetchRepoDetails(token, owner, repo)));
   try {
-    const cacheKey = detailsCacheKey(uid, owner, repo);
-    const cached = !forceRefresh ? await cacheGet<any>(cacheKey) : null;
-    if (cached) {
-      res.setHeader('X-Cache-Status', 'HIT');
-      res.json(cached);
-      return;
-    }
-
-    const result = await syncRepoDetails(uid, owner, repo);
-    res.setHeader('X-Cache-Status', 'MISS');
-    res.json(result);
-  } catch (error) {
-    next(error);
+    return await read(uid);
+  } catch (err) {
+    if (!failedWith(err, NOT_CONNECTED, 'NOT_FOUND')) throw err;
+    const grant = await getTeamGrant(uid);
+    if (!grant || !canSeeRepo(grant.permissions, `${owner}/${repo}`)) throw err;
+    const result = await read(grant.ownerId);
+    // Who else has access is for the owner
+    return { ...result, details: { ...result.details, canSeeAccess: false } };
   }
-}
-
-/**
- * Link a GitHub App installation_id to the authenticated user.
- */
-export async function linkInstallation(req: any, res: any): Promise<void> {
-  const { installation_id } = req.body;
-  const ownerUid = req.user.uid;
-
-  if (!installation_id) {
-    throw new ValidationError('installation_id is required');
-  }
-
-  // Link a GitHub App installation_id to the authenticated user in Supabase
-  const { error } = await supabaseAdmin
-    .from('github_vault')
-    .upsert({
-      user_id: ownerUid,
-      installation_id: installation_id,
-      status: 'connected',
-      iv: '', // Matches schema requirement
-      encrypted_access_token: 'managed-by-app', // Placeholder for app-managed connections
-    }, { onConflict: 'user_id' });
-
-  if (error) {
-    console.error('[GitHub] Failed to link installation:', error.message);
-    res.status(500).json({ success: false, message: 'Failed to link GitHub App' });
-    return;
-  }
-
-  res.json({ success: true, message: 'GitHub App linked successfully' });
-}
-
-export async function getGitHubStatus(req: any, res: any, next: any): Promise<void> {
-  const uid = req.user?.uid;
-
-  if (!uid) {
-    next(new AuthError('Missing authenticated user context'));
-    return;
-  }
-
-  try {
-    const { accessToken, expiry } = await getGithubToken(uid);
-    const isExpired = expiry ? expiry.getTime() < Date.now() : false;
-    res.json({ connected: true, tokenPresent: !!accessToken, expired: isExpired });
-  } catch (error: any) {
-    if (error?.message?.includes('not connected') || error?.message?.includes('not found')) {
-      res.json({ connected: false, tokenPresent: false, expired: false });
-      return;
-    }
-    next(error);
-  }
-}
+});
 
 /** Who can access a repository, straight from GitHub: never cached, because it is a security answer. */
-export async function getCollaborators(req: any, res: any, next: any): Promise<void> {
-  try {
-    const { owner, repo } = req.params;
-    res.json(await handleGithubRequest(req.user.uid, (token) => fetchCollaborators(token, owner, repo)));
-  } catch (error) {
-    next(error);
-  }
-}
+export const getCollaborators = handle((req, _res, uid) => {
+  const { owner, repo } = repoOf(req);
+  return withGithub(uid, (token) => fetchCollaborators(token, owner, repo));
+});

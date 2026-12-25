@@ -48,7 +48,6 @@ jest.mock('../src/utils/supabaseAdmin', () => ({
   },
 }));
 jest.mock('../src/core/services/redisCache', () => ({ getRedisClient: async () => null }));
-jest.mock('../src/domains/github/service', () => ({})); // pulls in ESM-only Octokit
 jest.mock('../models/Admin', () => ({
   findOne: () => Object.assign(Promise.resolve(teamMember), { select: async () => teamMember }),
   find: () => ({ select: async () => [{ id: 'owner-1', role: 'owner' }] }),

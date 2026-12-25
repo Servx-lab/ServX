@@ -3,12 +3,12 @@
 **Route:** `/github`  
 **Feature:** `apps/web/src/features/github/`
 
-The central hub for GitHub orchestration. It surfaces connected repositories, access levels, and dependency trees. The layout is a composition of **`GitHubDashboard`**, **`GitHubIntegration`**, and **`RepositoryAccess`** components.
+Lists the repositories of the connected account and shows one of them (`?repo=owner/name`). How it works: [features/github.md](../../features/github.md).
 
 ## API Surface
 
 - `GET /api/github/status` — Validates active OAuth connection status.
-- `GET /api/github/repos` — Retrieves the authenticated user's repository list.
+- `GET /api/github/repos` — The user's repositories and those shared with them.
 - `GET /api/github/repos/:owner/:repo/details` — Fetches granular repository metadata.
 - `GET /api/github/repos/:owner/:repo/collaborators` — Lists who can access the repository. Changes are made on GitHub.
 

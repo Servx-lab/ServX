@@ -18,7 +18,8 @@ export interface AuthContextValue {
   user: AuthUser | null;
   loading: boolean;
   isGitHubLinked: boolean;
-  githubTokenValid: boolean | null;
+  /** The server has the sign-in, and with it any new GitHub token. */
+  isGitHubReady: boolean;
   signInWithGitHub: (shouldNavigate?: boolean) => Promise<void>;
   signInWithGoogle: () => Promise<void>;
   linkGitHub: (shouldNavigate?: boolean) => Promise<void>;
@@ -35,6 +36,4 @@ export interface SyncUserPayload {
   avatarUrl?: string;
   githubAccessToken?: string;
   githubRefreshToken?: string;
-  githubTokenExpiry?: number;
-  githubId?: string;
 }

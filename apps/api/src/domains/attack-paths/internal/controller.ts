@@ -1,6 +1,6 @@
 import type { Request, Response } from 'express';
 import { z } from 'zod';
-import { getGithubToken } from '../../github/service';
+import { getGithubToken } from '../../github/token';
 import {
   claimAttackPathsJobLease,
   failAttackPathsJob,

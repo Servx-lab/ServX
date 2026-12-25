@@ -11,7 +11,8 @@ import type {
   ServerResource,
 } from './types';
 
-import { getGithubToken, fetchRepos } from '../github/service';
+import { fetchRepos } from '../github/service';
+import { withGithub } from '../github/token';
 import { listAuthUsers } from '../users/service';
 import { supabaseAdmin } from '../../utils/supabaseAdmin';
 
@@ -200,19 +201,14 @@ export async function getAdminResources(
 
   // 3. Fetch GitHub Repos
   let repos: RepoResource[] = [];
-  const github = await getGithubToken(adminRecord.id).catch(() => null);
-
-  if (github) {
-    try {
-      const { accessToken } = github;
-      repos = (await fetchRepos(accessToken)).map((repo) => ({
-        name: repo.name,
-        full_name: repo.full_name,
-        deployments: []
-      }));
-    } catch (error) {
-      console.error('Failed to fetch GitHub repos for resources:', (error as any)?.message || error);
-    }
+  try {
+    repos = (await withGithub(adminRecord.id, fetchRepos)).map((repo) => ({
+      name: repo.name,
+      full_name: repo.full_name,
+      deployments: []
+    }));
+  } catch (error) {
+    console.error('Failed to fetch GitHub repos for resources:', (error as any)?.message || error);
   }
 
   return {
@@ -282,6 +278,13 @@ export function canSeeConnection(permissions: Permissions, id: string, kind: 'ho
     return global.canAccessHosting && (!granularAllow?.serverIds || granularAllow.serverIds.includes(id));
   }
   return global.canAccessDatabases && (!granularAllow?.databaseIds || granularAllow.databaseIds.includes(id));
+}
+
+/** Whether a permission set lets someone see one repository of the owner. */
+export function canSeeRepo({ global, granularAllow }: Permissions, fullName: string): boolean {
+  if (global.isFullControl) return true;
+  const name = fullName.toLowerCase();
+  return global.canAccessGithub && (!granularAllow?.repoKeys || granularAllow.repoKeys.some((key) => key.toLowerCase() === name));
 }
 
 /**

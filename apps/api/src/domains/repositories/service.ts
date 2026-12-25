@@ -2,7 +2,7 @@ import crypto from 'crypto';
 import { ConflictError, NotFoundError } from '@servx/errors';
 import { supabaseAdmin } from '../../utils/supabaseAdmin';
 import { encryptToken } from '../../utils/crypto';
-import { getGithubToken } from '../github/service';
+import { getGithubToken } from '../github/token';
 
 /**
  * Registers a repository and generates a SERVX_PIN.

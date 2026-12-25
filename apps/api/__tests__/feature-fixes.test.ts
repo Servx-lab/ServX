@@ -50,12 +50,10 @@ jest.mock('../src/core/services/redisCache', () => ({
   cacheDel: async () => undefined,
   cacheDelPattern: async (pattern: string) => void cleared.push(pattern),
 }));
-jest.mock('@octokit/rest', () => ({ Octokit: class {} }));
 jest.mock('../src/config/cloudinary', () => ({ __esModule: true, default: { uploader: { destroy: async () => undefined } } }));
 
 import { deleteConnection, getHostingCredentials, getUserConnections } from '../src/domains/connections/service';
 import { computeExposureScore } from '../src/domains/exposure/scoring';
-import { fetchRepoDetails } from '../src/domains/github/service';
 import { getAuthUrl } from '../src/domains/gmail/service';
 import { saveProjectGroup } from '../src/domains/security/service';
 import { registerProviderWebhook } from '../src/domains/webhooks/providerWebhooks';
@@ -127,18 +125,6 @@ describe('addresses other services call back', () => {
     expect(await registerProviderWebhook('vercel', 'token')).toEqual({});
     expect(post).not.toHaveBeenCalled();
   });
-});
-
-it('reads the result of a GitHub deployment from its statuses', async () => {
-  const url = 'https://api.github.com/repos/o/r/deployments/1';
-  jest.spyOn(axios, 'get').mockImplementation(async (target: string) => {
-    if (target.startsWith(`${url}/statuses`)) return { data: [{ state: 'success', environment_url: 'https://live.test' }] };
-    if (target.includes('/deployments?')) return { data: [{ id: 1, environment: 'production', url }] };
-    if (target.endsWith('/repos/o/r')) return { data: { id: 1, html_url: 'https://github.com/o/r', owner: { login: 'o' } } };
-    return { data: target.endsWith('/languages') ? {} : [] };
-  });
-  const { deployments } = await fetchRepoDetails('t', 'o', 'r');
-  expect(deployments).toEqual([expect.objectContaining({ state: 'success', url: 'https://live.test' })]);
 });
 
 it('scores a finding of an unknown category without breaking the score', () => {

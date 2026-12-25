@@ -1,6 +1,7 @@
 import { ForbiddenError, ValidationError } from '@servx/errors';
 import { getEffectivePermissions } from '../../admin/service';
-import { fetchRepos, getGithubToken } from '../../github/service';
+import { fetchRepos } from '../../github/service';
+import { withGithub } from '../../github/token';
 
 export async function assertScanRepositoryAccess(params: {
   userId: string;
@@ -22,8 +23,7 @@ export async function assertScanRepositoryAccess(params: {
     }
   }
 
-  const { accessToken } = await getGithubToken(params.userId);
-  const repositories = await fetchRepos(accessToken);
+  const repositories = await withGithub(params.userId, fetchRepos);
   const allowed = repositories.some((repo) => String(repo.id) === repoId && repo.full_name === repoFullName);
   if (!allowed) throw new ForbiddenError('This repository is no longer available through your GitHub connection.');
 }

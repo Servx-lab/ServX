@@ -9,7 +9,6 @@
 | GET | `/api/auth/sync` | Supabase JWT | Sync user to backend |
 | GET | `/api/github/repos` | Supabase JWT | List user's GitHub repos |
 | GET | `/api/github/repos/:owner/:repo/details` | Supabase JWT | Get repo details |
-| POST | `/api/github/link` | Supabase JWT | Link GitHub App installation |
 | GET | `/api/github/status` | Supabase JWT | Check GitHub connection status |
 | POST | `/api/security/installation-token` | Supabase JWT | Save GitHub installation token |
 | GET | `/api/security/vulnerabilities/:owner/:repo` | Supabase JWT | Get repo vulnerability alerts |
