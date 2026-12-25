@@ -21,7 +21,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: Types, run: npx tsc --noEmit -p apps/web/tsconfig.app.json && npx tsc --noEmit -p apps/api }
+          - { name: Types, run: npm run build --workspace @servx/react && npx tsc --noEmit -p apps/web/tsconfig.app.json && npx tsc --noEmit -p apps/api }
           - { name: Web tests, run: npm run test:web }
           - { name: API tests, run: npm run test:api }
           - { name: Lint, run: npm run lint }

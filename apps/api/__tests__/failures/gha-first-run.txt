@@ -1,0 +1,40 @@
+2026-12-25T16:02:48.8393604Z > servx-web@0.0.0 postinstall
+2026-12-25T16:02:48.8394692Z > node apps/api/scripts/install-backup-tools.mjs
+2026-12-25T16:02:48.8395559Z 
+2026-12-25T16:02:48.9081280Z 
+2026-12-25T16:02:48.9082775Z added 1297 packages, and audited 1307 packages in 45s
+2026-12-25T16:02:48.9083212Z 
+2026-12-25T16:02:48.9083460Z 270 packages are looking for funding
+2026-12-25T16:02:48.9084184Z   run `npm fund` for details
+2026-12-25T16:02:48.9536730Z 
+2026-12-25T16:02:48.9537372Z 24 moderate severity vulnerabilities
+2026-12-25T16:02:48.9537882Z 
+2026-12-25T16:02:48.9538306Z To address issues that do not require attention, run:
+2026-12-25T16:02:48.9538852Z   npm audit fix
+2026-12-25T16:02:48.9539056Z 
+2026-12-25T16:02:48.9539449Z To address all issues (including breaking changes), run:
+2026-12-25T16:02:48.9540014Z   npm audit fix --force
+2026-12-25T16:02:48.9540248Z 
+2026-12-25T16:02:48.9540464Z Run `npm audit` for details.
+2026-12-25T16:02:49.0292116Z ##[group]Run npx tsc --noEmit -p apps/web/tsconfig.app.json && npx tsc --noEmit -p apps/api
+2026-12-25T16:02:49.0292856Z [36;1mnpx tsc --noEmit -p apps/web/tsconfig.app.json && npx tsc --noEmit -p apps/api[0m
+2026-12-25T16:02:49.0332941Z shell: /usr/bin/bash -e {0}
+2026-12-25T16:02:49.0333459Z ##[endgroup]
+2026-12-25T16:02:59.0218983Z ##[error]apps/web/src/pages/SdkTest.tsx(2,31): error TS2307: Cannot find module '@servx/react' or its corresponding type declarations.
+2026-12-25T16:02:59.0860814Z ##[error]Process completed with exit code 2.
+2026-12-25T16:02:59.1011729Z Post job cleanup.
+2026-12-25T16:02:59.1897336Z [command]/usr/bin/git version
+2026-12-25T16:02:59.1945481Z git version 2.56.1
+2026-12-25T16:02:59.1990950Z Temporarily overriding HOME='/home/runner/work/_temp/9ef47f4c-78c2-41a8-8c5b-4d16a618a8a8' before making global git config changes
+2026-12-25T16:02:59.1992353Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-25T16:02:59.1996717Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/ServX/ServX
+2026-12-25T16:02:59.2038868Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-25T16:02:59.2078872Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-25T16:02:59.2471209Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-25T16:02:59.2500367Z http.https://github.com/.extraheader
+2026-12-25T16:02:59.2515234Z [command]/usr/bin/git config --local --unset-all http.https://github.com/.extraheader
+2026-12-25T16:02:59.2566054Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-25T16:02:59.3042560Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-25T16:02:59.3086224Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-12-25T16:02:59.3544310Z Cleaning up orphan processes
+2026-12-25T16:02:59.3943584Z ##[warning]Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-node@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/

@@ -11,6 +11,8 @@ const FOLDER = join(__dirname, 'failures');
 const ANSWERS: Record<string, [kind: string, place?: string] | null> = {
   cmd: ['missing-command'],
   eslint: ['lint-error', '/app/src/l.js:1'],
+  // The first run of the checks of this repository
+  'gha-first-run': ['missing-package', 'apps/web/src/pages/SdkTest.tsx:2'],
   gha: ['type-error', 'src/pages/Home.tsx:12'],
   go: ['compile-error', 'main.go:5'],
   'jest-suite': ['missing-file', '__tests__/tax.test.ts'],

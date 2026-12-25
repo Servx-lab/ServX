@@ -13,6 +13,7 @@
  * }} Diagnosis
  */
 
+const RUNNER = /^(?:##\[(?:group|endgroup)\]|shell: \/|\[command\])/;
 const MAX_LINES = 4000;
 const MAX_LINE = 500; // keeps every pattern fast on minified code
 const CONTEXT = { before: 2, after: 9 };
@@ -343,7 +344,11 @@ const tidyPath = (file) => file?.replace(/^file:\/\//, '').replace(/\\/g, '/').r
  * @returns {Diagnosis|null} null when the log says nothing that looks like an error
  */
 function diagnose(log) {
-  const lines = (Array.isArray(log) ? log : String(log ?? '').split('\n')).slice(-MAX_LINES).map(clean);
+  let lines = (Array.isArray(log) ? log : String(log ?? '').split('\n')).slice(-MAX_LINES).map(clean);
+  // What GitHub's machine writes about itself, before and after the user's commands
+  const cleanup = lines.lastIndexOf('Post job cleanup.');
+  if (cleanup > 0) lines = lines.slice(0, cleanup);
+  lines = lines.filter((l) => !RUNNER.test(l));
 
   // Code under test prints errors on purpose. When tests failed, only their own report counts
   const tested = lines.some((l) => /^\s*(?:Tests?|Test Suites|Test Files):?\s.*\b\d+ failed/.test(l));
