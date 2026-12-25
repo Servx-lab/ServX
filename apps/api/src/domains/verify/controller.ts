@@ -16,6 +16,31 @@ const broadcastStatusChange = (pin: string, status: string) => {
   }
 };
 
+async function findRepo(pin: unknown): Promise<{ verification_status: string }> {
+  if (!pin || typeof pin !== 'string') throw new ValidationError('The PIN is missing.');
+  const { data, error } = await supabaseAdmin
+    .from('servx_repositories')
+    .select('verification_status')
+    .eq('servx_pin', pin)
+    .maybeSingle();
+  if (error) throw error;
+  if (!data) throw new NotFoundError('ServX does not know this PIN. Copy the command again from Global Operations.');
+  return data;
+}
+
+/** Only ever one step forward, whatever else happened in the meantime. */
+async function advance(pin: string, from: string, to: string, more: object = {}): Promise<void> {
+  const { error } = await supabaseAdmin
+    .from('servx_repositories')
+    .update({ verification_status: to, ...more })
+    .eq('servx_pin', pin)
+    .eq('verification_status', from);
+  if (error) throw error;
+  broadcastStatusChange(pin, to);
+}
+
+const text = (value: unknown) => (typeof value === 'string' ? value.slice(0, 100) : undefined);
+
 /**
  * Test 1: Ping
  * Validates the PIN exists and updates status from PENDING to AUTH_OK.
@@ -26,26 +51,11 @@ export async function verifyAuth(
   next: NextFunction
 ): Promise<void> {
   try {
-    const { pin } = req.body;
-    if (!pin) throw new ValidationError('Missing pin parameter.');
-
-    // Validate the PIN exists and is in a valid state
-    const { data: repo, error } = await supabaseAdmin
-      .from('servx_repositories')
-      .select('verification_status')
-      .eq('servx_pin', pin)
-      .single();
-
-    if (error || !repo) throw new NotFoundError('Invalid PIN or repository not found.');
+    const { pin } = req.body ?? {};
+    const repo = await findRepo(pin);
 
     if (repo.verification_status === 'PENDING') {
-      const { error: updateError } = await supabaseAdmin
-        .from('servx_repositories')
-        .update({ verification_status: 'AUTH_OK' })
-        .eq('servx_pin', pin);
-
-      if (updateError) throw new Error('Database update failed.');
-      broadcastStatusChange(pin, 'AUTH_OK');
+      await advance(pin, 'PENDING', 'AUTH_OK');
     }
 
     res.json({ success: true, message: 'Ping successful. Database updated.' });
@@ -64,28 +74,16 @@ export async function verifyEnv(
   next: NextFunction
 ): Promise<void> {
   try {
-    const { pin, frameworkData } = req.body;
-    if (!pin || !frameworkData) throw new ValidationError('Missing pin or frameworkData parameter.');
+    const { pin, frameworkData } = req.body ?? {};
+    if (!frameworkData || typeof frameworkData !== 'object') throw new ValidationError('frameworkData is missing.');
 
-    const { data: repo, error } = await supabaseAdmin
-      .from('servx_repositories')
-      .select('verification_status')
-      .eq('servx_pin', pin)
-      .single();
-
-    if (error || !repo) throw new NotFoundError('Invalid PIN or repository not found.');
+    const repo = await findRepo(pin);
 
     if (repo.verification_status === 'AUTH_OK') {
-      const { error: updateError } = await supabaseAdmin
-        .from('servx_repositories')
-        .update({ 
-          verification_status: 'ENV_OK',
-          framework_meta: frameworkData
-        })
-        .eq('servx_pin', pin);
-
-      if (updateError) throw new Error('Database update failed.');
-      broadcastStatusChange(pin, 'ENV_OK');
+      const { name, nodeVersion, react, framework } = frameworkData;
+      await advance(pin, 'AUTH_OK', 'ENV_OK', {
+        framework_meta: { name: text(name), nodeVersion: text(nodeVersion), react: text(react), framework: text(framework) },
+      });
     }
 
     res.json({ success: true, message: 'Environment data synchronized.' });
@@ -106,15 +104,7 @@ export async function verifyStream(
 ): Promise<void> {
   try {
     const pin = req.query.pin as string;
-    if (!pin) throw new ValidationError('Missing pin query parameter.');
-
-    const { data: repo, error } = await supabaseAdmin
-      .from('servx_repositories')
-      .select('verification_status')
-      .eq('servx_pin', pin)
-      .single();
-
-    if (error || !repo) throw new NotFoundError('Invalid PIN.');
+    const repo = await findRepo(pin);
 
     // Initialize SSE Headers
     res.setHeader('Content-Type', 'text/event-stream');
@@ -128,13 +118,7 @@ export async function verifyStream(
     const timer = setTimeout(async () => {
       try {
         if (repo.verification_status === 'ENV_OK') {
-          const { error: updateError } = await supabaseAdmin
-            .from('servx_repositories')
-            .update({ verification_status: 'VERIFIED' })
-            .eq('servx_pin', pin);
-          if (updateError) throw updateError;
-
-          broadcastStatusChange(pin, 'VERIFIED');
+          await advance(pin, 'ENV_OK', 'VERIFIED');
         }
         // A PIN that skipped the first two tests is not verified, whatever the stream did
         if (['ENV_OK', 'VERIFIED'].includes(repo.verification_status)) {
@@ -164,16 +148,7 @@ export async function getVerifyStatus(
 ): Promise<void> {
   try {
     const pin = req.params.pin as string;
-    if (!pin) throw new ValidationError('Missing PIN parameter.');
-
-    // Check DB for the current status to immediately push
-    const { data: repo, error } = await supabaseAdmin
-      .from('servx_repositories')
-      .select('verification_status')
-      .eq('servx_pin', pin)
-      .single();
-
-    if (error || !repo) throw new NotFoundError('Repository PIN not found.');
+    const repo = await findRepo(pin);
 
     // Initialize SSE Headers
     res.setHeader('Content-Type', 'text/event-stream');

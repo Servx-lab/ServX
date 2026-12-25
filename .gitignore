@@ -38,3 +38,6 @@ apps/*/.env.*
 
 # PWA Mobile App (Has its own detached git repo)
 apps/mobile/
+
+# Backup programs that apps/api/scripts/install-backup-tools.mjs installs on the server
+apps/api/.tools

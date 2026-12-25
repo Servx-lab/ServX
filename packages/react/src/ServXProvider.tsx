@@ -50,61 +50,77 @@ export function ServXProvider({
       return;
     }
 
-    let intervalId: ReturnType<typeof setInterval>;
-    // The switch must keep working after the ServX server was away, so failures never stop the polling
-    let warned = false;
-
-    const checkStatus = async () => {
+    // The last known state, so a reload during maintenance does not show the app first, or for as long as ServX is away
+    const storageKey = `servx:${projectKey}`;
+    const show = (on: boolean) => {
+      setIsMaintenance(on);
       try {
-        // Fetch the public maintenance status mapped to this unique PIN
-        const res = await fetch(`${baseUrl}/api/repositories/sdk/${projectKey}/status`, {
-          // Bypass the cache to get the current state; no custom headers, which would need a CORS preflight
-          cache: 'no-store'
-        });
-        
-        if (res.ok) {
-          const data = await res.json();
-          warned = false;
-          setIsMaintenance(!!data.isMaintenance);
-        }
-      } catch (err: any) {
-        // Silently fail in production to avoid crashing user applications
-        // if the ServX network is experiencing latency.
-        if (!warned) {
-          warned = true;
-          console.warn('[ServX] Could not check for maintenance mode; keeping the current state and trying again.', err?.message);
-        }
-      } finally {
-        setIsChecking(false);
+        if (on) localStorage.setItem(storageKey, '1');
+        else localStorage.removeItem(storageKey);
+      } catch {
+        // Storage is blocked: the state then lives as long as the page
       }
     };
-
-    // Initial immediate check
-    checkStatus();
-
-    // Setup polling for dynamic live-updates
-    intervalId = setInterval(checkStatus, pollingIntervalMs);
-
-    // Pause polling while the tab is hidden/backgrounded to save bandwidth
-    // and battery, and immediately re-check when it becomes visible again so
-    // the maintenance state is never stale for longer than necessary.
-    const handleVisibilityChange = () => {
-      if (document.visibilityState === 'hidden') {
-        if (intervalId) clearInterval(intervalId);
-      } else {
-        checkStatus();
-        intervalId = setInterval(checkStatus, pollingIntervalMs);
-      }
-    };
-    if (typeof document !== 'undefined') {
-      document.addEventListener('visibilitychange', handleVisibilityChange);
+    try {
+      setIsMaintenance(localStorage.getItem(storageKey) === '1');
+    } catch {
+      // Same
     }
 
-    return () => {
-      if (intervalId) clearInterval(intervalId);
-      if (typeof document !== 'undefined') {
-        document.removeEventListener('visibilitychange', handleVisibilityChange);
+    let warned = false;
+    const warnOnce = (message: string) => {
+      if (!warned) console.warn(`[ServX] ${message}`);
+      warned = true;
+    };
+
+    let running: AbortController | undefined;
+    const checkStatus = async () => {
+      // A new check replaces a slow one, so an old answer never arrives last
+      running?.abort();
+      const check = new AbortController();
+      running = check;
+      const timeout = setTimeout(() => check.abort(), 10_000);
+      try {
+        // No custom headers: they would need a CORS preflight for every check
+        const res = await fetch(`${baseUrl.replace(/\/+$/, '')}/api/repositories/sdk/${encodeURIComponent(projectKey)}/status`, {
+          cache: 'no-store',
+          signal: check.signal,
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        if (typeof data.isMaintenance !== 'boolean') throw new Error('unexpected answer');
+        if (running !== check) return;
+        show(data.isMaintenance);
+        if (data.known === false) warnOnce('ServX does not know this projectKey, so its maintenance switch does nothing. Copy the PIN again from Global Operations.');
+        else warned = false;
+      } catch (err: any) {
+        // ServX being away must never change the app, nor stop the checks
+        if (running === check) warnOnce(`Could not check for maintenance mode; keeping the current state and trying again. ${err?.message ?? ''}`);
+      } finally {
+        clearTimeout(timeout);
+        if (running === check) setIsChecking(false);
       }
+    };
+
+    // No checks while the tab is hidden, and one right away when it comes back
+    let interval: ReturnType<typeof setInterval> | undefined;
+    const start = () => {
+      clearInterval(interval);
+      if (document.visibilityState === 'hidden') return;
+      checkStatus();
+      interval = setInterval(checkStatus, pollingIntervalMs);
+    };
+    // A page that opens in the background still needs its first answer
+    if (document.visibilityState === 'hidden') checkStatus();
+    start();
+    document.addEventListener('visibilitychange', start);
+
+    return () => {
+      document.removeEventListener('visibilitychange', start);
+      clearInterval(interval);
+      const last = running;
+      running = undefined;
+      last?.abort();
     };
   }, [projectKey, baseUrl, pollingIntervalMs]);
 
@@ -120,7 +136,7 @@ export function ServXProvider({
   // If maintenance is triggered and we use default fallback, render the hard block UI
   if (isMaintenance) {
     return (
-      <div style={{
+      <div role="status" style={{
         position: 'fixed',
         top: 0, left: 0, right: 0, bottom: 0,
         backgroundColor: '#0f172a', // Tailwind slate-900
@@ -163,11 +179,10 @@ export function ServXProvider({
             </svg>
           </div>
           <h1 style={{ margin: '0 0 1rem 0', fontSize: '1.5rem', fontWeight: 800, letterSpacing: '-0.025em' }}>
-            System Under Maintenance
+            Down for maintenance
           </h1>
           <p style={{ margin: 0, color: '#94a3b8', fontSize: '0.875rem', lineHeight: 1.6 }}>
-            Our platform is temporarily offline for scheduled infrastructure upgrades. 
-            We apologize for any inconvenience. Services will resume shortly.
+            This site is closed for a moment. It comes back on its own, so there is no need to reload the page.
           </p>
         </div>
       </div>

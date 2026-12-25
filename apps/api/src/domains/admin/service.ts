@@ -280,6 +280,11 @@ export function canSeeConnection(permissions: Permissions, id: string, kind: 'ho
   return global.canAccessDatabases && (!granularAllow?.databaseIds || granularAllow.databaseIds.includes(id));
 }
 
+/** Whether a permission set lets someone flip one maintenance switch. It takes an app down, so a missing list means no. */
+export function canSwitch({ global, granularAllow }: Permissions, pin: string): boolean {
+  return global.isFullControl || !!granularAllow?.maintenancePins?.includes(pin);
+}
+
 /** Whether a permission set lets someone see one repository of the owner. */
 export function canSeeRepo({ global, granularAllow }: Permissions, fullName: string): boolean {
   if (global.isFullControl) return true;

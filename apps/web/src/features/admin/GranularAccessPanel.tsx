@@ -388,10 +388,10 @@ const GranularAccessPanel: React.FC<GranularAccessPanelProps> = ({
 
             <Group icon={Activity} title="Global Operations & Maintenance">
               <p className="-mt-1 mb-2 text-[13px] leading-snug text-muted-foreground">
-                Grant permission to control and impersonate maintenance status for repositories that have been set up in Supabase.
+                Choose which maintenance switches this person can flip. They then find them on their own Global Operations page.
               </p>
               {registeredRepos.length === 0 ? (
-                <EmptyNote>No registered repositories found in Supabase.</EmptyNote>
+                <EmptyNote>No repository has a maintenance switch yet. Set one up under Global Operations.</EmptyNote>
               ) : (
                 <div className="max-h-64 overflow-y-auto rounded-md border bg-card">
                   {registeredRepos.map((repo) => {
@@ -428,7 +428,7 @@ const GranularAccessPanel: React.FC<GranularAccessPanelProps> = ({
                               </button>
                             </TooltipTrigger>
                             <TooltipContent side="left" className="max-w-[200px] leading-normal">
-                              Requires all 3 E2E test cases to pass (CLI Auth, Env Scan, and Persistent Link) before it can be assigned to simulated teammates.
+                              Connect the app with the CLI first. After that you can share its switch.
                             </TooltipContent>
                           </Tooltip>
                         ) : null}

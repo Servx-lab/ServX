@@ -4,6 +4,7 @@ jest.mock('../src/utils/supabaseAdmin', () => ({ supabaseAdmin: {} }));
 jest.mock('../src/domains/github/controller', () => ({ syncRepoDetails: jest.fn() }));
 
 import { buildDumpCommand } from '../src/domains/operations/remoteTasks';
+import { findBackup, keepBackup } from '../src/domains/operations/backups';
 import { presignS3Url } from '../src/utils/s3Upload';
 
 describe('buildDumpCommand', () => {
@@ -32,8 +33,37 @@ describe('buildDumpCommand', () => {
     expect(args.slice(-2)).toEqual(['--', '--result-file=x']);
   });
 
+  it('keeps the encryption the connection asks for', () => {
+    const pg = (query: string) => buildDumpCommand('PostgreSQL', { connectionUri: `postgresql://u:p@h/db${query}` }).env;
+    expect(pg('')).toMatchObject({ PGSSLMODE: 'prefer' });
+    expect(pg('?sslmode=require')).toMatchObject({ PGSSLMODE: 'require' });
+    expect(pg('?sslmode=verify-full')).toMatchObject({ PGSSLMODE: 'verify-full', PGSSLROOTCERT: 'system' });
+
+    const mysql = (query: string) => buildDumpCommand('MySQL', { connectionUri: `mysql://u:p@h/db${query}` }).args;
+    expect(mysql('?ssl-mode=REQUIRED')).toContain('--loose-ssl-mode=REQUIRED');
+    expect(mysql('?sslaccept=strict')).toEqual(expect.arrayContaining(['--loose-ssl-mode=VERIFY_IDENTITY', '--ssl-ca=/etc/ssl/certs/ca-certificates.crt']));
+  });
+
   it('rejects providers without a dump tool', () => {
     expect(() => buildDumpCommand('Redis', {})).toThrow('not supported');
+  });
+});
+
+describe('a backup to download', () => {
+  it('is found by its key only, until the next one or its time is up', () => {
+    jest.useFakeTimers();
+    const first = keepBackup('me', '/nonexistent/1', '/nonexistent/1/dump', 'a.dump');
+    const other = keepBackup('someone', '/nonexistent/2', '/nonexistent/2/dump', 'b.dump');
+    expect(first).toMatch(/^[0-9a-f]{64}$/);
+    expect(findBackup(first)?.name).toBe('a.dump');
+    expect(findBackup('undefined')).toBeUndefined();
+
+    const second = keepBackup('me', '/nonexistent/3', '/nonexistent/3/dump', 'c.dump');
+    expect(findBackup(first)).toBeUndefined();
+    expect(findBackup(other)?.name).toBe('b.dump');
+    jest.advanceTimersByTime(15 * 60_000);
+    expect(findBackup(second)).toBeUndefined();
+    jest.useRealTimers();
   });
 });
 

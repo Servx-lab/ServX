@@ -1,3 +1,5 @@
+> History: how this was first built. How it works now: [Global Operations](../global-operations.md).
+
 # Phase 4 Execution Summary: Dashboard UI Injection (`apps/web/.../operations`)
 
 We are concluding the strict 3-Step E2E Verification Handshake. Phase 4 targets the React Control Plane to visually reflect real-time CLI statuses and enforce hardware-level security locks.

@@ -8,6 +8,7 @@ const router = Router();
 router.post('/', requireAuth, controller.registerRepository);
 router.get('/', requireAuth, controller.getUserRepositories);
 router.patch('/:pin/maintenance', requireAuth, controller.toggleMaintenance);
+router.delete('/:pin', requireAuth, controller.removeRepository);
 
 // Public SDK polling endpoint
 router.get('/sdk/:pin/status', controller.getSdkMaintenanceStatus);

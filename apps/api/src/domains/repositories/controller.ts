@@ -1,76 +1,45 @@
-import type { Response, NextFunction } from 'express';
+import type { NextFunction, Request, Response } from 'express';
 import { ValidationError } from '@servx/errors';
 import * as repoService from './service';
+import { checkMaintenance, noteSite } from './status';
 
-export async function registerRepository(
-  req: any,
-  res: Response,
-  next: NextFunction
-): Promise<void> {
-  try {
-    const { githubRepoId, githubRepoFullName } = req.body;
-    if (!githubRepoId || !githubRepoFullName) {
-      throw new ValidationError('Missing githubRepoId or githubRepoFullName');
+const handle =
+  (work: (req: Request, res: Response) => Promise<unknown>) =>
+  async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      res.json(await work(req, res));
+    } catch (err) {
+      next(err);
     }
+  };
 
-    const result = await repoService.registerRepository(req.user.uid, String(githubRepoId), githubRepoFullName);
-    res.json({ success: true, ...result });
-  } catch (err) {
-    next(err);
-  }
-}
+export const registerRepository = handle(async (req) => ({
+  success: true,
+  ...(await repoService.registerRepository(req.user!.id, String(req.body?.githubRepoId ?? ''))),
+}));
 
-export async function toggleMaintenance(
-  req: any,
-  res: Response,
-  next: NextFunction
-): Promise<void> {
-  try {
-    const { pin } = req.params;
-    const { isMaintenance } = req.body;
+export const getUserRepositories = handle(async (req) => ({
+  success: true,
+  repositories: await repoService.getUserRepositories(req.user!.id),
+}));
 
-    if (!pin || typeof isMaintenance !== 'boolean') {
-      throw new ValidationError('Missing PIN or isMaintenance boolean');
-    }
+export const toggleMaintenance = handle(async (req) => {
+  const isMaintenance = req.body?.isMaintenance;
+  if (typeof isMaintenance !== 'boolean') throw new ValidationError('isMaintenance must be true or false.');
+  return { success: true, repository: await repoService.toggleMaintenance(req.user!, String(req.params.pin), isMaintenance) };
+});
 
-    await repoService.toggleMaintenance(req.user.uid, pin, isMaintenance);
-    res.json({ success: true, message: `Maintenance mode ${isMaintenance ? 'enabled' : 'disabled'} for repository.` });
-  } catch (err) {
-    next(err);
-  }
-}
+export const removeRepository = handle(async (req) => {
+  await repoService.removeRepository(req.user!.id, String(req.params.pin));
+  return { success: true };
+});
 
-export async function getSdkMaintenanceStatus(
-  req: any,
-  res: Response,
-  next: NextFunction
-): Promise<void> {
-  try {
-    const { pin } = req.params;
-    if (!pin) {
-       throw new ValidationError('Missing SERVX_PIN');
-    }
-
-    const isMaintenance = await repoService.checkMaintenance(pin);
-    
-    // Disable caching for live SDK updates
-    res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
-    
-    res.json({ isMaintenance });
-  } catch (err) {
-    next(err);
-  }
-}
-
-export async function getUserRepositories(
-  req: any,
-  res: Response,
-  next: NextFunction
-): Promise<void> {
-  try {
-    const repos = await repoService.getUserRepositories(req.user.uid);
-    res.json({ success: true, repositories: repos });
-  } catch (err) {
-    next(err);
-  }
-}
+/** Public: apps ask this from the browsers of their visitors. A database error becomes a 500, never "off". */
+export const getSdkMaintenanceStatus = handle(async (req, res) => {
+  const pin = String(req.params.pin);
+  const status = await checkMaintenance(pin);
+  if (status !== null) noteSite(pin, req.get('origin'));
+  res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+  // An app with an unknown PIN runs normally, and is told why its switch does nothing
+  return { isMaintenance: status === true, known: status !== null };
+});

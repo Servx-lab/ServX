@@ -1,164 +1,44 @@
-import { useMutation, useQuery } from '@tanstack/react-query';
-import { toast } from 'sonner';
-import { useEffect, useState } from 'react';
-import { buildEventStreamUrl } from '@/lib/apiClient';
-import { executeTask, getProjects, toggleMaintenance, getLatestIncident, assessTask, logClientEvent } from './api';
-import type { ExecuteTaskBody, ToggleMaintenanceBody, AssessTaskBody, AuditLogPayload } from './types';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useAuth } from '@/contexts/AuthContext';
+import { createSwitch, getLatestIncident, getSwitches, removeSwitch, setMaintenance } from './api';
+import type { MaintenanceSwitch } from './types';
 
-export function useProjects() {
+/** The maintenance switches the user can flip. Read again often: teammates flip them too, and sites report in. */
+export function useSwitches() {
+  const { user } = useAuth();
   return useQuery({
-    queryKey: ['operations', 'projects'],
-    queryFn: getProjects,
+    queryKey: ['switches', user?.id],
+    queryFn: getSwitches,
+    enabled: !!user,
+    refetchInterval: 15_000,
   });
 }
 
-/**
- * Hook to toggle maintenance mode.
- */
-export function useToggleMaintenance() {
-  return useMutation({
-    mutationFn: (body: ToggleMaintenanceBody) => toggleMaintenance(body),
-    onSuccess: (data, variables) => {
-      if (data?.success) {
-        if (variables.isEnabled) {
-          toast.error('MAINTENANCE MODE ACTIVATED - TRAFFIC BLOCKED');
-        } else {
-          toast.success('Maintenance Mode Deactivated - Traffic Restored');
-        }
-      } else {
-        toast.error(data?.message || 'Failed to toggle maintenance mode');
-      }
-    },
-    onError: (err: any) => {
-      const msg =
-        err?.response?.data?.message ?? err?.message ?? 'Failed to toggle maintenance mode';
-      toast.error(msg);
-    },
-  });
+export function useSwitchActions() {
+  const { user } = useAuth();
+  const queryClient = useQueryClient();
+  const queryKey = ['switches', user?.id];
+  const refresh = () => queryClient.invalidateQueries({ queryKey });
+
+  return {
+    create: useMutation({ mutationFn: createSwitch, onSettled: refresh }),
+    remove: useMutation({ mutationFn: removeSwitch, onSettled: refresh }),
+    flip: useMutation({
+      mutationFn: ({ pin, on }: { pin: string; on: boolean }) => setMaintenance(pin, on),
+      onSuccess: async (changed) => {
+        // A list that is on its way was read before the change
+        await queryClient.cancelQueries({ queryKey });
+        queryClient.setQueryData<MaintenanceSwitch[]>(queryKey, (list) => list?.map((s) => (s.servx_pin === changed.servx_pin ? changed : s)));
+      },
+      onError: refresh,
+    }),
+  };
 }
 
-/**
- * Hook to execute infrastructure tasks.
- */
-export function useExecuteTask() {
-  return useMutation({
-    mutationFn: (body: ExecuteTaskBody) => executeTask(body),
-    onSuccess: () => {
-      toast.success('Task completed successfully');
-    },
-    onError: () => {
-      toast.error('Task failed. Please try again.');
-    },
-  });
-}
-
-/**
- * Hook to poll for the most recent incident.
- */
 export function useLatestIncident(deploymentId?: string | null) {
   return useQuery({
     queryKey: ['operations', 'incident', 'latest', deploymentId],
     queryFn: () => getLatestIncident(deploymentId),
     refetchInterval: 5000,
   });
-}
-
-/**
- * Hook to pre-flight assess blast radius.
- */
-export function useAssessTask() {
-  return useMutation({
-    mutationFn: (body: AssessTaskBody) => assessTask(body),
-    onError: () => {
-      toast.error('Failed to calculate blast radius pre-flight. Please try again.');
-    },
-  });
-}
-
-/**
- * Hook to establish Server-Sent Events (SSE) log audit streaming connection.
- */
-export function useAuditStream(isEnabled: boolean = true) {
-  const [logs, setLogs] = useState<AuditLogPayload[]>([]);
-  const [status, setStatus] = useState<'connecting' | 'connected' | 'disconnected'>('disconnected');
-
-  useEffect(() => {
-    if (!isEnabled) {
-      setStatus('disconnected');
-      return;
-    }
-
-    let eventSource: EventSource | null = null;
-    let cancelled = false;
-    let reconnectTimeout: NodeJS.Timeout | null = null;
-
-    const connectSSE = async () => {
-      try {
-        if (cancelled) return;
-        setStatus('connecting');
-        const url = await buildEventStreamUrl('/operations/audit/stream');
-        if (!url) throw new Error('Not signed in');
-
-        if (cancelled) return;
-
-        eventSource = new EventSource(url);
-
-        eventSource.onopen = () => {
-          if (!cancelled) setStatus('connected');
-        };
-
-        eventSource.onmessage = (event) => {
-          if (cancelled) return;
-          try {
-            const data = JSON.parse(event.data) as AuditLogPayload;
-            setLogs((prev) => {
-              // FIFO buffer - cap at 150 items
-              const newLogs = [data, ...prev];
-              if (newLogs.length > 150) {
-                return newLogs.slice(0, 150);
-              }
-              return newLogs;
-            });
-          } catch (err) {
-            console.error('[useAuditStream] Error parsing log payload:', err);
-          }
-        };
-
-        eventSource.onerror = (err) => {
-          if (cancelled) return;
-          console.warn('[useAuditStream] SSE connection error, reconnecting...', err);
-          setStatus('disconnected');
-          eventSource?.close();
-          
-          reconnectTimeout = setTimeout(() => {
-            if (!cancelled) connectSSE();
-          }, 5000);
-        };
-      } catch (err) {
-        console.error('[useAuditStream] Failed to initialize connection:', err);
-        if (!cancelled) {
-          setStatus('disconnected');
-          reconnectTimeout = setTimeout(() => {
-            if (!cancelled) connectSSE();
-          }, 5000);
-        }
-      }
-    };
-
-    connectSSE();
-
-    return () => {
-      cancelled = true;
-      if (eventSource) {
-        eventSource.close();
-      }
-      if (reconnectTimeout) {
-        clearTimeout(reconnectTimeout);
-      }
-    };
-  }, [isEnabled]);
-
-  const clearLogs = () => setLogs([]);
-
-  return { logs, status, clearLogs };
 }

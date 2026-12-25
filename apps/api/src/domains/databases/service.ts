@@ -11,10 +11,10 @@ import { toDatabaseError } from './errors';
 /** Longer than any single step may take, for the few drivers that cannot be told when to give up. */
 const DEADLINE_MS = 30_000;
 
-export async function getDecryptedConfig(connectionId: string, ownerUid: string): Promise<{ provider: UserConnectionProvider; config: Record<string, unknown> }> {
+export async function getDecryptedConfig(connectionId: string, ownerUid: string): Promise<{ name: string; provider: UserConnectionProvider; config: Record<string, unknown> }> {
   const { data: connection, error } = await supabaseAdmin
     .from('db_vault')
-    .select('provider, encrypted_config, iv')
+    .select('name, provider, encrypted_config, iv')
     .eq('id', connectionId)
     .eq('user_id', ownerUid)
     .maybeSingle();
@@ -24,7 +24,7 @@ export async function getDecryptedConfig(connectionId: string, ownerUid: string)
   if (!connection) throw new NotFoundError('Connection not found or access denied');
 
   const text = connection.iv ? decrypt({ iv: connection.iv, content: connection.encrypted_config }) : connection.encrypted_config;
-  return { provider: connection.provider as UserConnectionProvider, config: JSON.parse(text) as Record<string, unknown> };
+  return { name: connection.name, provider: connection.provider as UserConnectionProvider, config: JSON.parse(text) as Record<string, unknown> };
 }
 
 /** Runs one piece of work on a database and turns whatever the driver throws into a message for the user. */

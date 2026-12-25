@@ -1,15 +1,14 @@
 # API domain: Operations (`/api/operations`, `/api/tasks`)
 
-**Router:** `apps/api/src/domains/operations/router.ts`  
-**Mounted twice** in `app.ts` at `/api/operations` and `/api/tasks` so **`POST /api/tasks/execute`** exists as an alias.
+**Router:** `apps/api/src/domains/operations/router.ts`, mounted at both paths.
 
 | Method | Path | Auth | Description |
 |--------|------|------|-------------|
-| GET | `/api/operations/projects` | requireAuth | List projects for ops |
-| POST | `/api/operations/toggle-maintenance` | requireAuth | Maintenance mode |
-| POST | `/api/operations/tasks/execute` | requireAuth | Run task |
-| POST | `/api/operations/execute` | requireAuth | Same handler (alias inside router) |
-| POST | `/api/tasks/execute` | requireAuth | Same router, second mount |
+| POST | `/api/operations/tasks/assess` | requireAuth | What a task would do. Changes nothing |
+| POST | `/api/tasks/execute` | requireAuth | Run a task. Body: `task`, `targetId`. A backup answers with `download` |
+| GET | `/api/operations/backups?key=` | the key | Download a finished backup (15 minutes) |
 | POST | `/api/operations/defcon` | requireAuth, owner | Set the DEFCON level; levels 1 and 3 block every other write |
 | POST | `/api/operations/circuits/toggle` | requireAuth, owner | Open or close a circuit breaker |
 | GET | `/api/operations/audit/stream` | requireAuth | SSE stream of the user's own audit events |
+
+Details: [Global Operations](../features/global-operations.md).

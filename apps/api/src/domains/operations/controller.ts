@@ -1,108 +1,11 @@
-import type { Response, NextFunction } from 'express';
+import type { Request, Response, NextFunction } from 'express';
 import { ValidationError } from '@servx/errors';
 import { supabaseAdmin } from '../../utils/supabaseAdmin';
-import {
-  getHostingProjects,
-  toggleVercelMaintenance,
-  toggleRenderMaintenance,
-  getHostingCredentials,
-  logTask,
-} from './service';
+import { findBackup } from './backups';
 import { planTask } from './remoteTasks';
 import { auditEmitter } from './auditEmitter';
 import { getLocalDefconState, updateDefconState } from './defconService';
 import { getCircuitStates, setCircuitState } from '../../core/services/circuitBreaker';
-
-/**
- * Fetches hosting projects from connected providers.
- */
-export async function getProjects(
-  req: any,
-  res: Response,
-  next: NextFunction
-): Promise<void> {
-  try {
-    const projects = await getHostingProjects(req.user.id);
-    res.json({ projects });
-  } catch (err) {
-    next(err);
-  }
-}
-
-/**
- * Toggles maintenance mode on Vercel or Render.
- */
-export async function toggleMaintenance(
-  req: any,
-  res: Response,
-  next: NextFunction
-): Promise<void> {
-  try {
-    const { projectId, provider, isEnabled } = req.body as {
-      projectId?: string;
-      provider?: string;
-      isEnabled?: boolean;
-    };
-
-    if (!projectId || typeof isEnabled !== 'boolean') {
-      throw new ValidationError('Missing or invalid projectId or isEnabled');
-    }
-
-    const prov = (provider || '').toLowerCase();
-
-    if (prov === 'vercel') {
-      const creds = await getHostingCredentials(req.user.id, 'vercel');
-      if (!creds?.token) {
-        throw new ValidationError(
-          'Vercel not connected. Add your Vercel token in Hosting & Servers.'
-        );
-      }
-
-      await toggleVercelMaintenance(creds.token, projectId, creds.edgeConfigId, isEnabled);
-      
-      auditEmitter.log(
-        req.user?.email || 'system@servx.dev',
-        'maintenance',
-        `Toggled Maintenance Mode for Vercel project '${projectId}' to ${isEnabled ? 'ON' : 'OFF'}`
-      );
-
-      res.json({
-        success: true,
-        message: isEnabled ? 'Maintenance mode enabled' : 'Maintenance mode disabled',
-        provider: 'vercel',
-      });
-      return;
-    }
-
-    if (prov === 'render') {
-      const creds = await getHostingCredentials(req.user.id, 'render');
-      if (!creds?.token) {
-        throw new ValidationError(
-          'Render not connected. Add your Render API key in Hosting & Servers.'
-        );
-      }
-
-      await toggleRenderMaintenance(creds.token, projectId, isEnabled);
-
-      auditEmitter.log(
-        req.user?.email || 'system@servx.dev',
-        'maintenance',
-        `Toggled Maintenance Mode for Render service '${projectId}' to ${isEnabled ? 'ON' : 'OFF'}`
-      );
-
-      res.json({
-        success: true,
-        message: isEnabled ? 'Service suspended' : 'Service resumed',
-        provider: 'render',
-      });
-      return;
-    }
-
-    throw new ValidationError("Unsupported or missing provider. Use 'vercel' or 'render'.");
-  } catch (err) {
-    next(err);
-  }
-}
 
 /**
  * Runs a remote task and logs it to the operations stream.
@@ -120,9 +23,7 @@ export async function executeTask(
     }
 
     const { run } = await planTask(req.user.id, task, targetId);
-    const message = await run();
-
-    logTask(req.user.id, task, targetId);
+    const result = await run();
 
     auditEmitter.log(
       req.user?.email || 'system@servx.dev',
@@ -130,10 +31,24 @@ export async function executeTask(
       `Executed Remote Task '${task}' on target service '${targetId}'`
     );
 
-    res.json({ success: true, task, targetId, message });
+    res.json({ success: true, task, targetId, ...result });
   } catch (err) {
     next(err);
   }
+}
+
+/** A finished backup, for the browser that has its link. */
+export function downloadBackup(req: Request, res: Response, next: NextFunction): void {
+  const backup = findBackup(String(req.query.key));
+  if (!backup) {
+    res.status(404).type('text').send('This backup is no longer here. Run the backup again on the Global Operations page.');
+    return;
+  }
+  res.setHeader('Cache-Control', 'no-store');
+  res.download(backup.file, backup.name, (err) => {
+    // Once the download has started, a problem is the end of the connection, not an answer
+    if (err && !res.headersSent) next(err);
+  });
 }
 
 /**
@@ -233,27 +148,6 @@ export async function assessTask(
 
     const { run: _run, ...assessment } = await planTask(req.user.id, task, targetId);
     res.json({ success: true, task, targetId, ...assessment });
-  } catch (err) {
-    next(err);
-  }
-}
-
-/**
- * Log client-side operations (like ghost mode impersonations, IP bans).
- */
-export async function logClientEvent(
-  req: any,
-  res: Response,
-  next: NextFunction
-): Promise<void> {
-  try {
-    const { type, message } = req.body as { type?: 'security' | 'auth' | 'task' | 'maintenance'; message?: string };
-    if (!type || !message) {
-      throw new ValidationError('Missing type or message');
-    }
-
-    auditEmitter.log(req.user?.email || 'admin@servx.dev', type, message);
-    res.json({ success: true });
   } catch (err) {
     next(err);
   }

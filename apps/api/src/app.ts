@@ -82,8 +82,9 @@ export function createApp(): Express {
   }));
 
   app.use((req, _res, next) => {
-    // req.path, not req.url: event streams carry the session token in the query
-    console.log(`[${new Date().toISOString()}] ${req.method} ${req.path}`);
+    // req.path, not req.url: event streams carry the session token in the query.
+    // Not what the apps of the users ask every few seconds: it would bury everything else.
+    if (!req.path.startsWith('/api/repositories/sdk/')) console.log(`[${new Date().toISOString()}] ${req.method} ${req.path}`);
     next();
   });
 
