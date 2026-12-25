@@ -178,17 +178,23 @@ export async function recordRuns({ uid, source, label, connectionId, runs }: Bat
     mine.unshift(...rows);
   }
 
+  const unread = (row: IncidentRow) => !row.metadata?.diagnosis && (row.metadata?.attempts ?? 0) < MAX_ATTEMPTS;
+  const read = (row: IncidentRow) => {
+    // Stored by a webhook, or before incidents had details: complete it from what is known now
+    const run = runs.find((r) => idOf(owner, r.id) === row.id);
+    const metadata = run && (run.sha || !row.metadata?.runId) ? { ...row.metadata, ...describe(source, run) } : row.metadata;
+    void investigate({ ...row, metadata }).catch((err) => console.error(`[Auto-Medic] ${row.id} could not be investigated:`, err.message));
+  };
   for (const row of mine) {
     if (row.status === 'RESOLVED') continue;
     const run = runs.find((r) => idOf(owner, r.id) === row.id);
     const fixed = fixedBy(runs, run?.group ?? row.metadata?.group ?? '', Date.parse(row.timestamp));
     if (fixed) await closeIncident(row, fixed);
-    // Stored by a webhook, or before incidents had details: complete it from what is known now
-    else if (!row.metadata?.diagnosis && (row.metadata?.attempts ?? 0) < MAX_ATTEMPTS) {
-      const metadata = run && (run.sha || !row.metadata?.runId) ? { ...row.metadata, ...describe(source, run) } : row.metadata;
-      void investigate({ ...row, metadata }).catch((err) => console.error(`[Auto-Medic] ${row.id} could not be investigated:`, err.message));
-    }
+    else if (unread(row)) read(row);
   }
+  // The history tells what was wrong too. One per round: open failures come first
+  const past = mine.find((row) => row.status === 'RESOLVED' && row.metadata?.runId && unread(row));
+  if (past) read(past);
   return news.length;
 }
 

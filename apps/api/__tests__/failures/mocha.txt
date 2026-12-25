@@ -1,0 +1,25 @@
+
+
+  cart
+Error: connect ECONNREFUSED 127.0.0.1:5432
+    1) adds tax
+    ✔ is empty at first
+
+
+  1 passing (4ms)
+  1 failing
+
+  1) cart
+       adds tax:
+
+      AssertionError [ERR_ASSERTION]: 1.1 == 1.2
+      + expected - actual
+
+      -1.1
+      +1.2
+      
+      at Context.<anonymous> (t.cjs:2:108)
+      at process.processImmediate (node:internal/timers:484:21)
+
+
+

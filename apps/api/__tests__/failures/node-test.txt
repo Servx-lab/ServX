@@ -1,0 +1,36 @@
+Error: connect ECONNREFUSED 127.0.0.1:5432
+▶ cart
+  ✖ adds tax (1.585786ms)
+  ✔ is empty at first (0.102359ms)
+✖ cart (2.446387ms)
+ℹ tests 2
+ℹ suites 1
+ℹ pass 1
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 49.268454
+
+✖ failing tests:
+
+test at n.test.cjs:2:22
+✖ adds tax (1.585786ms)
+  AssertionError [ERR_ASSERTION]: 1.1 == 1.2
+      at TestContext.<anonymous> (/app/test/n.test.cjs:2:110)
+      at Test.runInAsyncScope (node:async_hooks:214:14)
+      at Test.run (node:internal/test_runner/test:1047:25)
+      at Test.start (node:internal/test_runner/test:944:17)
+      at node:internal/test_runner/test:1440:71
+      at node:internal/per_context/primordials:466:82
+      at new Promise (<anonymous>)
+      at new SafePromise (node:internal/per_context/primordials:435:3)
+      at node:internal/per_context/primordials:466:9
+      at Array.map (<anonymous>) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 1.1,
+    expected: 1.2,
+    operator: '==',
+    diff: 'simple'
+  }

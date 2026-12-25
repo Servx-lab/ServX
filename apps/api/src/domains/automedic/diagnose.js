@@ -21,7 +21,7 @@ const CONTEXT = { before: 2, after: 9 };
  
 const COLOURS = /\u001b\[[0-9;?]*[ -/]*[@-~]/g;
 // "[2026-01-01T00:00:00.000Z] ", "2026-01-01T00:00:00.0000000Z ", "##[error]"
-const PREFIX = /^\uFEFF?(?:\[?\d{4}-\d\d-\d\dT[\d:.]+Z\]?\s?)?(?:##\[(?:error|warning)\])?/;
+const PREFIX = /^\uFEFF?(?:\[?\d{4}-\d\d-\d\dT[\d:.]+Z\]?\s?)?(?:##\[(?:error|warning)\])?(?:\[WebServer\] )?/;
 
 const clean = (line) => String(line ?? '').replace(COLOURS, '').replace(PREFIX, '').slice(0, MAX_LINE).trimEnd();
 
@@ -273,7 +273,7 @@ const RULES = [
       return {
         kind: 'test-failed',
         title: name ? `The test "${name.trim()}" fails${expected ? `: ${expected.replace(/^\w*Error: /, '').replace(/ \/\/ Object\.is equality$/, '')}` : ''}.` : 'A test fails.',
-        fix: 'Run this test on your machine. Either the code broke something it checks, or the test needs to follow a change you made on purpose.',
+        fix: TEST_FIX,
         file,
       };
     },
@@ -337,6 +337,69 @@ function findPlace(lines, at) {
   return {};
 }
 
+const TEST_FIX = 'Run this test on your machine. Either the code broke something it checks, or the test needs to follow a change you made on purpose.';
+const PLAYWRIGHT_TEST = /^\s+(?:\d+\) )?(?:\[[^\]]+\] › )?(\S+?\.[cm]?[jt]sx?):(\d+):\d+ › (.+?)[\s─=]*$/;
+
+/** Where the runner reports the first test that failed: its name, the line of its report, and its own file. */
+const REPORTS = [
+  // Playwright. Tests that passed at the second try have a report too, so the list at the end decides
+  (lines) => {
+    const end = lines.findLastIndex((l) => /^\s+\d+ failed$/.test(l));
+    const name = end >= 0 && PLAYWRIGHT_TEST.exec(lines[end + 1] || '')?.[3];
+    const at = name ? lines.findIndex((l) => /^\s+\d+\) /.test(l) && PLAYWRIGHT_TEST.exec(l)?.[3] === name) : -1;
+    if (at < 0) return null;
+    const test = PLAYWRIGHT_TEST.exec(lines[at]);
+    return { name, at, file: test[1], line: Number(test[2]) };
+  },
+  // Mocha and Cypress
+  (lines) => {
+    const end = lines.findIndex((l) => /^\s+\d+ failing$/.test(l));
+    const at = end < 0 ? -1 : lines.findIndex((l, i) => i > end && /^\s+1\) /.test(l));
+    const last = at < 0 ? -1 : lines.findIndex((l, i) => i >= at && /:$/.test(l));
+    if (last < 0 || last > at + 10) return null;
+    return { name: lines.slice(at, last + 1).map((l) => l.trim()).join(' › ').replace(/^1\) |:$/g, ''), at: last };
+  },
+  // node --test
+  (lines) => {
+    const end = lines.findIndex((l) => /^✖ failing tests:$/.test(l));
+    const at = end < 0 ? -1 : lines.findIndex((l, i) => i > end && /^✖ /.test(l));
+    return at < 0 ? null : { name: lines[at].replace(/^✖ | \([\d.]+ms\)$/g, ''), at };
+  },
+  // node --test and others that write TAP
+  (lines) => {
+    if (!lines.some((l) => /^TAP version/.test(l))) return null;
+    const at = lines.findIndex((l) => /^\s*not ok \d+ - /.test(l));
+    return at < 0 ? null : { name: lines[at].replace(/^\s*not ok \d+ - /, ''), at };
+  },
+];
+
+/** Code under test prints errors on purpose, so what the runner reports comes before anything else in the log. */
+function readTestReport(lines) {
+  for (const read of REPORTS) {
+    const test = read(lines);
+    // A file as the name: it could not even be loaded, and the rules know why
+    if (!test || /^\S+\.[cm]?[jt]sx?$/.test(test.name)) continue;
+
+    const report = lines.slice(test.at + 1, test.at + 45);
+    const why = (report.map((l) => /^\s*error: '(.+)'$/.exec(l)?.[1]).find(Boolean) || report.find((l) => /\w/.test(l) && !/^\s*---$/.test(l)) || '')
+      .trim()
+      .replace(/^\w*Error(?: \[\w+\])?: /, '')
+      .replace(/[.:]$/, '');
+    const [expected, received] = ['Expected', 'Received'].map((word) => report.map((l) => new RegExp(`^\\s+${word}(?: \\w+)?:\\s+(.+)$`).exec(l)?.[1]).find(Boolean));
+    const place = findPlace(lines, test.at + 1);
+    const deep = report.findIndex((l) => place.line && l.includes(`:${place.line}`));
+    return {
+      kind: 'test-failed',
+      title: `The test "${test.name}" fails${why ? `: ${why}` : ''}${expected && received ? ` (expected ${expected}, received ${received})` : ''}.`.slice(0, 300),
+      fix: TEST_FIX,
+      ...(place.file || test.file ? { file: tidyPath(place.file ?? test.file), line: place.line ?? test.line } : {}),
+      errorLine: lines[test.at].trim(),
+      excerpt: lines.slice(test.at, test.at + Math.min(30, Math.max(CONTEXT.after, deep + 1)) + 1),
+    };
+  }
+  return null;
+}
+
 const tidyPath = (file) => file?.replace(/^file:\/\//, '').replace(/\\/g, '/').replace(/^\.\//, '').trim();
 
 /**
@@ -350,7 +413,10 @@ function diagnose(log) {
   if (cleanup > 0) lines = lines.slice(0, cleanup);
   lines = lines.filter((l) => !RUNNER.test(l));
 
-  // Code under test prints errors on purpose. When tests failed, only their own report counts
+  const report = readTestReport(lines);
+  if (report) return report;
+
+  // The same for Jest and Vitest
   const tested = lines.some((l) => /^\s*(?:Tests?|Test Suites|Test Files):?\s.*\b\d+ failed/.test(l));
   const suite = tested ? lines.findIndex((l) => /Test suite failed to run|Failed Suites/.test(l)) : -1;
   const rules = tested && suite < 0 ? RULES.filter((rule) => rule.tests) : RULES;

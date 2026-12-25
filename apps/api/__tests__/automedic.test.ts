@@ -168,6 +168,9 @@ describe('watching GitHub', () => {
     await check();
     expect(incidents()[0].status).toBe('RESOLVED');
     expect(told).not.toHaveBeenCalled();
+    // The history tells what it was, and stays closed
+    expect(incidents()[0].metadata.diagnosis.kind).toBe('type-error');
+    expect(incidents()[0].metadata.fixed.sha).toBe('sha8');
   });
 
   it('shows old open failures without calling them news', async () => {

@@ -25,6 +25,12 @@ const ANSWERS: Record<string, [kind: string, place?: string] | null> = {
   'node-oom': ['out-of-memory'],
   'node-port': ['port-in-use'],
   'node-type': ['crash', '/app/src/te.cjs:2'],
+  'node-test': ['test-failed', '/app/test/n.test.cjs:2'],
+  'node-tap': ['test-failed', '/app/test/n.test.cjs:2'],
+  mocha: ['test-failed', 't.cjs:2'],
+  // The server under test prints warnings and an unhandled error in both
+  playwright: ['test-failed', '/app/tests/notes.spec.js:5'],
+  'playwright-gha': ['test-failed', '/app/tests/notes.spec.js:5'],
   nothing: null,
   'npm-404': ['unknown-package', 'package.json'],
   'npm-ci': ['lockfile', 'package.json'],
@@ -59,9 +65,14 @@ describe('reading the log of a failure', () => {
     if (found) expect(found.title && found.fix && found.excerpt.length).toBeTruthy();
   });
 
-  it('names the test, not what the program printed while it ran', () => {
-    const found = diagnose(readFileSync(join(FOLDER, 'trap-tests.txt'), 'utf8'));
-    expect(found?.title).toBe('The test "tax › adds 20 percent" fails.');
+  it.each([
+    ['trap-tests', 'The test "tax › adds 20 percent" fails.'],
+    ['playwright', 'The test "shares a note with a teammate" fails: expect(locator).toHaveText(expected) failed (expected "Shared", received "Notes").'],
+    ['mocha', 'The test "cart › adds tax" fails: 1.1 == 1.2.'],
+    ['node-test', 'The test "adds tax" fails: 1.1 == 1.2.'],
+    ['node-tap', 'The test "adds tax" fails: 1.1 == 1.2.'],
+  ])('names the test, not what the program printed while it ran: %s', (name, title) => {
+    expect(diagnose(readFileSync(join(FOLDER, `${name}.txt`), 'utf8'))?.title).toBe(title);
   });
 
   it('stays fast on a huge minified log', () => {
