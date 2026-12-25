@@ -76,6 +76,7 @@ export interface RepoSummary {
 	id: number;
 	name: string;
 	full_name: string;
+	private: boolean;
 	description: string | null;
 	html_url: string;
 	language: string | null;
@@ -85,6 +86,8 @@ export interface RepoSummary {
 		login: string;
 		avatar_url: string;
 	};
+	/** Belongs to a team owner, who shares it with this user. */
+	shared?: boolean;
 }
 
 export interface RepoDetails {
@@ -99,11 +102,40 @@ export interface RepoDetails {
 	language: string | null;
 	stars: number;
 	forks: number;
+	/** Without pull requests, unless `open_pulls` is null: then GitHub's count of both. */
 	open_issues: number;
+	open_pulls: number | null;
 	owner: {
 		login: string;
 	};
-	isOwner: boolean;
+	canSeeAccess: boolean;
+}
+
+/** Everything the GitHub page shows about one repository. */
+export interface RepoOverview {
+	details: RepoDetails;
+	/** Commits to the default branch per day (UTC) in the last 16 weeks. `more`: the first ones are left out. */
+	activity: { days: { date: string; count: number }[]; total: number; more: boolean };
+	commits: { sha: string; message: string; author: string; date: string; url: string }[];
+	contributors: { login: string; avatar_url: string; contributions: number; html_url: string }[];
+	languages: { name: string; bytes: number }[];
+	deployments: { id: number; environment: string; state?: string; created_at: string; creator?: string; creator_avatar?: string; url: string }[];
+	/** Parts GitHub did not hand out, with the reason. */
+	refused: Partial<Record<'commits' | 'contributors' | 'languages' | 'deployments' | 'pulls', string>>;
+}
+
+export interface RepoCollaborator {
+	login: string;
+	avatar_url: string;
+	html_url: string;
+	role: string;
+}
+
+export interface GithubStatus {
+	connected: boolean;
+	login?: string;
+	/** Only for connections through a GitHub App: whether it is installed anywhere, and where to choose repositories. */
+	app?: { installed: boolean; url: string | null };
 }
 
 export interface CreateConnectionBody {

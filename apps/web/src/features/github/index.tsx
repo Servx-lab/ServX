@@ -5,7 +5,7 @@ const GitHub = () => {
   return (
     <PageLayout
       title="GitHub"
-      subtitle="Connect your repositories for automated scanning and insights."
+      subtitle="See the activity, deployments and people of your repositories."
       fullWidth
       noPadding
     >

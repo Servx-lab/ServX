@@ -1,10 +1,11 @@
 import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
 import { supabase } from '@/lib/supabase';
 import { useNavigate } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
 import { AuthContextValue, AuthUser } from './types';
 import { syncUser } from './api';
 import { useLocalCache } from '@/hooks/useLocalCache';
-import { getRepos, getGitHubStatus, saveGitHubInstallationToken, disconnectGitHub as apiDisconnectGitHub } from '@/features/github/api';
+import { disconnectGitHub as apiDisconnectGitHub } from '@/features/github/api';
 import { getConnections } from '@/features/hosting/api';
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
@@ -13,54 +14,30 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     const [user, setUser] = useState<AuthUser | null>(null);
     const [loading, setLoading] = useState(true);
     const [isGitHubLinked, setIsGitHubLinked] = useState(false);
-    const [githubTokenValid, setGithubTokenValid] = useState<boolean | null>(null);
+    const [isGitHubReady, setIsGitHubReady] = useState(false);
     const [isDevicePendingApproval, setIsDevicePendingApproval] = useState<boolean>(false);
     const [isDeviceSetupRequired, setIsDeviceSetupRequired] = useState<boolean>(false);
     const [isDeviceDenied, setIsDeviceDenied] = useState<boolean>(false);
     const navigate = useNavigate();
-    const lastSyncedUid = React.useRef<string | null>(null);
-    const isRefreshingRef = React.useRef(false);
+    /** What the server already knows: the user, and the GitHub token their sign-in brought. */
+    const synced = React.useRef<{ uid: string; token?: string } | null>(null);
+    const queryClient = useQueryClient();
     const { updateCache, clearCache } = useLocalCache();
 
-    const checkGitHubTokenHealth = useCallback(async (): Promise<boolean> => {
-        try {
-            const status = await getGitHubStatus();
-            if (status.connected && !status.expired) {
-                setGithubTokenValid(true);
-                return true;
-            }
-            setGithubTokenValid(false);
-            return false;
-        } catch {
-            // No answer is not "not connected": let the repository request report what is wrong
-            setGithubTokenValid(true);
-            return false;
-        }
-    }, []);
-
-    const prefetchUserData = useCallback(async (skipGitHub: boolean) => {
+    const prefetchUserData = useCallback(async () => {
         await new Promise(resolve => setTimeout(resolve, 300));
-        try {
-            const [connections, githubRepos] = await Promise.all([
-                getConnections().catch(() => []),
-                skipGitHub ? null : getRepos().catch(() => []),
-            ]);
-            updateCache({ connections, ...(githubRepos && { githubRepos }) });
-        } catch (err) {
-            console.error('[Auth] Failed to prefetch user data:', err);
-        }
+        updateCache({ connections: await getConnections().catch(() => []) });
     }, [updateCache]);
 
     useEffect(() => {
         let mounted = true;
 
         const handlePostLoginTasks = async (session: any, mappedUser: AuthUser) => {
-            if (lastSyncedUid.current === session.user.id && !session.provider_token) return;
-            
-            if (!session.provider_token) {
-                lastSyncedUid.current = session.user.id;
-            }
-            
+            // The session keeps its token for up to an hour and returns with every event: once is enough
+            const token: string | undefined = session.provider_token || undefined;
+            if (synced.current?.uid === session.user.id && (!token || token === synced.current.token)) return;
+            synced.current = { uid: session.user.id, token: token ?? synced.current?.token };
+
             try {
                 const syncPayload: any = {
                     name: mappedUser.displayName || 'User',
@@ -68,10 +45,9 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
                 };
 
                 // If we have a provider token (from a fresh OAuth login/link), send it to the backend
-                if (session.provider_token) {
-                    syncPayload.githubAccessToken = session.provider_token;
+                if (token) {
+                    syncPayload.githubAccessToken = token;
                     syncPayload.githubRefreshToken = session.provider_refresh_token;
-                    syncPayload.githubId = session.user.user_metadata.provider_id;
                 }
 
                 let deviceStatus: string | undefined;
@@ -87,22 +63,13 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
                 // Every other request is refused until this device is approved
                 if (deviceStatus) return;
 
-                lastSyncedUid.current = session.user.id;
-                
-                const identities = session.user.identities || [];
-                const hasGitHub = identities.some((id: any) => id.provider === 'github');
-                
-                let tokenIsGood = false;
-                if (hasGitHub) {
-                    tokenIsGood = await checkGitHubTokenHealth();
-                } else {
-                    setGithubTokenValid(false);
-                }
-                prefetchUserData(!tokenIsGood);
+                setIsGitHubReady(true);
+                if (token) void queryClient.invalidateQueries({ queryKey: ['github'] });
+                void prefetchUserData();
             } catch (err: any) {
                 // Let the next session event try again, and let each page show its own error meanwhile
-                lastSyncedUid.current = null;
-                setGithubTokenValid((known) => known ?? true);
+                synced.current = null;
+                setIsGitHubReady(true);
                 // If the backend isn't running (e.g. frontend-only dev mode), 
                 // silently ignore ERR_NETWORK to prevent console spam.
                 if (err.code !== 'ERR_NETWORK') {
@@ -189,9 +156,11 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
             } else {
                 setUser(null);
                 setIsGitHubLinked(false);
-                setGithubTokenValid(null);
-                lastSyncedUid.current = null;
+                setIsGitHubReady(false);
+                synced.current = null;
                 clearCache();
+                // The next user of this tab must not see what this one loaded
+                queryClient.clear();
             }
             
             setLoading(false);
@@ -201,11 +170,10 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
             mounted = false;
             subscription.unsubscribe();
         };
-    }, [clearCache, checkGitHubTokenHealth, prefetchUserData]);
+    }, [clearCache, prefetchUserData, queryClient]);
 
     const signInWithGitHub = async () => {
         try {
-            isRefreshingRef.current = true;
             const { error } = await supabase.auth.signInWithOAuth({
                 provider: 'github',
                 options: {
@@ -215,7 +183,6 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
             });
             if (error) throw error;
         } catch (error) {
-            isRefreshingRef.current = false;
             console.error('GitHub Login Error:', error);
             throw error;
         }
@@ -238,17 +205,16 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
     const linkGitHub = async () => {
         try {
-            isRefreshingRef.current = true;
-            const { error } = await supabase.auth.signInWithOAuth({
-                provider: 'github',
-                options: {
-                    redirectTo: `${window.location.origin}/onboarding`,
-                    scopes: 'repo'
-                }
-            });
+            const credentials = {
+                provider: 'github' as const,
+                options: { redirectTo: `${window.location.origin}/onboarding`, scopes: 'repo' }
+            };
+            // Signing in with a GitHub account that has another email address would open a second ServX account
+            let { error } = await supabase.auth.linkIdentity(credentials);
+            // Supabase only links when "manual linking" is switched on for the project
+            if (error?.code === 'manual_linking_disabled') ({ error } = await supabase.auth.signInWithOAuth(credentials));
             if (error) throw error;
         } catch (error) {
-            isRefreshingRef.current = false;
             console.error('Link GitHub Error:', error);
             throw error;
         }
@@ -256,17 +222,15 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
     const refreshGitHubConnection = async () => {
         try {
-            isRefreshingRef.current = true;
             const { error } = await supabase.auth.signInWithOAuth({
                 provider: 'github',
                 options: {
-                    redirectTo: `${window.location.origin}/github?success=reconnected`,
+                    redirectTo: `${window.location.origin}/github`,
                     scopes: 'repo'
                 }
             });
             if (error) throw error;
         } catch (error) {
-            isRefreshingRef.current = false;
             console.error('[Auth] Failed to refresh GitHub connection:', error);
             throw error;
         }
@@ -275,9 +239,10 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     const disconnectGitHub = async () => {
         try {
             await apiDisconnectGitHub();
-            setIsGitHubLinked(false);
-            setGithubTokenValid(false);
-            clearCache();
+            updateCache({ githubRepos: [] });
+            // A new session comes without the GitHub token of the sign-in, which would connect it again
+            await supabase.auth.refreshSession().catch(() => undefined);
+            await queryClient.resetQueries({ queryKey: ['github'] });
         } catch (err) {
             console.error('[Auth] Failed to disconnect GitHub:', err);
             throw err;
@@ -294,7 +259,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
             user, 
             loading, 
             isGitHubLinked,
-            githubTokenValid,
+            isGitHubReady,
             signInWithGitHub, 
             signInWithGoogle,
             linkGitHub,

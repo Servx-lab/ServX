@@ -9,7 +9,7 @@ export interface CachedData {
 
 const CACHE_KEY = 'servx_cached_data';
 
-function readCache(): CachedData | null {
+export function readCache(): CachedData | null {
   try {
     return JSON.parse(localStorage.getItem(CACHE_KEY) ?? 'null');
   } catch {

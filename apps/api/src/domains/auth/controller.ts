@@ -1,5 +1,4 @@
 import axios from 'axios';
-import { encrypt, encryptWithIv } from '@servx/crypto';
 import { supabaseAdmin } from '../../utils/supabaseAdmin';
 import { 
   logNewUserToSheetService, 
@@ -9,6 +8,7 @@ import { prefetchHostingStatuses } from '../connections/service';
 import { cacheDelPattern, getRedisClient } from '../../core/services/redisCache';
 import { isIP } from 'node:net';
 import { userGhCachePattern } from '../github/controller';
+import { removeGithubToken, saveGithubToken } from '../github/token';
 import { getDeviceFingerprint, isDeviceApprovalPaused } from '../../core/services/deviceTrust';
 
 function isMissingNetHttpPostError(error: unknown): boolean {
@@ -64,16 +64,12 @@ export async function syncUser(req: any, res: any, next: any): Promise<void> {
       name, 
       avatarUrl, 
       githubAccessToken, 
-      githubRefreshToken,
-      githubTokenExpiry,
-      githubId 
+      githubRefreshToken
     } = req.body as {
       name?: string;
       avatarUrl?: string;
       githubAccessToken?: string;
       githubRefreshToken?: string;
-      githubTokenExpiry?: number | string | Date;
-      githubId?: string;
     };
 
     // ─── Zero-Trust Device Authorization Check ───
@@ -166,28 +162,13 @@ export async function syncUser(req: any, res: any, next: any): Promise<void> {
 
     // 2. Sync GitHub Vault if tokens are provided
     if (githubAccessToken) {
-        const { iv, content: encryptedAccess } = encrypt(githubAccessToken);
-
-        const { error: vaultError } = await supabaseAdmin
-            .from('github_vault')
-            .upsert({
-                user_id: id,
-                github_id: githubId,
-                encrypted_access_token: encryptedAccess,
-                encrypted_refresh_token: githubRefreshToken ? encryptWithIv(githubRefreshToken, iv).content : null,
-                iv,
-                token_expiry: githubTokenExpiry ? new Date(githubTokenExpiry) : undefined,
-            });
-
-        if (vaultError && !isMissingNetHttpPostError(vaultError)) {
-          throw vaultError;
-        }
-
-        if (vaultError && isMissingNetHttpPostError(vaultError)) {
+        try {
+          if (await saveGithubToken(id, githubAccessToken, githubRefreshToken)) await cacheDelPattern(userGhCachePattern(id));
+        } catch (vaultError) {
+          if (!isMissingNetHttpPostError(vaultError)) throw vaultError;
           vaultDegradedByMissingNet = true;
           console.warn('[Auth] github_vault upsert skipped due to missing net.http_post extension.');
         }
-        await cacheDelPattern(userGhCachePattern(id));
     }
 
     const degradedByMissingNet = profileDegradedByMissingNet || vaultDegradedByMissingNet;
@@ -213,12 +194,7 @@ export async function syncUser(req: any, res: any, next: any): Promise<void> {
 export async function disconnectGitHub(req: any, res: any, next: any): Promise<void> {
   try {
     const ownerId = req.user.id;
-    const { error } = await supabaseAdmin
-        .from('github_vault')
-        .delete()
-        .eq('user_id', ownerId);
-
-    if (error) throw error;
+    await removeGithubToken(ownerId);
     await cacheDelPattern(userGhCachePattern(ownerId));
 
     res.json({ message: 'GitHub connection removed successfully' });

@@ -1,5 +1,5 @@
 import { Router, type Request, type Response, type NextFunction } from 'express';
-import { getGithubToken } from '../../domains/github/service';
+import { getGithubToken } from '../../domains/github/token';
 import { getUserInstallationToken } from '../../services/githubInstallationTokenStore';
 
 const router = Router();

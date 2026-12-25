@@ -1,279 +1,176 @@
-import axios from 'axios';
-import { Octokit } from '@octokit/rest';
+import type { GithubStatus, RepoCollaborator, RepoOverview, RepoSummary } from '@servx/types';
 
-import { AuthError, NotFoundError, ValidationError } from '@servx/errors';
+import { LIMITED, lastPage, list, request, toGithubError } from './client';
+import { appName } from './token';
 
-import type { RepoDetails, RepoSummary } from '@servx/types';
-import { supabaseAdmin } from '../../utils/supabaseAdmin';
+const DAY = 24 * 60 * 60 * 1000;
+/** The page draws this many days, today included. */
+const ACTIVITY_DAYS = 16 * 7;
 
-import { cacheDelPattern } from '../../core/services/redisCache';
-import { encrypt, encryptWithIv, decrypt } from '@servx/crypto';
-
-export async function getGithubToken(uid: string): Promise<{ accessToken: string; refreshToken?: string; expiry?: Date }> {
-  const { data: vaultData, error } = await supabaseAdmin
-    .from('github_vault')
-    .select('*')
-    .eq('user_id', uid)
-    .single();
-
-  if (error || !vaultData) {
-    throw new AuthError('GitHub account not connected or record not found.');
-  }
-
-  if (!vaultData.encrypted_access_token) {
-    throw new AuthError('GitHub account not connected.');
-  }
-
-  try {
-      let accessToken = vaultData.encrypted_access_token;
-      let refreshToken = vaultData.encrypted_refresh_token || undefined;
-
-      // Hybrid Decryption: Use IV if present
-      if (vaultData.iv && vaultData.iv !== '') {
-        accessToken = decrypt({ iv: vaultData.iv, content: vaultData.encrypted_access_token });
-        if (vaultData.encrypted_refresh_token) {
-          refreshToken = decrypt({ iv: vaultData.iv, content: vaultData.encrypted_refresh_token });
-        }
-      } else if (accessToken !== 'managed-by-app') {
-        // Rows written before tokens were encrypted: encrypt them the first time they are read
-        const { iv, content } = encrypt(accessToken);
-        const { error: healError } = await supabaseAdmin
-          .from('github_vault')
-          .update({
-            encrypted_access_token: content,
-            encrypted_refresh_token: refreshToken ? encryptWithIv(refreshToken, iv).content : null,
-            iv,
-          })
-          .eq('user_id', uid)
-          .eq('encrypted_access_token', accessToken);
-        if (healError) console.error('[GitHub] Could not encrypt stored token:', healError.message);
-      }
-
-      return {
-        accessToken,
-        refreshToken,
-        expiry: vaultData.token_expiry ? new Date(vaultData.token_expiry) : undefined,
-      };
-  } catch (err) {
-      console.error('[GitHub] Decryption failed:', (err as Error).message);
-      throw new AuthError('Failed to access GitHub credentials.');
-  }
-}
-
-export async function clearInvalidToken(uid: string): Promise<void> {
-  await supabaseAdmin
-    .from('github_vault')
-    .delete()
-    .eq('user_id', uid);
-}
-
-export async function refreshGithubToken(uid: string, refreshToken: string): Promise<string> {
-  const GITHUB_CLIENT_ID = process.env.GITHUB_CLIENT_ID;
-  const GITHUB_CLIENT_SECRET = process.env.GITHUB_CLIENT_SECRET;
-
-  if (!GITHUB_CLIENT_ID || !GITHUB_CLIENT_SECRET) {
-    throw new Error('GitHub Client credentials not configured on server.');
-  }
-
-  try {
-    console.log(`[GitHub Auth] Attempting token refresh for user ${uid}...`);
-    const response = await axios.post(
-      'https://github.com/login/oauth/access_token',
-      {
-        client_id: GITHUB_CLIENT_ID,
-        client_secret: GITHUB_CLIENT_SECRET,
-        grant_type: 'refresh_token',
-        refresh_token: refreshToken,
-      },
-      {
-        headers: { Accept: 'application/json' },
-      }
-    );
-
-    const { access_token, refresh_token, expires_in } = response.data;
-
-    if (!access_token) {
-      const errorMsg = response.data.error_description || response.data.error || 'Unknown refresh error';
-      console.error(`[GitHub Auth] Refresh failed for ${uid}: ${errorMsg}`);
-      throw new AuthError(`GitHub refresh failed: ${errorMsg}`);
-    }
-
-    const expiryDate = expires_in ? new Date(Date.now() + expires_in * 1000) : undefined;
-
-    // Encrypting new tokens before storage
-    const { iv, content: encryptedAccess } = encrypt(access_token);
-    
-    const updatePayload: any = {
-      encrypted_access_token: encryptedAccess,
-      iv: iv,
-      token_expiry: expiryDate,
-    };
-    if (refresh_token) {
-      updatePayload.encrypted_refresh_token = encryptWithIv(refresh_token, iv).content;
-    }
-
-    const { error: vaultError } = await supabaseAdmin
-      .from('github_vault')
-      .update(updatePayload)
-      .eq('user_id', uid);
-
-    if (vaultError) throw vaultError;
-
-    console.log(`[GitHub Auth] Token refreshed successfully for user ${uid}.`);
-    await cacheDelPattern(`gh:*:${uid}*`);
-    return access_token;
-  } catch (error: any) {
-    if (error.response?.data?.error === 'bad_refresh_token') {
-      console.warn(`[GitHub Auth] Refresh token revoked for user ${uid}. Clearing and prompting reconnect.`);
-      await clearInvalidToken(uid);
-    }
-    throw error;
-  }
-}
+/** Tokens of a GitHub App reach private repositories only where the app is installed. */
+const isAppToken = (token: string) => token.startsWith('ghu_');
+const getInstallations = async (token: string) => (await list(token, '/user/installations', { key: 'installations' })).rows;
 
 export async function fetchRepos(token: string): Promise<RepoSummary[]> {
-  const response = await axios.get('https://api.github.com/user/repos', {
-    headers: {
-      Authorization: `Bearer ${token}`,
-      Accept: 'application/vnd.github.v3+json',
-    },
-    params: {
-      sort: 'updated',
-      per_page: 100,
-    },
-  });
-
-  return response.data.map((repo: any) => ({
-    id: repo.id,
-    name: repo.name,
-    full_name: repo.full_name,
-    description: repo.description,
-    html_url: repo.html_url,
-    language: repo.language,
-    stargazers_count: repo.stargazers_count,
-    updated_at: repo.updated_at,
-    owner: {
-      login: repo.owner.login,
-      avatar_url: repo.owner.avatar_url,
-    },
-  }));
-}
-
-export async function fetchRepoDetails(token: string, owner: string, repo: string): Promise<any> {
-  const repoFullName = `${owner}/${repo}`;
-  const headers = { Authorization: `Bearer ${token}` };
-
-  const results = await Promise.allSettled([
-    axios.get('https://api.github.com/user', { headers }),
-    axios.get(`https://api.github.com/repos/${repoFullName}`, { headers }),
-    axios.get(`https://api.github.com/repos/${repoFullName}/commits?per_page=30`, { headers }),
-    axios.get(`https://api.github.com/repos/${repoFullName}/contributors?per_page=10`, { headers }),
-    axios.get(`https://api.github.com/repos/${repoFullName}/languages`, { headers }),
-    axios.get(`https://api.github.com/repos/${repoFullName}/deployments?per_page=5`, { headers }),
+  const installed = async () => {
+    const installations = await getInstallations(token);
+    const lists = await Promise.all(
+      installations.map((i) => list(token, `/user/installations/${i.id}/repositories`, { key: 'repositories' }).catch(() => ({ rows: [] })))
+    );
+    return lists.flatMap((l) => l.rows);
+  };
+  const [own, app] = await Promise.all([
+    list(token, '/user/repos', { params: { sort: 'updated' } }),
+    isAppToken(token) ? installed().catch(() => []) : [],
   ]);
 
-  // Check for 401 errors so they trigger token refresh
-  for (const result of results) {
-    if (result.status === 'rejected') {
-      const err = result.reason;
-      if (err?.response?.status === 401 || err?.status === 401) {
-        throw err;
-      }
+  const repos = new Map([...app, ...own.rows].map((repo) => [repo.id, repo]));
+  return [...repos.values()]
+    .sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at))
+    .map((repo) => ({
+      id: repo.id,
+      name: repo.name,
+      full_name: repo.full_name,
+      private: repo.private,
+      description: repo.description,
+      html_url: repo.html_url,
+      language: repo.language,
+      stargazers_count: repo.stargazers_count,
+      updated_at: repo.updated_at,
+      owner: { login: repo.owner.login, avatar_url: repo.owner.avatar_url },
+    }));
+}
+
+/** Who is connected, and where they choose what the ServX app may read. */
+export async function fetchStatus(token: string): Promise<GithubStatus> {
+  const [user, installations] = await Promise.all([request(token, '/user'), isAppToken(token) ? getInstallations(token).catch(() => []) : null]);
+  const status: GithubStatus = { connected: true, login: user.data.login };
+  if (!installations) return status;
+
+  // GitHub makes an app's address from its name
+  const slug =
+    installations[0]?.app_slug ??
+    (await appName(token).catch(() => undefined))?.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  return { ...status, app: { installed: installations.length > 0, url: slug ? `https://github.com/apps/${slug}/installations/new` : null } };
+}
+
+const commitDate = (c: any): string => c.commit.committer?.date ?? c.commit.author?.date;
+
+async function fetchCommits(token: string, path: string) {
+  try {
+    const since = new Date(Math.floor(Date.now() / DAY) * DAY - (ACTIVITY_DAYS - 1) * DAY).toISOString();
+    const { rows, more } = await list(token, `${path}/commits`, { params: { since } });
+    const days = new Map<string, number>();
+    for (const c of rows) {
+      const day = commitDate(c).slice(0, 10);
+      days.set(day, (days.get(day) ?? 0) + 1);
     }
+    // A quiet repository still has a last commit
+    const latest = rows.length >= 5 ? rows : (await request(token, `${path}/commits`, { per_page: 5 })).data;
+    return {
+      activity: { days: [...days].map(([date, count]) => ({ date, count })), total: rows.length, more },
+      commits: latest.slice(0, 5).map((c: any) => ({
+        sha: c.sha,
+        message: c.commit.message.split('\n')[0],
+        author: c.author?.login ?? c.commit.author?.name ?? 'unknown',
+        date: commitDate(c),
+        url: c.html_url,
+      })),
+    };
+  } catch (err: any) {
+    // 409: the repository is still empty
+    if (err?.response?.status === 409) return { activity: { days: [], total: 0, more: false }, commits: [] };
+    throw err;
   }
+}
 
-  const [
-    currentUserResult,
-    repoResult,
-    commitsResult,
-    contributorsResult,
-    languagesResult,
-    deploymentsResult
-  ] = results;
+async function fetchDeployments(token: string, path: string, htmlUrl: string) {
+  const { data } = await request(token, `${path}/deployments`, { per_page: 5 });
+  // A deployment carries no result of its own: GitHub keeps that in its list of statuses, newest first
+  return Promise.all(
+    data.map(async (d: any) => {
+      const latest = await request(token, `${path}/deployments/${d.id}/statuses`, { per_page: 1 }).then((res) => res.data[0], () => undefined);
+      return {
+        id: d.id,
+        environment: d.environment,
+        state: latest?.state,
+        created_at: d.created_at,
+        creator: d.creator?.login,
+        creator_avatar: d.creator?.avatar_url,
+        url: latest?.environment_url || latest?.log_url || `${htmlUrl}/deployments`,
+      };
+    })
+  );
+}
 
-  const currentUserResponse = currentUserResult.status === 'fulfilled' ? currentUserResult.value : null;
-  const repoResponse = repoResult.status === 'fulfilled' ? repoResult.value : null;
+const repoPath = (owner: string, repo: string) => `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`;
 
-  if (!repoResponse) {
-    throw new NotFoundError('Repository not found or access denied');
-  }
+export async function fetchRepoDetails(token: string, owner: string, repo: string): Promise<RepoOverview> {
+  const path = repoPath(owner, repo);
+  const { data: r } = await request(token, path);
 
-  const currentUserLogin = currentUserResponse?.data?.login || null;
-  const repoOwnerLogin = repoResponse.data?.owner?.login || owner;
-  const isOwner = !!currentUserLogin && currentUserLogin.toLowerCase() === repoOwnerLogin.toLowerCase();
-
-  const details: RepoDetails = {
-    id: repoResponse.data.id,
-    name: repoResponse.data.name,
-    full_name: repoResponse.data.full_name,
-    private: repoResponse.data.private,
-    html_url: repoResponse.data.html_url,
-    description: repoResponse.data.description,
-    created_at: repoResponse.data.created_at,
-    updated_at: repoResponse.data.updated_at,
-    language: repoResponse.data.language,
-    stars: repoResponse.data.stargazers_count,
-    forks: repoResponse.data.forks_count,
-    open_issues: repoResponse.data.open_issues_count,
-    owner: repoResponse.data.owner ? { login: repoResponse.data.owner.login } : { login: owner },
-    isOwner,
+  /** A part GitHub keeps back is named with the reason; the rest of the page still shows. */
+  const refused: RepoOverview['refused'] = {};
+  const part = async <T>(name: keyof typeof refused, read: Promise<T>, none: T): Promise<T> => {
+    try {
+      return await read;
+    } catch (err: any) {
+      const reason = toGithubError(err) as Error & { code?: string };
+      if (err?.response?.status === 401 || reason.code === LIMITED) throw err;
+      refused[name] = reason.message;
+      return none;
+    }
   };
 
-  const commits = commitsResult.status === 'fulfilled' 
-    ? commitsResult.value.data.map((c: any) => ({
-        sha: c.sha,
-        message: c.commit.message,
-        author: c.commit.author.name,
-        date: c.commit.author.date,
-        url: c.html_url
-      }))
-    : [];
+  const [{ activity, commits }, contributors, languages, deployments, pulls] = await Promise.all([
+    part('commits', fetchCommits(token, path), { activity: { days: [], total: 0, more: false }, commits: [] }),
+    part(
+      'contributors',
+      request(token, `${path}/contributors`, { per_page: 10 }).then(({ data }) =>
+        // An empty repository answers with nothing at all
+        (Array.isArray(data) ? data : []).map((c: any) => ({ login: c.login, avatar_url: c.avatar_url, contributions: c.contributions, html_url: c.html_url }))
+      ),
+      []
+    ),
+    part('languages', request(token, `${path}/languages`).then(({ data }) => Object.entries(data).map(([name, bytes]) => ({ name, bytes: bytes as number }))), []),
+    part('deployments', fetchDeployments(token, path, r.html_url), []),
+    part(
+      'pulls',
+      request(token, `${path}/pulls`, { state: 'open', per_page: 1 }).then((res) => (res.data.length ? lastPage(res.headers?.link) : 0) as number | null),
+      null
+    ),
+  ]);
 
-  const contributors = contributorsResult.status === 'fulfilled'
-    ? contributorsResult.value.data.map((c: any) => ({
-        login: c.login,
-        avatar_url: c.avatar_url,
-        contributions: c.contributions,
-        html_url: c.html_url
-      }))
-    : [];
-
-  const languages = languagesResult.status === 'fulfilled'
-    ? Object.entries(languagesResult.value.data).map(([name, bytes]) => ({
-        name,
-        bytes: bytes as number
-      }))
-    : [];
-
-  // A deployment carries no result of its own: GitHub keeps that in its list of statuses, newest first
-  const deployments = deploymentsResult.status === 'fulfilled'
-    ? await Promise.all(deploymentsResult.value.data.map(async (d: any) => {
-        const latest = await axios
-          .get(`${d.url}/statuses?per_page=1`, { headers })
-          .then((res) => res.data[0], () => undefined);
-        return {
-          id: d.id,
-          environment: d.environment,
-          state: latest?.state,
-          created_at: d.created_at,
-          creator: d.creator?.login,
-          creator_avatar: d.creator?.avatar_url,
-          url: latest?.environment_url || latest?.log_url || `${repoResponse.data.html_url}/deployments`,
-        };
-      }))
-    : [];
-
-  return { 
-    details, 
-    commits, 
-    contributors, 
-    languages, 
-    deployments 
+  return {
+    details: {
+      id: r.id,
+      name: r.name,
+      full_name: r.full_name,
+      private: r.private,
+      html_url: r.html_url,
+      description: r.description,
+      created_at: r.created_at,
+      updated_at: r.updated_at,
+      language: r.language,
+      stars: r.stargazers_count,
+      forks: r.forks_count,
+      // GitHub counts pull requests as issues
+      open_issues: r.open_issues_count - (pulls ?? 0),
+      open_pulls: pulls,
+      owner: { login: r.owner?.login ?? owner },
+      // GitHub shows the access list to people who can push
+      canSeeAccess: Boolean(r.permissions?.push || r.permissions?.admin),
+    },
+    activity,
+    commits,
+    contributors,
+    languages,
+    deployments,
+    refused,
   };
 }
 
-export async function fetchCollaborators(token: string, owner: string, repo: string) {
-  const octokit = new Octokit({ auth: token });
-  const people = await octokit.paginate(octokit.rest.repos.listCollaborators, { owner, repo, per_page: 100 });
-  return people.map((p) => ({ login: p.login, avatar_url: p.avatar_url, html_url: p.html_url, role: p.role_name }));
+export async function fetchCollaborators(token: string, owner: string, repo: string): Promise<RepoCollaborator[]> {
+  const { rows } = await list(token, `${repoPath(owner, repo)}/collaborators`);
+  return rows.map((p) => ({ login: p.login, avatar_url: p.avatar_url, html_url: p.html_url, role: p.role_name }));
 }
