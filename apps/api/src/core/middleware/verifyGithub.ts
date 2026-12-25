@@ -1,5 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
 import crypto from 'crypto';
+import { webhookSecret } from '../../domains/automedic/githubApp';
 
 /**
  * Middleware to verify GitHub Webhook signatures using HMAC-SHA256.
@@ -8,10 +9,10 @@ import crypto from 'crypto';
  */
 export function verifyGitHubSignature(req: Request, res: Response, next: NextFunction) {
   const signature = req.headers['x-hub-signature-256'] as string;
-  const secret = process.env.GITHUB_WEBHOOK_SECRET;
+  const secret = webhookSecret();
 
   if (!secret) {
-    console.error('[Webhooks] CRITICAL: GITHUB_WEBHOOK_SECRET not configured.');
+    console.error('[Webhooks] CRITICAL: neither GITHUB_WEBHOOK_SECRET nor ENCRYPTION_KEY is configured.');
     return res.status(500).json({ error: 'Webhook secret not configured' });
   }
 

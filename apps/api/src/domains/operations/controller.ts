@@ -52,45 +52,6 @@ export function downloadBackup(req: Request, res: Response, next: NextFunction):
 }
 
 /**
- * Fetches the most recent incident logged by the Auto-Medic middleware.
- * PHASE 3: Real-time incident retrieval.
- */
-export async function getLatestIncident(
-  req: any,
-  res: Response,
-  next: NextFunction
-): Promise<void> {
-  try {
-    const deploymentId = req.query.deploymentId as string | undefined;
-    
-    let query = supabaseAdmin
-      .from('incidents')
-      .select('*')
-      .eq('user_id', req.user.uid)
-      // Only the user's failed deployments: ServX's own API errors are logged for us, not shown to them
-      .eq('method', 'DEPLOY')
-      .order('timestamp', { ascending: false });
-      
-    if (deploymentId) {
-      // The deployment ID in the database is DEP-${connection.id}-${dep.id}
-      // Since we don't know the connection ID here cleanly, we can use ilike
-      query = query.ilike('id', `%${deploymentId}`);
-    }
-    
-    const { data, error } = await query.limit(1).single();
-
-    // PGRST116 is the code for "JSON object requested, but no rows returned"
-    if (error && error.code !== 'PGRST116') {
-       throw error;
-    }
-
-    res.json({ incident: data || null });
-  } catch (err) {
-    next(err);
-  }
-}
-
-/**
  * SSE endpoint to establish a live audit logging stream.
  */
 export async function getAuditStream(

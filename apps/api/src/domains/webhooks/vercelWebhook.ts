@@ -1,5 +1,6 @@
 import type { Request, Response, NextFunction } from 'express';
-import { syncDeploymentIncidents } from '../connections/service';
+import { getHostingProviderStatus } from '../connections/service';
+import { syncDeployments } from '../automedic/hostingWatch';
 import { findSigningConnection, isSignedByVercel } from './providerWebhooks';
 
 /**
@@ -41,27 +42,15 @@ export async function handleVercelDeployWebhook(
       return;
     }
 
-    // Build the deployment failure record
-    const failedDeployment = {
-      id: deployId,
-      name: projectName,
-      state: 'ERROR',
-      created: payload.createdAt || Date.now(),
-      commit: null,
-    };
-
-    // Stores it and tells the owner
-    await syncDeploymentIncidents(
-      matchedConnection.user_id,
-      matchedConnection.id,
-      'vercel',
-      [failedDeployment]
-    );
-
-    console.log(`[Webhook:Vercel] Processed deploy failure for ${projectName} (connection: ${matchedConnection.id})`);
+    // The provider waits for an answer, not for the log to be read
     res.status(200).json({ received: true, processed: true });
+    await getHostingProviderStatus(matchedConnection.user_id, 'vercel', true, matchedConnection.id);
+    // Should the account be unreadable right now, the failure is still known
+    await syncDeployments(matchedConnection.user_id, matchedConnection.id, 'vercel', [
+      { id: deployId, serviceId: projectData?.id, name: projectName, state: 'ERROR', created: payload.createdAt || Date.now() },
+    ]);
   } catch (err: any) {
     console.error('[Webhook:Vercel] Error processing webhook:', err.message);
-    res.status(200).json({ received: true, error: err.message });
+    if (!res.headersSent) res.status(200).json({ received: true, error: err.message });
   }
 }

@@ -1,0 +1,23 @@
+
+<--- Last few GCs --->
+
+[11170:0x2a8a9000]       47 ms: Mark-Compact 33.9 (50.6) -> 26.3 (59.3) MB, pooled: 0 MB, 3.05 / 0.00 ms  (average mu = 0.723, current mu = 0.478) allocation failure; scavenge might not succeed
+[11170:0x2a8a9000]       52 ms: Mark-Compact 33.9 (66.9) -> 33.9 (66.6) MB, pooled: 0 MB, 4.23 / 0.00 ms  (average mu = 0.559, current mu = 0.230) allocation failure; scavenge might not succeed
+
+
+<--- JS stacktrace --->
+
+FATAL ERROR: Reached heap limit Allocation failed - JavaScript heap out of memory
+----- Native stack trace -----
+
+ 1: 0x57ddaac node::OOMErrorHandler(char const*, v8::OOMDetails const&) [node]
+ 2: 0x5a0d908 v8::internal::V8::FatalProcessOutOfMemory(v8::internal::Isolate*, char const*, v8::OOMDetails const&) [node]
+ 3: 0x5b90175  [node]
+ 4: 0x4351563 v8::internal::Heap::CollectGarbage(v8::internal::AllocationSpace, v8::internal::GarbageCollectionReason, v8::GCCallbackFlags) [node]
+ 5: 0x4063e87 v8::internal::HeapAllocator::AllocateRawWithRetryOrFailSlowPath(int, v8::internal::AllocationType, v8::internal::AllocationOrigin, v8::internal::AllocationAlignment) [node]
+ 6: 0x4260cf2 v8::internal::FactoryBase<v8::internal::Factory>::NewFixedDoubleArray(int, v8::internal::AllocationType) [node]
+ 7: 0x4ac6237  [node]
+ 8: 0x4ac60a0  [node]
+ 9: 0x403223e v8::internal::JSObject::TransitionElementsKind(v8::internal::Handle<v8::internal::JSObject>, v8::internal::ElementsKind) [node]
+10: 0x49ce691 v8::internal::Builtin_ArrayPrototypeFill(int, unsigned long*, v8::internal::Isolate*) [node]
+11: 0x4d555b6  [node]

@@ -1,0 +1,6 @@
+Traceback (most recent call last):
+  File "/app/c.py", line 2, in <module>
+    url = os.environ["DATABASE_URL"]
+          ~~~~~~~~~~^^^^^^^^^^^^^^^^
+  File "<frozen os>", line 717, in __getitem__
+KeyError: 'DATABASE_URL'

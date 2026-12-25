@@ -1,0 +1,10 @@
+  console.error
+    Error: DATABASE_URL is not defined in environment
+      at x (src/db.ts:1:1)
+PASS __tests__/db.test.ts
+FAIL __tests__/tax.test.ts
+  ● tax › adds 20 percent
+
+    expect(received).toBe(expected)
+      at Object.<anonymous> (__tests__/tax.test.ts:9:21)
+Tests:       1 failed, 12 passed, 13 total

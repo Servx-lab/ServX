@@ -199,6 +199,11 @@ export interface HostingDeployment {
 	created?: number;
 	commit?: string | null;
 	branch?: string | null;
+	/** The GitHub repository ("owner/name") and commit it was made from. */
+	repo?: string | null;
+	sha?: string | null;
+	/** False for previews. */
+	production?: boolean;
 	/** Why it failed, in one line. */
 	error?: string | null;
 }

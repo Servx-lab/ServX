@@ -31,6 +31,7 @@ export const CriticalFailuresSection: React.FC<CriticalFailuresSectionProps> = (
   const { data, isLoading, isError } = useGlobalFailures();
   const [showAll, setShowAll] = useState(false);
   const failures = data?.history || [];
+  const open = failures.filter((f) => f.status !== 'RESOLVED').length;
 
   const getProviderIcon = (provider: string) => {
     const p = (provider || '').toLowerCase();
@@ -48,11 +49,11 @@ export const CriticalFailuresSection: React.FC<CriticalFailuresSectionProps> = (
   return (
     <Panel
       title="Incident Records"
-      description="Latest failed deployments across all your hosting accounts"
+      description="Latest failed deployments and pipelines"
       bodyClassName="p-0"
       actions={
-        <Status tone={failures.length > 0 ? 'redline' : 'neutral'} dot={false}>
-          <ShieldAlert className="h-3 w-3" aria-hidden /> {failures.length}
+        <Status tone={open > 0 ? 'redline' : 'neutral'} dot={false}>
+          <ShieldAlert className="h-3 w-3" aria-hidden /> {open}
         </Status>
       }
     >
@@ -86,7 +87,7 @@ export const CriticalFailuresSection: React.FC<CriticalFailuresSectionProps> = (
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                     <span className="truncate font-mono text-[12px] font-medium">{name}</span>
                     <span className="font-mono text-[11px] text-muted-foreground">{provider}</span>
-                    <Status tone={toneFor(fail.severity || 'CRITICAL')}>{fail.severity || 'CRITICAL'}</Status>
+                    {fail.status === 'RESOLVED' ? <Status tone="approved">Fixed</Status> : <Status tone={toneFor(fail.severity || 'CRITICAL')}>{fail.severity || 'CRITICAL'}</Status>}
                   </div>
                   <p className="mt-1 line-clamp-2 break-words text-[13px] text-muted-foreground">{fail.error_message}</p>
                   <p className="mt-1 flex items-center gap-1.5 font-mono text-[11px] text-muted-foreground">

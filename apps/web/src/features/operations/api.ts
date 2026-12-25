@@ -1,5 +1,5 @@
 import apiClient from '@/lib/apiClient';
-import type { Incident, MaintenanceSwitch, TaskAssessment, TaskBody, TaskResult } from './types';
+import type { MaintenanceSwitch, TaskAssessment, TaskBody, TaskResult } from './types';
 
 export async function getSwitches(): Promise<MaintenanceSwitch[]> {
   return (await apiClient.get('/repositories')).data.repositories;
@@ -16,11 +16,6 @@ export async function setMaintenance(pin: string, isMaintenance: boolean): Promi
 
 export async function removeSwitch(pin: string): Promise<void> {
   await apiClient.delete(`/repositories/${pin}`);
-}
-
-/** The most recent server-side incident. */
-export async function getLatestIncident(deploymentId?: string | null): Promise<{ incident: Incident | null }> {
-  return (await apiClient.get('/operations/incidents/latest', { params: { deploymentId: deploymentId || undefined } })).data;
 }
 
 /** What a task would do. Nothing changes. */

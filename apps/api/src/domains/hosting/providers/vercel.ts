@@ -118,6 +118,9 @@ export const vercel: HostingProvider = {
           created: time(d.created ?? d.createdAt),
           commit: firstLine(fromGit(d.meta, 'Message')),
           branch: fromGit(d.meta, 'Ref') ?? null,
+          repo: d.meta?.githubCommitRepo ? `${d.meta.githubCommitOrg}/${d.meta.githubCommitRepo}` : null,
+          sha: d.meta?.githubCommitSha ?? null,
+          production: d.target === 'production',
           error: state === 'ERROR' ? firstLine(d.errorMessage) ?? 'The deployment failed' : null,
         });
       }

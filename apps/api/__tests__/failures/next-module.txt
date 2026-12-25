@@ -1,0 +1,7 @@
+Failed to compile.
+
+./app/page.tsx
+Module not found: Can't resolve '@/lib/prices'
+
+https://nextjs.org/docs/messages/module-not-found
+> Build failed because of webpack errors

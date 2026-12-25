@@ -3,7 +3,6 @@ import requireAuth from '../../core/middleware/requireAuth';
 import { requireRole } from '../../core/middleware/isAdmin';
 import { 
   executeTask, 
-  getLatestIncident,
   getAuditStream,
   assessTask,
   downloadBackup,
@@ -28,9 +27,6 @@ router.post('/defcon', requireAuth, ownerOnly, setDefconState);
 // Granular Circuit Breakers Controls
 router.get('/circuits', requireAuth, getCircuits);
 router.post('/circuits/toggle', requireAuth, ownerOnly, toggleCircuit);
-
-// Auto-Medic Incident Routes
-router.get('/incidents/latest', requireAuth, getLatestIncident);
 
 // Live Audit SSE Stream
 router.get('/audit/stream', requireAuth, getAuditStream);

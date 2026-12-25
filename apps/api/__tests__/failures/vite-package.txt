@@ -1,0 +1,17 @@
+vite v6.4.6 building for production...
+transforming...
+✓ 2 modules transformed.
+✗ Build failed in 61ms
+error during build:
+[vite]: Rollup failed to resolve import "left-pad-of-doom" from "/app/src/main.js".
+This is most likely unintended because it can break your application at runtime.
+If you do want to externalize this module explicitly add it to
+`build.rollupOptions.external`
+    at viteLog (file:///app/node_modules/vite/dist/node/chunks/dep-Cohbwjf9.js:46698:15)
+    at onRollupLog (file:///app/node_modules/vite/dist/node/chunks/dep-Cohbwjf9.js:46748:5)
+    at onLog (file:///app/node_modules/vite/dist/node/chunks/dep-Cohbwjf9.js:46396:7)
+    at file:///app/node_modules/rollup/dist/es/shared/node-entry.js:20981:32
+    at Object.logger [as onLog] (file:///app/node_modules/rollup/dist/es/shared/node-entry.js:22968:9)
+    at ModuleLoader.handleInvalidResolvedId (file:///app/node_modules/rollup/dist/es/shared/node-entry.js:21712:26)
+    at file:///app/node_modules/rollup/dist/es/shared/node-entry.js:21670:26
+    at async Promise.all (index 0)

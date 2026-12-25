@@ -7,6 +7,7 @@
 const crypto = require('crypto');
 const OpenAI = require('openai');
 const { supabaseAdmin } = require('../src/utils/supabaseAdmin');
+const { diagnose } = require('../src/domains/automedic/diagnose');
 
 // Safe Initialization: Prevent crash if API Key is missing
 let openai = null;
@@ -60,7 +61,7 @@ class ErrorAnalyzerService {
   async fetchAiDiagnosis(errorMessage, normalizedStack) {
     if (!openai) {
       console.warn('[Auto-Medic] LLM client not initialized. Using fallback.');
-      return this.getFallbackAnalysis();
+      return null;
     }
 
     // --- Outbound Circuit Breaker Check ---
@@ -69,7 +70,7 @@ class ErrorAnalyzerService {
       await checkCircuit('openai');
     } catch (circuitErr) {
       console.warn(`[Auto-Medic] 🛑 OpenAI Circuit Breaker is OPEN. Bypassing outbound LLM request: ${circuitErr.message}`);
-      return this.getFallbackAnalysis();
+      return null;
     }
 
     try {
@@ -108,18 +109,18 @@ class ErrorAnalyzerService {
 
     } catch (error) {
       console.error('[Auto-Medic] LLM Analysis Failed:', error.message);
-      return this.getFallbackAnalysis();
+      return null;
     }
   }
 
-  /**
-   * Fallback object if the LLM provider is down or configuration is missing.
-   */
-  getFallbackAnalysis() {
+  /** What the rules say, for when no AI answers. */
+  readWithRules(error) {
+    const found = diagnose(error.stack || error.message || '');
     return {
-      diagnosis: "Automated analysis unavailable. Error signature captured.",
-      suggestedFix: "// Please review logs manually for this specific signature.",
-      severity: "UNKNOWN"
+      diagnosis: found ? `${found.title}${found.file ? ` (${found.file}${found.line ? `:${found.line}` : ''})` : ''}` : 'No known cause.',
+      suggestedFix: found?.fix ?? 'See the stack of this incident.',
+      severity: 'UNKNOWN',
+      cached: false,
     };
   }
 
@@ -128,8 +129,7 @@ class ErrorAnalyzerService {
    */
   async analyzeError(errorObject) {
     if (!supabaseAdmin) {
-      console.error('[Auto-Medic] Supabase client is uninitialized.');
-      return this.getFallbackAnalysis();
+      return this.readWithRules(errorObject);
     }
 
     const normalizedStack = this.normalizeTrace(errorObject.stack || errorObject.message);
@@ -155,6 +155,9 @@ class ErrorAnalyzerService {
 
       console.log(`[Auto-Medic] Cache MISS: ${signature.substring(0, 8)}. Calling LLM...`);
       const aiResult = await this.fetchAiDiagnosis(errorObject.message, normalizedStack);
+
+      // Not remembered: the AI may answer the next time
+      if (!aiResult) return { ...this.readWithRules(errorObject), signature };
 
       const newEntry = {
         signature,
@@ -184,7 +187,7 @@ class ErrorAnalyzerService {
 
     } catch (err) {
       console.error('[Auto-Medic] Service Logic Failure:', err.message);
-      return this.getFallbackAnalysis();
+      return this.readWithRules(errorObject);
     }
   }
 }

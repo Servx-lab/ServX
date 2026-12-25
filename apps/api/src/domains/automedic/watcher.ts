@@ -1,0 +1,35 @@
+import { setUpGithubApp } from './githubApp';
+import { checkAllGithub } from './githubWatch';
+import { checkHosting } from './hostingWatch';
+
+// shortcut: one server checks everyone in turn; share the users out once a round takes longer than its interval
+const GITHUB_EVERY = 30_000;
+const HOSTING_EVERY = 60_000;
+
+/** Runs `check` now and then again and again, never twice at the same time. */
+function repeat(name: string, check: () => Promise<void>, every: number): void {
+  let busy = false;
+  const round = async () => {
+    if (busy) return;
+    busy = true;
+    try {
+      await check();
+    } catch (err: any) {
+      console.error(`[Auto-Medic] ${name} could not be checked:`, err.message);
+    } finally {
+      busy = false;
+    }
+  };
+  void round();
+  setInterval(round, every).unref();
+}
+
+let started = false;
+export function startWatching(): void {
+  if (started) return;
+  started = true;
+  console.log(`[Auto-Medic] Watching GitHub every ${GITHUB_EVERY / 1000} s and hosting accounts every ${HOSTING_EVERY / 1000} s`);
+  void setUpGithubApp();
+  repeat('GitHub', checkAllGithub, GITHUB_EVERY);
+  repeat('Hosting', () => checkHosting(), HOSTING_EVERY);
+}

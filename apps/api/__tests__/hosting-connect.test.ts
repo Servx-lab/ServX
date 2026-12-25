@@ -37,13 +37,15 @@ jest.mock('../src/utils/supabaseAdmin', () => ({
     },
   },
 }));
+jest.mock('../src/domains/automedic/investigate', () => ({ investigate: async () => undefined }));
 jest.mock('../src/core/services/redisCache', () => ({
   cacheGet: async () => null,
   cacheSet: async () => undefined,
   cacheDelPattern: async () => undefined,
 }));
 
-import { getHostingProviderStatus, saveHostingToken, syncDeploymentIncidents } from '../src/domains/connections/service';
+import { getHostingProviderStatus, saveHostingToken } from '../src/domains/connections/service';
+import { syncDeployments } from '../src/domains/automedic/hostingWatch';
 import { auditEmitter } from '../src/domains/operations/auditEmitter';
 import { flyAuthorization } from '../src/domains/hosting/providers/fly';
 import { PROVIDERS } from '../src/domains/hosting/providers';
@@ -166,22 +168,22 @@ describe('reading Vercel', () => {
 });
 
 describe('failed deployments', () => {
-  const failure = (n: number) => ({ id: `d${n}`, name: 'api', state: 'ERROR', created: Date.UTC(2026, 0, n), error: 'exit 1' });
+  const failure = (n: number) => ({ id: `d${n}`, name: 'api', state: 'ERROR', created: Date.now() - (20 - n) * 60_000, error: 'exit 1' });
 
   it('reports each one once and keeps a diagnosis made since', async () => {
     const told = jest.spyOn(auditEmitter, 'log');
-    expect(await syncDeploymentIncidents('me', 'c1', 'render', [failure(1)])).toBe(1);
+    expect(await syncDeployments('me', 'c1', 'render', [failure(1)])).toBe(1);
     incidents[0].diagnosis = 'Missing build script';
-    expect(await syncDeploymentIncidents('me', 'c1', 'render', [failure(1)])).toBe(0);
+    expect(await syncDeployments('me', 'c1', 'render', [failure(1)])).toBe(0);
     expect(told).toHaveBeenCalledTimes(1);
     expect(incidents).toEqual([expect.objectContaining({ diagnosis: 'Missing build script', error_message: 'Deployment failed: exit 1' })]);
   });
 
   it('does not bring back old ones that were cleared for newer ones', async () => {
     const all = Array.from({ length: 10 }, (_, i) => failure(i + 1));
-    expect(await syncDeploymentIncidents('me', 'c1', 'render', all)).toBe(7);
-    expect(await syncDeploymentIncidents('me', 'c1', 'render', all)).toBe(0);
-    expect(await syncDeploymentIncidents('me', 'c1', 'render', [failure(11), ...all])).toBe(1);
+    expect(await syncDeployments('me', 'c1', 'render', all)).toBe(7);
+    expect(await syncDeployments('me', 'c1', 'render', all)).toBe(0);
+    expect(await syncDeployments('me', 'c1', 'render', [failure(11), ...all])).toBe(1);
     expect(incidents).toHaveLength(7);
   });
 

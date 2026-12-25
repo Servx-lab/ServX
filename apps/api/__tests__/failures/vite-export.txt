@@ -1,0 +1,21 @@
+vite v6.4.6 building for production...
+transforming...
+✓ 4 modules transformed.
+✗ Build failed in 29ms
+error during build:
+src/main.js (1:9): "b" is not exported by "src/lib/a.js", imported by "src/main.js".
+file: /app/src/main.js:1:9
+
+1: import { b } from "./lib/a"; console.log(b)
+            ^
+
+    at getRollupError (file:///app/node_modules/rollup/dist/es/shared/parseAst.js:402:41)
+    at error (file:///app/node_modules/rollup/dist/es/shared/parseAst.js:398:42)
+    at Module.error (file:///app/node_modules/rollup/dist/es/shared/node-entry.js:17040:16)
+    at Module.traceVariable (file:///app/node_modules/rollup/dist/es/shared/node-entry.js:17452:29)
+    at ModuleScope.findVariable (file:///app/node_modules/rollup/dist/es/shared/node-entry.js:15070:39)
+    at Identifier.bind (file:///app/node_modules/rollup/dist/es/shared/node-entry.js:5447:40)
+    at CallExpression.bind (file:///app/node_modules/rollup/dist/es/shared/node-entry.js:2825:28)
+    at CallExpression.bind (file:///app/node_modules/rollup/dist/es/shared/node-entry.js:12179:15)
+    at ExpressionStatement.bind (file:///app/node_modules/rollup/dist/es/shared/node-entry.js:2829:23)
+    at Program.bind (file:///app/node_modules/rollup/dist/es/shared/node-entry.js:2825:28)

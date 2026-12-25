@@ -1,0 +1,10 @@
+   Creating an optimized production build ...
+ ✓ Compiled successfully
+   Linting and checking validity of types ...
+Failed to compile.
+
+./app/(shop)/[id]/page.tsx:7:3
+Type error: Type 'string' is not assignable to type 'number'.
+
+  5 | export default function Page() {
+Error: Command "npm run build" exited with 1
