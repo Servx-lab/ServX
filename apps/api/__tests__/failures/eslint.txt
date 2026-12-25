@@ -1,0 +1,9 @@
+
+/app/src/l.js
+  1:16  error  Expected a conditional expression and instead saw an assignment  no-cond-assign
+  1:16  error  Unexpected constant condition                                    no-constant-condition
+  1:16  error  'a' is assigned a value but never used                           no-unused-vars
+  1:23  error  Empty block statement                                            no-empty
+
+✖ 4 problems (4 errors, 0 warnings)
+

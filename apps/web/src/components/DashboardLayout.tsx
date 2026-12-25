@@ -6,6 +6,7 @@ import Sidebar, { SidebarNav } from "@/components/Sidebar";
 import ServXLogo from "@/components/ServXLogo";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import AttackPathsWarmup from "@/features/attack-paths/AttackPathsWarmup";
+import { useFailureAlerts } from "@/features/automedic/hooks";
 import { useServerState } from "@/lib/serverWake";
 import { useOnlineStatus } from "@/components/vendor/devsloka/use-online-status";
 
@@ -29,6 +30,7 @@ const DashboardLayout = () => {
   const { pathname } = useLocation();
   const online = useOnlineStatus();
   const server = useServerState();
+  useFailureAlerts();
 
   useEffect(() => setOpen(false), [pathname]);
 

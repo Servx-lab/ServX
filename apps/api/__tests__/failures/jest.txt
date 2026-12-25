@@ -1,0 +1,19 @@
+FAIL __tests__/jj/y.test.js
+  ● adds the tax
+
+    expect(received).toBe(expected) // Object.is equality
+
+    Expected: 119
+    Received: 120
+
+    > 1 | test("adds the tax", () => { expect(120).toBe(119); });
+        |                                          ^
+      2 |
+
+      at Object.toBe (y.test.js:1:42)
+
+Test Suites: 1 failed, 1 total
+Tests:       1 failed, 1 total
+Snapshots:   0 total
+Time:        1.35 s
+Ran all test suites.

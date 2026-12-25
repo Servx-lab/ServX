@@ -1,0 +1,11 @@
+vite v6.4.6 building for production...
+✓ 0 modules transformed.
+✗ Build failed in 22ms
+error during build:
+[vite:build-html] [plugin vite:build-import-analysis] src/main.js: Failed to parse source for import analysis because the content contains invalid JS syntax. If you are using JSX, make sure to name the file with the .jsx or .tsx extension.
+file: /app/index.html
+    at getRollupError (file:///app/node_modules/rollup/dist/es/shared/parseAst.js:402:41)
+    at error (file:///app/node_modules/rollup/dist/es/shared/parseAst.js:398:42)
+    at Object.error (file:///app/node_modules/rollup/dist/es/shared/node-entry.js:22249:20)
+    at Object.error (file:///app/node_modules/rollup/dist/es/shared/node-entry.js:21298:42)
+    at Object.handler (file:///app/node_modules/vite/dist/node/chunks/dep-Cohbwjf9.js:45742:16)

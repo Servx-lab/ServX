@@ -1,5 +1,6 @@
 import type { Request, Response, NextFunction } from 'express';
-import { syncDeploymentIncidents } from '../connections/service';
+import { getHostingProviderStatus } from '../connections/service';
+import { syncDeployments } from '../automedic/hostingWatch';
 import { findSigningConnection, getRenderDeployId, isSignedByRender } from './providerWebhooks';
 
 /**
@@ -48,29 +49,16 @@ export async function handleRenderDeployWebhook(
       return;
     }
 
-    const deployId = await getRenderDeployId(deployData.id, matchedConnection.token);
-
-    // Build the deployment failure record
-    const failedDeployment = {
-      id: deployId,
-      name: serviceName,
-      state: 'ERROR',
-      created: Date.now(),
-      commit: null,
-    };
-
-    // Stores it and tells the owner
-    await syncDeploymentIncidents(
-      matchedConnection.user_id,
-      matchedConnection.id,
-      'render',
-      [failedDeployment]
-    );
-
-    console.log(`[Webhook:Render] Processed deploy failure for ${serviceName} (connection: ${matchedConnection.id})`);
+    // The provider waits for an answer, not for the log to be read
     res.status(200).json({ received: true, processed: true });
+    await getHostingProviderStatus(matchedConnection.user_id, 'render', true, matchedConnection.id);
+    // Should the account be unreadable right now, the failure is still known
+    const deployId = await getRenderDeployId(deployData.id, matchedConnection.token);
+    await syncDeployments(matchedConnection.user_id, matchedConnection.id, 'render', [
+      { id: deployId, serviceId: deployData.serviceId, name: serviceName, state: 'ERROR', created: Date.now() },
+    ]);
   } catch (err: any) {
     console.error('[Webhook:Render] Error processing webhook:', err.message);
-    res.status(200).json({ received: true, error: err.message });
+    if (!res.headersSent) res.status(200).json({ received: true, error: err.message });
   }
 }

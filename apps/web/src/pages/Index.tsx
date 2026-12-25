@@ -19,6 +19,7 @@ type Incident = {
   path?: string | null;
   error_message?: string | null;
   severity?: string;
+  status?: string;
 };
 
 const when = (iso: string) =>
@@ -95,20 +96,20 @@ function RecentIncidents() {
   return (
     <Panel
       title="Recent incidents"
-      description={isError ? "Could not load incidents." : isLoading ? "Loading…" : "Failed deployments and errors from your hosting accounts"}
+      description={isError ? "Could not load incidents." : isLoading ? "Loading…" : "Failed deployments and pipelines"}
       bodyClassName="p-0"
     >
       {!isLoading && !isError && incidents.length === 0 ? (
         <div className="p-4">
           <EmptySheet icon={Siren} title="No incidents">
-            Failed deployments from your connected hosting accounts appear here.
+            Failed deployments and pipelines of your GitHub and hosting accounts appear here.
           </EmptySheet>
         </div>
       ) : (
         <ul>
           {incidents.map((i) => (
             <li key={i.id} className="grid grid-cols-[auto_1fr_auto] items-start gap-3 border-b px-4 py-2.5 last:border-b-0">
-              <Status tone={toneFor(i.severity)} className="mt-0.5">{i.severity ?? "error"}</Status>
+              {i.status === "RESOLVED" ? <Status tone="approved" className="mt-0.5">Fixed</Status> : <Status tone={toneFor(i.severity)} className="mt-0.5">{i.severity ?? "error"}</Status>}
               <span className="min-w-0">
                 <span className="line-clamp-2 break-words text-sm" title={i.error_message || undefined}>{i.error_message || "Unknown error"}</span>
                 <span className="block truncate font-mono text-[11px] text-muted-foreground">

@@ -1,0 +1,11 @@
+vite v6.4.6 building for production...
+transforming...
+✓ 3 modules transformed.
+✗ Build failed in 23ms
+error during build:
+Could not resolve "./components/Card" from "src/main.js"
+file: /app/src/main.js
+    at getRollupError (file:///app/node_modules/rollup/dist/es/shared/parseAst.js:402:41)
+    at error (file:///app/node_modules/rollup/dist/es/shared/parseAst.js:398:42)
+    at ModuleLoader.handleInvalidResolvedId (file:///app/node_modules/rollup/dist/es/shared/node-entry.js:21710:24)
+    at file:///app/node_modules/rollup/dist/es/shared/node-entry.js:21670:26

@@ -1,0 +1,4 @@
+  File "/app/b.py", line 1
+    def f(:
+          ^
+SyntaxError: invalid syntax

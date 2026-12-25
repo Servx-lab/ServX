@@ -3,6 +3,7 @@ import { verifyGitHubSignature } from '../../core/middleware/verifyGithub';
 import { anomalyDetector, feedEmitter } from '../../services/securityFeeds';
 import ActivityLog from '../../../models/ActivityLog';
 import UserConnection from '../../../models/UserConnection';
+import { nudge } from '../automedic/githubWatch';
 import { handleRenderDeployWebhook } from './renderWebhook';
 import { handleVercelDeployWebhook } from './vercelWebhook';
 
@@ -16,6 +17,9 @@ router.post('/github', verifyGitHubSignature, async (req, res) => {
   const eventType = req.headers['x-github-event'] as string;
   const payload = req.body;
   const installationId = payload.installation?.id?.toString();
+
+  // Only the hint counts: what happened is read with the connection of each user who may see the repository
+  if (payload.repository?.full_name) nudge(payload.repository.full_name);
 
   if (!installationId) {
     return res.status(200).send('Event ignored: No installation ID');

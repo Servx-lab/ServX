@@ -1,0 +1,6 @@
+warn: STRIPE_SECRET_KEY is not set, payments are off
+JWT_SECRET is not set, using a default
+Cannot reach redis: ECONNREFUSED 127.0.0.1:6379, continuing without a cache
+/app/src/server.js:14
+TypeError: Cannot read properties of undefined (reading 'port')
+    at start (/app/src/server.js:14:22)

@@ -91,7 +91,7 @@ export async function registerProviderWebhook(
   token: string
 ): Promise<Pick<StoredConfig, 'webhookId' | 'webhookSecret'>> {
   const baseUrl = publicApiUrl();
-  // Without a public address there is nowhere to deliver to; the incident poller still finds failures
+  // Without a public address there is nowhere to deliver to; Auto-Medic still reads the account every minute
   if (!baseUrl) return {};
   const options = { headers: { Authorization: `Bearer ${token}` }, timeout: TIMEOUT_MS };
 
@@ -106,7 +106,7 @@ export async function registerProviderWebhook(
 
   if (providerKey === 'render') {
     // shortcut: only the key's first workspace gets instant alerts, add one webhook per owner if users need more.
-    // The incident poller still covers the others.
+    // Auto-Medic still finds the others within 5 minutes.
     const { data: owners } = await axios.get('https://api.render.com/v1/owners?limit=1', options);
     const { data } = await axios.post(
       'https://api.render.com/v1/webhooks',

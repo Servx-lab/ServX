@@ -53,6 +53,13 @@ async function startServer() {
       }
 
       try {
+        const { startWatching } = require('./src/domains/automedic/watcher');
+        startWatching();
+      } catch (err) {
+        console.error('❌ Failed to start Auto-Medic:', err.message);
+      }
+
+      try {
         const { startAttackPathsRecovery } = require('./src/workers/attackPathsRecovery');
         startAttackPathsRecovery();
       } catch (err) {
@@ -98,14 +105,6 @@ async function connectRedis() {
       await initDefconService();
     } catch (err) {
       console.error('❌ Failed to boot DEFCON service:', err.message);
-    }
-
-    // Boot the background incident reconciliation poller
-    try {
-      const { startIncidentPoller } = require('./src/workers/incidentPoller');
-      startIncidentPoller();
-    } catch (err) {
-      console.error('❌ Failed to boot incident poller:', err.message);
     }
   }
 }

@@ -25,6 +25,8 @@ async function list(token: string, path: string, item: string): Promise<any[]> {
   return rows;
 }
 
+const githubRepo = (url?: string) => /github\.com[/:]([\w.-]+\/[\w.-]+?)(?:\.git)?\/?$/.exec(url ?? '')?.[1] ?? null;
+
 const FAILURES: Record<string, string> = {
   build_failed: 'The build failed',
   update_failed: 'The new version did not start',
@@ -70,6 +72,9 @@ export const render: HostingProvider = {
           created: time(d.createdAt),
           commit: firstLine(d.commit?.message),
           branch: s.branch ?? null,
+          repo: githubRepo(s.repo),
+          sha: d.commit?.id ?? null,
+          production: true,
           error: FAILURES[d.status] ?? null,
         }))
       );

@@ -4,7 +4,6 @@ import type {
   ConnectionResponse,
   ConnectionListItem,
   HostingAccountStatus,
-  HostingDeployment,
   HostingService,
   HostingStatusResponse,
   UserConnectionProvider,
@@ -17,15 +16,14 @@ import { encrypt } from '@servx/crypto';
 import cloudinary from '../../config/cloudinary';
 import { mapWithConcurrency } from '../exposure/discovery';
 import { PROVIDERS, toHostingError, type HostingOverview, type HostingProvider } from '../hosting/providers';
-import { auditEmitter } from '../operations/auditEmitter';
+import { syncDeployments } from '../automedic/hostingWatch';
 import { readVaultConfig, registerProviderWebhook, removeProviderWebhook } from '../webhooks/providerWebhooks';
 
 export { supabaseAdmin };
 
-const HOSTING_CACHE_TTL = 6 * 60; // the incident poller reads every account anew each 5 minutes
+const HOSTING_CACHE_TTL = 6 * 60; // Auto-Medic reads every account anew at least each 5 minutes
 const CHANGING_CACHE_TTL = 25; // while something deploys, or when the provider failed
 const MAX_DEPLOYMENTS = 60;
-const MAX_INCIDENTS = 7; // failed deployments kept per account
 const hostingStatusKey = (uid: string, provider: string, connectionId?: string) => 
   connectionId ? `hosting:status:${uid}:${provider}:${connectionId}` : `hosting:status:${uid}:${provider}`;
 
@@ -331,7 +329,7 @@ async function readAccount(ownerUid: string, providerKey: HostingProviderKey, ro
 
   try {
     const overview = arrange(await PROVIDERS[providerKey].overview(token));
-    await syncDeploymentIncidents(ownerUid, row.id, providerKey, overview.deployments.filter((d) => d.state === 'ERROR'));
+    await syncDeployments(ownerUid, row.id, providerKey, overview.deployments);
     return { ...account, ...overview };
   } catch (err) {
     const reason = toHostingError(label, err) as Error & { statusCode?: number };
@@ -376,89 +374,6 @@ async function performHostingStatusFetch(
     console.warn(`[Hosting] Cache update failed:`, err.message);
   });
   return result;
-}
-
-/**
- * Stores failed deployments as incidents, and tells the owner once about each new one.
- * The page, the poller and the webhooks all report here, so the same failure arrives many times.
- * Returns how many were new.
- */
-export async function syncDeploymentIncidents(
-  ownerUid: string,
-  connectionId: string,
-  providerKey: string,
-  failed: Pick<HostingDeployment, 'id' | 'name' | 'state' | 'created' | 'commit' | 'error'>[]
-): Promise<number> {
-  if (!failed.length) return 0;
-  const label = HOSTING_PROVIDERS[providerKey]?.label ?? providerKey;
-
-  try {
-    const { data: known, error: readError } = await supabaseAdmin
-      .from('incidents')
-      .select('id, timestamp')
-      .eq('method', 'DEPLOY')
-      .eq('user_id', ownerUid)
-      .eq('connection_id', connectionId)
-      .order('timestamp', { ascending: false });
-    if (readError) throw readError;
-
-    const knownIds = new Set((known ?? []).map((row) => row.id));
-    // Older failures than the ones kept would be stored, reported and removed again on every visit
-    const oldest = (known ?? []).length >= MAX_INCIDENTS ? Date.parse(known![MAX_INCIDENTS - 1].timestamp) : 0;
-    const added = failed
-      .map((dep) => ({ dep, id: `DEP-${connectionId}-${dep.id}`, at: Number(dep.created ?? Date.now()) }))
-      .filter(({ id, at }) => !knownIds.has(id) && at > oldest)
-      .sort((a, b) => b.at - a.at)
-      .slice(0, MAX_INCIDENTS);
-    if (!added.length) return 0;
-
-    const { data: stored, error } = await supabaseAdmin
-      .from('incidents')
-      .upsert(
-        added.map(({ dep, id, at }) => ({
-          id,
-          timestamp: new Date(at).toISOString(),
-          method: 'DEPLOY',
-          path: `${providerKey} - ${dep.name}`,
-          error_message: `Deployment failed: ${dep.error || dep.state}`,
-          error_stack: dep.commit || '',
-          error_code: 500,
-          diagnosis: `Deployment ${dep.id} failed in state ${dep.state}.`,
-          suggested_fix: `Check the build log of this deployment in Hosting & Servers.`,
-          severity: 'critical',
-          cached: false,
-          user_id: ownerUid,
-          connection_id: connectionId,
-        })),
-        // A diagnosis made since then stays
-        { onConflict: 'id', ignoreDuplicates: true }
-      )
-      .select('id');
-    if (error) throw error;
-    if (!stored?.length) return 0;
-
-    const { data: excess } = await supabaseAdmin
-      .from('incidents')
-      .select('id')
-      .eq('method', 'DEPLOY')
-      .eq('user_id', ownerUid)
-      .eq('connection_id', connectionId)
-      .order('timestamp', { ascending: false })
-      .range(MAX_INCIDENTS, 50);
-    if (excess?.length) await supabaseAdmin.from('incidents').delete().in('id', excess.map((row) => row.id));
-
-    const { data: profile } = await supabaseAdmin.from('user_profiles').select('email').eq('id', ownerUid).maybeSingle();
-    if (profile?.email) {
-      const names = [...new Set(added.map(({ dep }) => dep.name))].slice(0, 3).join(', ');
-      auditEmitter.log(profile.email, 'incident', stored.length === 1
-        ? `🚨 ${label} deployment failed: ${names}`
-        : `🚨 ${stored.length} failed deployments on ${label}: ${names}`);
-    }
-    return stored.length;
-  } catch (err: any) {
-    console.error('[Hosting] Failed deployments could not be stored:', err.message);
-    return 0;
-  }
 }
 
 /**
@@ -543,7 +458,7 @@ export async function saveHostingToken(
   const config: Record<string, unknown> = { token };
   if (providerKey === 'vercel' && extras.edgeConfigId) config.edgeConfigId = extras.edgeConfigId;
 
-  // For alerts within seconds; without it the incident poller still finds failures
+  // For alerts within seconds; without it Auto-Medic reads the account every minute
   try {
     Object.assign(config, await registerProviderWebhook(providerKey, token));
   } catch (err: any) {

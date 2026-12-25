@@ -1,102 +1,54 @@
-import React, { useState, useEffect } from 'react';
-import { useSearchParams, useNavigate } from 'react-router-dom';
-import { Stethoscope, Settings, RefreshCw } from 'lucide-react';
-import { Badge } from "@/components/ui/badge";
+import { AlertTriangle, CheckCircle2, RefreshCw } from 'lucide-react';
+import { useSearchParams } from 'react-router-dom';
+import { toast } from 'sonner';
+
 import { Button } from '@/components/ui/button';
-import { EmptySheet, Status, toneFor } from '@/components/drawing';
-import { AutoMedicPipeline } from '@/features/operations/AutoMedicPipeline';
-import { useLatestIncident } from '@/features/operations/hooks';
-import apiClient from '@/lib/apiClient';
+import { EmptySheet } from '@/components/drawing';
 import { PageLayout } from '@/components/layout/PageLayout';
+import { cn } from '@/lib/utils';
+import { IncidentDetail } from '@/features/automedic/IncidentDetail';
+import { IncidentList } from '@/features/automedic/IncidentList';
+import { WatchPanel } from '@/features/automedic/WatchPanel';
+import { useIncidentActions, useIncidents, useWatchStatus } from '@/features/automedic/hooks';
+import { findIncident, firstToShow } from '@/features/automedic/incidents';
 
 const AutoMedic = () => {
-  const [searchParams] = useSearchParams();
-  const navigate = useNavigate();
-  const deploymentId = searchParams.get('deploymentId');
-  const { data: latest, isPending: loadingIncident } = useLatestIncident(deploymentId);
-  const incident = latest?.incident;
+  const [params, setParams] = useSearchParams();
+  const { data: incidents, isPending, refetch } = useIncidents();
+  const { data: status } = useWatchStatus();
+  const { check } = useIncidentActions();
 
-  const [hasDeployments, setHasDeployments] = useState<boolean | null>(null);
-  const [checking, setChecking] = useState(true);
-
-  useEffect(() => {
-    const checkConnections = async () => {
-      try {
-        setChecking(true);
-        const { data } = await apiClient.get('/connections');
-        const active = data.some((c: any) =>
-          c.provider && (c.provider.toLowerCase() === 'vercel' || c.provider.toLowerCase() === 'render')
-        );
-        setHasDeployments(active);
-      } catch (err) {
-        console.error('Failed to verify connections', err);
-        setHasDeployments(false);
-      } finally {
-        setChecking(false);
-      }
-    };
-    checkConnections();
-  }, []);
-
-  if (checking) {
-    return (
-      <PageLayout title="Auto-Medic Pipeline" fullWidth={true}>
-        <div className="flex items-center justify-center gap-2 py-24 text-sm text-muted-foreground" role="status">
-          <RefreshCw className="h-4 w-4 animate-spin" />
-          Verifying deployment status...
-        </div>
-      </PageLayout>
-    );
-  }
-
-  if (hasDeployments === false) {
-    return (
-      <PageLayout title="Auto-Medic Pipeline">
-        <EmptySheet
-          icon={Stethoscope}
-          title="No deployments connected yet"
-          className="mx-auto w-full max-w-xl"
-          action={
-            <>
-              <Button onClick={() => navigate('/settings')}>
-                <Settings className="h-4 w-4" />
-                Configure Connections
-              </Button>
-              <Button variant="outline" onClick={() => navigate('/dashboard')}>
-                Back to Dashboard
-              </Button>
-            </>
-          }
-        >
-          The Auto-Medic Pipeline requires at least one active hosting provider deployment (Vercel or Render) to monitor infrastructure health and diagnose live server issues.
-        </EmptySheet>
-      </PageLayout>
-    );
-  }
-
-  const getDisplayId = (id: string): string => {
-    // If it's a full incident id like DEP-<uuid>-<deploymentId>, extract the deploymentId part
-    const match = id.match(/^(?:DEP-)?[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}-(.+)$/);
-    if (match) return match[1];
-    return id;
-  };
+  const selected = incidents && (findIncident(incidents, params.get('deploymentId')) ?? firstToShow(incidents));
 
   return (
     <PageLayout
       title="Auto-Medic Pipeline"
-      subtitle={
-        incident ? (
-          <span className="inline-flex flex-wrap items-center gap-x-3 gap-y-1" title={incident.id}>
-            <span>ID: <span className="font-mono text-[12px]">{getDisplayId(incident.id)}</span></span>
-            <Status tone={toneFor(incident.severity)}>{incident.severity}</Status>
-          </span>
-        ) : loadingIncident ? 'Loading incidents...' : 'No incidents recorded'
+      subtitle="Finds failed deployments and pipelines, reads their log, and names the cause."
+      fullWidth
+      headerContent={
+        <Button size="sm" variant="outline" disabled={check.isPending} onClick={() => check.mutate(undefined, { onError: () => toast.error('The check did not work. Try again.') })}>
+          <RefreshCw className={cn(check.isPending && 'animate-spin')} /> Check now
+        </Button>
       }
-      fullWidth={true}
-      headerContent={incident && <Badge variant="redline">Latest Incident</Badge>}
     >
-      <div className="w-full animate-sheet-in">
-        <AutoMedicPipeline deploymentId={deploymentId} />
+      <div className="flex w-full animate-sheet-in flex-col gap-5">
+        {isPending ? (
+          <div className="flex items-center justify-center gap-2 py-24 text-sm text-muted-foreground" role="status">
+            <RefreshCw className="h-4 w-4 animate-spin" /> Loading incidents…
+          </div>
+        ) : !incidents ? (
+          <EmptySheet icon={AlertTriangle} title="Could not load incidents" action={<Button onClick={() => void refetch()}>Try again</Button>} />
+        ) : selected ? (
+          <div className="grid items-start gap-5 lg:grid-cols-[20rem_minmax(0,1fr)]">
+            <IncidentList incidents={incidents} selected={selected.id} onSelect={(id) => setParams({ deploymentId: id }, { replace: true })} />
+            <IncidentDetail key={selected.id} incident={selected} />
+          </div>
+        ) : (
+          <EmptySheet icon={CheckCircle2} title="No failures">
+            The next deployment or pipeline that fails appears here within a minute, with its cause.
+          </EmptySheet>
+        )}
+        {status && <WatchPanel status={status} />}
       </div>
     </PageLayout>
   );

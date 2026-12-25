@@ -16,7 +16,6 @@ import {
   LogOut,
   Mail,
 } from "lucide-react";
-import { useConnections } from "@/features/databases/hooks";
 import { useAuth } from "@/contexts/AuthContext";
 import ServXLogo from "@/components/ServXLogo";
 import { ThemeToggle } from "@/components/drawing";
@@ -24,7 +23,7 @@ import { cn } from "@/lib/utils";
 import { useFluidHover, useRegisterFluidHoverItem } from "@/components/vendor/fluid/use-fluid-hover";
 import { FluidHoverHighlight } from "@/components/vendor/fluid/fluid-hover-highlight";
 
-export type Item = { icon: typeof LayoutDashboard; label: string; to: string; soon?: boolean; needsDeploys?: boolean };
+export type Item = { icon: typeof LayoutDashboard; label: string; to: string; soon?: boolean };
 
 export const groups: { label: string; items: Item[] }[] = [
   { label: "Overview", items: [{ icon: LayoutDashboard, label: "Dashboard", to: "/dashboard" }] },
@@ -47,7 +46,7 @@ export const groups: { label: string; items: Item[] }[] = [
     label: "Control",
     items: [
       { icon: Activity, label: "Global Operations", to: "/operations" },
-      { icon: Stethoscope, label: "Auto-Medic Pipeline", to: "/auto-medic", needsDeploys: true },
+      { icon: Stethoscope, label: "Auto-Medic Pipeline", to: "/auto-medic" },
     ],
   },
   {
@@ -100,7 +99,6 @@ function NavItem({ item, onNavigate, index, registerItem }: { item: Item; onNavi
 
 /** Navigation body shared by the desktop rail and the mobile sheet. */
 export function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
-  const { connections } = useConnections();
   const { user, logout } = useAuth();
 
   // One hover fill glides between rows (Fluid Functionalism) instead of each row blinking on its own.
@@ -125,10 +123,6 @@ export function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
     };
   }, []);
 
-  const hasDeployments = connections.some(
-    (c) => c.provider && ["vercel", "render"].includes(c.provider.toLowerCase()),
-  );
-
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="flex h-14 shrink-0 items-center border-b border-sidebar-border px-4">
@@ -141,13 +135,11 @@ export function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
       <nav ref={navRef} aria-label="Console" className="no-scrollbar relative flex-1 overflow-y-auto px-3 py-2" {...hover.handlers}>
         <FluidHoverHighlight hover={hover} className="rounded-sm bg-sidebar-accent" />
         {groups.map((group) => {
-          const items = group.items.filter((i) => !i.needsDeploys || hasDeployments);
-          if (!items.length) return null;
           return (
             <div key={group.label} className="mb-4 last:mb-0">
               <div className="label-caps mb-1.5 px-2.5 text-[10px] text-muted-foreground">{group.label}</div>
               <div className="flex flex-col gap-0.5">
-                {items.map((item) => (
+                {group.items.map((item) => (
                   <NavItem key={item.to} item={item} onNavigate={onNavigate} index={row++} registerItem={hover.registerItem} />
                 ))}
               </div>

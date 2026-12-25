@@ -33,17 +33,3 @@ export interface TaskResult {
   /** Link to a file the task made. */
   download?: string;
 }
-
-export interface Incident {
-  id: string;
-  timestamp: string;
-  path: string;
-  method: string;
-  error_message: string;
-  error_stack: string;
-  error_code: number;
-  diagnosis: string;
-  suggested_fix: string;
-  severity: 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL' | 'UNKNOWN';
-  cached: boolean;
-}

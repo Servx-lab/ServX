@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/contexts/AuthContext';
-import { createSwitch, getLatestIncident, getSwitches, removeSwitch, setMaintenance } from './api';
+import { createSwitch, getSwitches, removeSwitch, setMaintenance } from './api';
 import type { MaintenanceSwitch } from './types';
 
 /** The maintenance switches the user can flip. Read again often: teammates flip them too, and sites report in. */
@@ -33,12 +33,4 @@ export function useSwitchActions() {
       onError: refresh,
     }),
   };
-}
-
-export function useLatestIncident(deploymentId?: string | null) {
-  return useQuery({
-    queryKey: ['operations', 'incident', 'latest', deploymentId],
-    queryFn: () => getLatestIncident(deploymentId),
-    refetchInterval: 5000,
-  });
 }

@@ -1,0 +1,3 @@
+2026-12-25T10:00:00.1234567Z ##[group]Run npm run build
+2026-12-25T10:00:01.1234567Z src/pages/Home.tsx(12,7): error TS2304: Cannot find name 'useStat'.
+2026-12-25T10:00:02.1234567Z ##[error]Process completed with exit code 2.
