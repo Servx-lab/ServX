@@ -1,0 +1,108 @@
+[WebServer] listening
+
+[WebServer] WARN [Account] Deleting the copy failed: Could not load the default credentials.
+[WebServer] (node:1) MetadataLookupWarning: received unexpected error = All promises were rejected code = 401, ENOTFOUND
+
+[WebServer] ERROR Unhandled promise rejection: Error: Could not load the default credentials.
+[WebServer]     at async run (/app/server.js:4:9)
+
+
+Running 2 tests using 1 worker
+
+[1/2] tests/notes.spec.js:2:1 › opens a note
+[WebServer] WARN [Account] Deleting the copy failed: Could not load the default credentials.
+
+[WebServer] (node:1) MetadataLookupWarning: received unexpected error = All promises were rejected code = 401, ENOTFOUND
+[WebServer] ERROR Unhandled promise rejection: Error: Could not load the default credentials.
+[WebServer]     at async run (/app/server.js:4:9)
+
+[WebServer] WARN [Account] Deleting the copy failed: Could not load the default credentials.
+[WebServer] (node:1) MetadataLookupWarning: received unexpected error = All promises were rejected code = 401, ENOTFOUND
+
+[WebServer] ERROR Unhandled promise rejection: Error: Could not load the default credentials.
+[WebServer]     at async run (/app/server.js:4:9)
+
+[2/2] tests/notes.spec.js:3:1 › shares a note with a teammate
+[WebServer] WARN [Account] Deleting the copy failed: Could not load the default credentials.
+[WebServer] (node:1) MetadataLookupWarning: received unexpected error = All promises were rejected code = 401, ENOTFOUND
+[WebServer] ERROR Unhandled promise rejection: Error: Could not load the default credentials.
+[WebServer]     at async run (/app/server.js:4:9)
+
+[WebServer] WARN [Account] Deleting the copy failed: Could not load the default credentials.
+[WebServer] (node:1) MetadataLookupWarning: received unexpected error = All promises were rejected code = 401, ENOTFOUND
+[WebServer] ERROR Unhandled promise rejection: Error: Could not load the default credentials.
+[WebServer]     at async run (/app/server.js:4:9)
+
+[3/2] (retries) tests/notes.spec.js:3:1 › shares a note with a teammate (retry #1)
+[WebServer] WARN [Account] Deleting the copy failed: Could not load the default credentials.
+
+[WebServer] (node:1) MetadataLookupWarning: received unexpected error = All promises were rejected code = 401, ENOTFOUND
+[WebServer] ERROR Unhandled promise rejection: Error: Could not load the default credentials.
+[WebServer]     at async run (/app/server.js:4:9)
+
+[WebServer] WARN [Account] Deleting the copy failed: Could not load the default credentials.
+
+[WebServer] (node:1) MetadataLookupWarning: received unexpected error = All promises were rejected code = 401, ENOTFOUND
+[WebServer] ERROR Unhandled promise rejection: Error: Could not load the default credentials.
+[WebServer]     at async run (/app/server.js:4:9)
+
+  1) tests/notes.spec.js:3:1 › shares a note with a teammate ───────────────────────────────────────
+
+    Error: expect(locator).toHaveText(expected) failed
+
+    Locator:  locator('h1')
+    Expected: "Shared"
+    Received: "Notes"
+    Timeout:  1000ms
+
+    Call log:
+      - Expect "toHaveText" locator('h1') with timeout 1000ms
+      - waiting for locator('h1')
+        11 × locator resolved to <h1>Notes</h1>
+           - unexpected value "Notes"
+
+
+      3 | test('shares a note with a teammate',async({page})=>{
+      4 |   await page.goto('http://127.0.0.1:4555');
+    > 5 |   await expect(page.locator('h1')).toHaveText('Shared');
+        |                                    ^
+      6 | });
+      7 |
+        at /app/tests/notes.spec.js:5:36
+
+    Error Context: test-results/notes-shares-a-note-with-a-teammate/error-context.md
+
+    Retry #1 ───────────────────────────────────────────────────────────────────────────────────────
+
+    Error: expect(locator).toHaveText(expected) failed
+
+    Locator:  locator('h1')
+    Expected: "Shared"
+    Received: "Notes"
+    Timeout:  1000ms
+
+    Call log:
+      - Expect "toHaveText" locator('h1') with timeout 1000ms
+      - waiting for locator('h1')
+        11 × locator resolved to <h1>Notes</h1>
+           - unexpected value "Notes"
+
+
+      3 | test('shares a note with a teammate',async({page})=>{
+      4 |   await page.goto('http://127.0.0.1:4555');
+    > 5 |   await expect(page.locator('h1')).toHaveText('Shared');
+        |                                    ^
+      6 | });
+      7 |
+        at /app/tests/notes.spec.js:5:36
+
+    Error Context: test-results/notes-shares-a-note-with-a-teammate-retry1/error-context.md
+
+
+
+::error file=tests/notes.spec.js,title=tests/notes.spec.js:3:1 › shares a note with a teammate,line=5,col=36::  1) tests/notes.spec.js:3:1 › shares a note with a teammate ───────────────────────────────────────%0A    Error: expect(locator).toHaveText(expected) failed%0A%0A    Locator:  locator('h1')%0A    Expected: "Shared"%0A    Received: "Notes"%0A    Timeout:  1000ms%0A%0A    Call log:%0A      - Expect "toHaveText" locator('h1') with timeout 1000ms%0A      - waiting for locator('h1')%0A        11 × locator resolved to <h1>Notes</h1>%0A           - unexpected value "Notes"%0A%0A%0A      3 | test('shares a note with a teammate',async({page})=>{%0A      4 |   await page.goto('http://127.0.0.1:4555');%0A    > 5 |   await expect(page.locator('h1')).toHaveText('Shared');%0A        |                                    ^%0A      6 | });%0A      7 |%0A        at /app/tests/notes.spec.js:5:36
+::error file=tests/notes.spec.js,title=tests/notes.spec.js:3:1 › shares a note with a teammate,line=5,col=36::  1) tests/notes.spec.js:3:1 › shares a note with a teammate ───────────────────────────────────────%0A%0A    Retry #1 ───────────────────────────────────────────────────────────────────────────────────────%0A    Error: expect(locator).toHaveText(expected) failed%0A%0A    Locator:  locator('h1')%0A    Expected: "Shared"%0A    Received: "Notes"%0A    Timeout:  1000ms%0A%0A    Call log:%0A      - Expect "toHaveText" locator('h1') with timeout 1000ms%0A      - waiting for locator('h1')%0A        11 × locator resolved to <h1>Notes</h1>%0A           - unexpected value "Notes"%0A%0A%0A      3 | test('shares a note with a teammate',async({page})=>{%0A      4 |   await page.goto('http://127.0.0.1:4555');%0A    > 5 |   await expect(page.locator('h1')).toHaveText('Shared');%0A        |                                    ^%0A      6 | });%0A      7 |%0A        at /app/tests/notes.spec.js:5:36
+  1 failed
+    tests/notes.spec.js:3:1 › shares a note with a teammate ────────────────────────────────────────
+  1 passed (3.4s)
+::notice title=🎭 Playwright Run Summary::  1 failed%0A    tests/notes.spec.js:3:1 › shares a note with a teammate ────────────────────────────────────────%0A  1 passed (3.4s)
