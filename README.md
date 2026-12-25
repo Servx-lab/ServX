@@ -173,7 +173,7 @@ All backend control plane endpoints mapped within `apps/api/src/app.ts`:
 * `POST /api/operations/defcon` – Modify active DEFCON threat level.
 * `GET /api/operations/circuits` – Get the status of all circuit breakers.
 * `POST /api/operations/circuits/toggle` – Toggle an individual circuit breaker.
-* `GET /api/operations/incidents/latest` – Retrieve current Auto-Medic incident streams.
+* `GET /api/automedic/incidents` – Failed deployments and pipelines with their cause.
 * `POST /api/operations/tasks/assess` – Run pre-flight impact assessment on a queued task.
 * `GET /api/operations/audit/stream` – Stream real-time operational audits via Server-Sent Events (SSE).
 

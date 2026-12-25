@@ -1,11 +1,13 @@
 # Exposure Analysis Service — Technical Design
 
+> **State:** tested, but not deployed. It reads the code of a repository. The checks of domains, ports and DNS run in the ServX API: [exposure-analysis.md](../../features/exposure-analysis.md).
+
 ## Overview
 
 Exposure Analysis is a standalone Express microservice that receives escalated errors from AutoMedic, fetches GitHub repository files via the GitHub REST API, maps deployment errors to specific code locations and commits, scans for leaked secrets, audits configuration files, and persists all findings to Supabase.
 
 - **Repository:** https://github.com/Servx-lab/Exposure-Analysis.git
-- **Render Account:** #2 (dedicated, 512 MB RAM)
+- **Host:** none at the moment. It needs a plan that does not sleep, and not the account of the ServX API
 - **Port:** 3002
 - **Runtime:** Node.js (CommonJS)
 
@@ -58,7 +60,7 @@ Fetches repository files via the GitHub REST API — **no git clone needed**.
 7. `fetchLatestCommitForFile(token, owner, repo, filePath)` → Gets last commit that touched a file
 8. `fetchCommitDetails(token, owner, repo, commitSha)` → Gets full commit diff
 
-**Max files fetched:** 60 (configurable, prioritized by security relevance)
+**Max files fetched:** 60. After a failure, the files named in the log come first, read as they were at the commit that failed. Then by security relevance
 
 **Relevant file scoring:**
 - `.env` files: +15
@@ -77,19 +79,21 @@ Parses error logs and maps them to specific repository files and lines.
 4. **Generic file:line:** `file.ts:10`
 5. **Missing modules:** `Cannot find module './path'`
 
+The cause that `diagnose.js` finds (the same rules as in ServX) comes before these patterns. Of a long log the last 2,000 lines are read.
+
 **Mapping flow:**
 1. Extract all file/line locations from error logs
-2. Match locations against fetched repo files (exact path → basename → partial path)
+2. Match locations against the repo files by the longest end of the path. When several files fit equally well, none is blamed
 3. For missing module errors, search for import statements that reference the missing path
-4. Fetch the latest commit for the primary error file
-5. Fetch commit details (files changed, patch diff)
+4. Fetch the last commit of the file, not later than the one that failed
+5. Fetch commit details (files changed, no code)
 6. Return: `{ locations, rootCause: { file, line, codeLine, commit }, commits }`
 
 ### Secret Scanner (`secretScanner.js`)
 
 Regex-based secret detection. Zero dependencies, zero tokens.
 
-**17 secret patterns detected:**
+**19 secret patterns detected:**
 
 | Pattern | Severity | Type |
 |---------|----------|------|
@@ -105,14 +109,19 @@ Regex-based secret detection. Zero dependencies, zero tokens.
 | Google API Key (`AIza...`) | HIGH | `google_api_key` |
 | Slack Token (`xox...`) | HIGH | `slack_token` |
 | Twilio API Key (`SK...`) | HIGH | `twilio` |
-| OpenAI API Key (`sk-...`) | CRITICAL | `openai_key` |
+| OpenAI API Key (`sk-...`, `sk-proj-...`) | CRITICAL | `openai_key` |
+| Anthropic API Key (`sk-ant-...`) | CRITICAL | `anthropic_key` |
+| Supabase Secret Key (`sb_secret_...`) | CRITICAL | `supabase_secret` |
 | Generic API Key | HIGH | `generic_api_key` |
 | Bearer Token | MEDIUM | `bearer_token` |
 | Private Key Block (`-----BEGIN...`) | CRITICAL | `private_key` |
 | Database Connection String | CRITICAL | `db_connection_string` |
 
-**Safe file handling:**
-- `.env.example`, `README.md`, `package.json` are scanned but only flagged if values look real (not placeholders like `your_xxx_here`, `xxxx`, `<xxx>`)
+**Left out, because they open nothing:**
+- examples and placeholders (`your_key_here`, `${PASSWORD}`, `<token>`)
+- database addresses of the own machine or a neighbouring container, and with a common password
+- keys that are public by design (Supabase `anon`), and keys typed by hand (`ghp_aaaa…`)
+- in tests: patterns that fit any text (database address, bearer token, generic key). A key in a provider's own format counts there too
 
 **Output masking:**
 - Secrets in snippets are masked: `ghp_...[REDACTED]...abcd`
@@ -211,6 +220,7 @@ Coordinates the full scanning pipeline.
 | `SUPABASE_URL` | Yes | — | Supabase project URL |
 | `SUPABASE_KEY` | Yes | — | Supabase service role key |
 | `MAIN_API_URL` | Yes | — | Main-UI API URL for GitHub token fetch |
+| `ENCRYPTION_KEY` | Yes | — | The same as in the ServX API: it opens the saved hosting accounts |
 | `SERVICE_AUTH_TOKEN` | Yes | — | Shared secret for service auth |
 | `AUTOMEDIC_SERVICE_URL` | No | — | AutoMedic service URL |
 | `SHODAN_API_KEY` | No | — | Shodan API key (future use) |

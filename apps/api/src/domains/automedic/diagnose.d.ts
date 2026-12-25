@@ -10,3 +10,5 @@ export interface Diagnosis {
   missingFile?: string;
 }
 export function diagnose(log: string[] | string): Diagnosis | null;
+/** The log without times, colours and the lines of the machine itself. */
+export function tidy(log: string[] | string): string[];

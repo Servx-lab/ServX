@@ -1,7 +1,7 @@
 import { supabaseAdmin } from '../../utils/supabaseAdmin';
 import { request, toGithubError } from '../github/client';
 import { withGithub } from '../github/token';
-import { diagnose, type Diagnosis } from './diagnose';
+import { diagnose, tidy, type Diagnosis } from './diagnose';
 import { redact } from './redact';
 import { readGithubLog } from './githubLog';
 import type { IncidentDetails, IncidentRow } from './incidents';
@@ -116,7 +116,7 @@ export async function investigate(row: IncidentRow): Promise<void> {
       ? { error_message: found.title, error_stack: found.excerpt.join('\n').trim(), diagnosis: found.title, suggested_fix: found.fix }
       : log.lines.length
         ? {
-            error_stack: log.lines.slice(-25).join('\n'),
+            error_stack: tidy(log.lines).filter(Boolean).slice(-25).join('\n'),
             diagnosis: 'The log names no cause Auto-Medic knows. Its last lines are shown here.',
             suggested_fix: 'Read the last lines of the log, and compare with the changed files of the commit.',
           }

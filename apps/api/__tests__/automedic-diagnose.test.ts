@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from '@jest/globals';
 
-import { diagnose } from '../src/domains/automedic/diagnose';
+import { diagnose, tidy } from '../src/domains/automedic/diagnose';
 import { redact } from '../src/domains/automedic/redact';
 
 const FOLDER = join(__dirname, 'failures');
@@ -17,6 +17,7 @@ const ANSWERS: Record<string, [kind: string, place?: string] | null> = {
   go: ['compile-error', 'main.go:5'],
   'jest-suite': ['missing-file', '__tests__/tax.test.ts'],
   jest: ['test-failed', '__tests__/jj/y.test.js:1'],
+  'jest-reason': ['test-failed', 'tests/numbers.test.js:4'],
   'next-module': ['missing-file', 'app/page.tsx'],
   'next-type': ['type-error', 'app/(shop)/[id]/page.tsx:7'],
   'node-env': ['missing-variable', '/app/src/env.cjs:1'],
@@ -66,13 +67,19 @@ describe('reading the log of a failure', () => {
   });
 
   it.each([
-    ['trap-tests', 'The test "tax › adds 20 percent" fails.'],
+    ['trap-tests', 'The test "tax › adds 20 percent" fails: expect(received).toBe(expected).'],
     ['playwright', 'The test "shares a note with a teammate" fails: expect(locator).toHaveText(expected) failed (expected "Shared", received "Notes").'],
+    ['jest-reason', 'The test "Numbers › counts those who left" fails: expect(received).toBe(expected) (expected 3, received 2).'],
     ['mocha', 'The test "cart › adds tax" fails: 1.1 == 1.2.'],
     ['node-test', 'The test "adds tax" fails: 1.1 == 1.2.'],
     ['node-tap', 'The test "adds tax" fails: 1.1 == 1.2.'],
   ])('names the test, not what the program printed while it ran: %s', (name, title) => {
     expect(diagnose(readFileSync(join(FOLDER, `${name}.txt`), 'utf8'))?.title).toBe(title);
+  });
+
+  it('leaves out what the machine of GitHub writes about itself', () => {
+    const log = ['2026-01-01T10:00:00.0000000Z Checking\r', '2026-01-01T10:00:01.0000000Z ##[error]Something odd', '2026-01-01T10:00:02.0000000Z Post job cleanup.\r', '2026-01-01T10:00:03.0000000Z [command]git config'];
+    expect(tidy(log)).toEqual(['Checking', 'Something odd']);
   });
 
   it('stays fast on a huge minified log', () => {
