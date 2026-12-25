@@ -1,0 +1,37 @@
+name: Checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Types, run: npx tsc --noEmit -p apps/web/tsconfig.app.json && npx tsc --noEmit -p apps/api }
+          - { name: Web tests, run: npm run test:web }
+          - { name: API tests, run: npm run test:api }
+          - { name: Lint, run: npm run lint }
+          - { name: Build, run: npm run build }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: ${{ matrix.name }}
+        run: ${{ matrix.run }}
