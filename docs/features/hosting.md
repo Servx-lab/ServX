@@ -19,7 +19,7 @@ Lists are read page by page, up to 500 services per account.
 - `apps/api/src/domains/hosting/providers/`: one file per provider behind the `HostingProvider` interface. A new provider is a file there, an entry in `HOSTING_PROVIDERS` (`packages/config`) and one in `providerConfigs.tsx`.
 - Service states are translated to one small vocabulary (`live`, `deploying`, `failed`, `crashed`, `suspended`, `stopped`, …), deployment states to `READY`, `ERROR`, `BUILDING`, `QUEUED` and `CANCELED`. A failed deployment does not make a service `failed` while the version before it is still online.
 - A key is stored only after the provider answered with it. Accounts are named after their owner unless the user gives a name; the same key cannot be added twice.
-- `incidentPoller` reads every account each 5 minutes. That fills the cache the page reads, stores new failures as incidents, and tells the owner once per failure. Vercel and Render webhooks report the same within seconds. At most 7 failures are kept per account.
+- [Auto-Medic](./auto-medic-monitoring.md) reads every account each minute, or each 5 minutes where the provider reports by itself. That fills the cache the page reads, stores new failures as incidents, and tells the owner once per failure. Vercel and Render webhooks report the same within seconds. At most 7 failures are kept per account.
 - While something deploys the cache lasts 25 seconds. The open page asks every 30 seconds.
 - What a provider refuses or fails to do becomes a 422 with a sentence for the user (`toHostingError`), never an incident on the ServX server.
 - Team owners share whole accounts. Teammates see services and logs, not environment variables.

@@ -13,7 +13,8 @@
 | POST | `/api/security/installation-token` | Supabase JWT | Save GitHub installation token |
 | GET | `/api/security/vulnerabilities/:owner/:repo` | Supabase JWT | Get repo vulnerability alerts |
 | GET | `/api/hosting/status/:provider` | Supabase JWT | Get hosting provider status |
-| GET | `/api/operations/incidents` | Supabase JWT | Get latest incidents |
+| GET | `/api/automedic/incidents` | Supabase JWT | Failed deployments and pipelines with their cause |
+| GET | `/api/automedic/status` | Supabase JWT | What is watched, and missing GitHub permissions |
 | GET | `/api/operations/stream` | Supabase JWT | SSE audit stream |
 | POST | `/api/webhooks/github` | GitHub Signature | GitHub webhook handler |
 | POST | `/api/webhooks/render/deploy` | Render Webhook | Render deploy webhook |
@@ -68,9 +69,9 @@
 | GET | `/health` | None | Health check |
 | GET | `/api/logs/vercel` | Supabase JWT | Fetch Vercel deployment logs |
 | GET | `/api/logs/render` | Supabase JWT | Fetch Render deployment logs |
-| GET | `/api/incidents` | Supabase JWT | List all incidents |
-| GET | `/api/incidents/:id` | Supabase JWT | Get single incident by ID |
-| GET | `/api/stream` | Supabase JWT (query) | SSE real-time incident stream |
+| GET | `/api/incidents/latest` | Supabase JWT | The latest incident |
+| PATCH | `/api/incidents/:id/status` | Supabase JWT | Close or open an incident |
+| GET | `/api/automedic/stream` | Supabase JWT (query) | SSE real-time incident stream |
 | POST | `/api/escalate` | Supabase JWT | Manually escalate an incident |
 
 ### `GET /api/logs/vercel`

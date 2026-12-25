@@ -351,6 +351,13 @@ const REPORTS = [
     const test = PLAYWRIGHT_TEST.exec(lines[at]);
     return { name, at, file: test[1], line: Number(test[2]) };
   },
+  // Jest. A file that could not be loaded is for the rules
+  (lines) => {
+    if (!lines.some((l) => /^Tests:\s.*\b\d+ failed/.test(l)) || lines.some((l) => /Test suite failed to run/.test(l))) return null;
+    const at = lines.findIndex((l) => /^\s+● (?!Console$)/.test(l));
+    const file = lines.slice(0, Math.max(0, at)).reverse().map((l) => /^\s*FAIL\s+(\S+\.\w+)/.exec(l)?.[1]).find(Boolean);
+    return at < 0 ? null : { name: lines[at].replace(/^\s+● /, ''), at, file };
+  },
   // Mocha and Cypress
   (lines) => {
     const end = lines.findIndex((l) => /^\s+\d+ failing$/.test(l));
@@ -380,21 +387,27 @@ function readTestReport(lines) {
     // A file as the name: it could not even be loaded, and the rules know why
     if (!test || /^\S+\.[cm]?[jt]sx?$/.test(test.name)) continue;
 
-    const report = lines.slice(test.at + 1, test.at + 45);
+    const after = lines.slice(test.at + 1, test.at + 45);
+    const next = after.findIndex((l) => /^\s+● |^\s+\d+\) |^✖ |^\s*not ok \d/.test(l));
+    const report = next < 0 ? after : after.slice(0, next);
     const why = (report.map((l) => /^\s*error: '(.+)'$/.exec(l)?.[1]).find(Boolean) || report.find((l) => /\w/.test(l) && !/^\s*---$/.test(l)) || '')
       .trim()
       .replace(/^\w*Error(?: \[\w+\])?: /, '')
-      .replace(/[.:]$/, '');
+      .replace(/^thrown: "/, '')
+      .replace(/ \/\/ .*$|[.:]$/, '');
     const [expected, received] = ['Expected', 'Received'].map((word) => report.map((l) => new RegExp(`^\\s+${word}(?: \\w+)?:\\s+(.+)$`).exec(l)?.[1]).find(Boolean));
-    const place = findPlace(lines, test.at + 1);
+    const place = findPlace(report, 0);
+    // Jest may name it from its own folder, and in the heading from the root
+    if (test.file?.endsWith(`/${place.file}`)) place.file = test.file;
     const deep = report.findIndex((l) => place.line && l.includes(`:${place.line}`));
     return {
       kind: 'test-failed',
       title: `The test "${test.name}" fails${why ? `: ${why}` : ''}${expected && received ? ` (expected ${expected}, received ${received})` : ''}.`.slice(0, 300),
       fix: TEST_FIX,
-      ...(place.file || test.file ? { file: tidyPath(place.file ?? test.file), line: place.line ?? test.line } : {}),
+      ...(place.file || test.file ? { file: tidyPath(place.file ?? test.file) } : {}),
+      ...(place.line || test.line ? { line: place.line ?? test.line } : {}),
       errorLine: lines[test.at].trim(),
-      excerpt: lines.slice(test.at, test.at + Math.min(30, Math.max(CONTEXT.after, deep + 1)) + 1),
+      excerpt: [lines[test.at], ...report.slice(0, Math.min(30, Math.max(CONTEXT.after, deep + 1)))],
     };
   }
   return null;
@@ -403,20 +416,27 @@ function readTestReport(lines) {
 const tidyPath = (file) => file?.replace(/^file:\/\//, '').replace(/\\/g, '/').replace(/^\.\//, '').trim();
 
 /**
+ * The log without times, colours, and what GitHub's machine writes about itself before and after the user's commands.
+ * @param {string[]|string} log
+ * @returns {string[]}
+ */
+function tidy(log) {
+  const lines = (Array.isArray(log) ? log : String(log ?? '').split('\n')).slice(-MAX_LINES).map(clean);
+  const cleanup = lines.lastIndexOf('Post job cleanup.');
+  return (cleanup > 0 ? lines.slice(0, cleanup) : lines).filter((l) => !RUNNER.test(l));
+}
+
+/**
  * @param {string[]|string} log
  * @returns {Diagnosis|null} null when the log says nothing that looks like an error
  */
 function diagnose(log) {
-  let lines = (Array.isArray(log) ? log : String(log ?? '').split('\n')).slice(-MAX_LINES).map(clean);
-  // What GitHub's machine writes about itself, before and after the user's commands
-  const cleanup = lines.lastIndexOf('Post job cleanup.');
-  if (cleanup > 0) lines = lines.slice(0, cleanup);
-  lines = lines.filter((l) => !RUNNER.test(l));
+  const lines = tidy(log);
 
   const report = readTestReport(lines);
   if (report) return report;
 
-  // The same for Jest and Vitest
+  // The same for Vitest, and for Jest when a file could not be loaded
   const tested = lines.some((l) => /^\s*(?:Tests?|Test Suites|Test Files):?\s.*\b\d+ failed/.test(l));
   const suite = tested ? lines.findIndex((l) => /Test suite failed to run|Failed Suites/.test(l)) : -1;
   const rules = tested && suite < 0 ? RULES.filter((rule) => rule.tests) : RULES;
@@ -447,4 +467,4 @@ function diagnose(log) {
   return null;
 }
 
-module.exports = { diagnose };
+module.exports = { diagnose, tidy };

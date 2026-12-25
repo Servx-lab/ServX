@@ -11,6 +11,7 @@ This folder contains structured documentation for the ServX monorepo: the **web*
 | REST API | [api/README.md](./api/README.md) | Express routes by domain |
 | Packages | [packages/types.md](./packages/types.md) | Shared types, errors, crypto |
 | Worker | [worker/overview.md](./worker/overview.md) | Background jobs |
+| Making every feature real | [production-readiness/README.md](./production-readiness/README.md) | Research, plan, implementation and test report of the current work |
 | Concepts | [concepts/team-access-and-granular-permissions.md](./concepts/team-access-and-granular-permissions.md) | Team & access model |
 
 ## Web documentation index

@@ -131,7 +131,7 @@ The `hosting_vault`, `db_vault`, and `incidents` tables are created outside trac
 
 ### 3.3 Parallelized Incident Poller
 
-**File:** `apps/api/src/workers/incidentPoller.ts`
+**File:** `apps/api/src/workers/incidentPoller.ts` (since replaced by `apps/api/src/domains/automedic/hostingWatch.ts`)
 
 **Problem:** The incident poller processed hosting connections sequentially (one at a time), and fetched user profiles individually per connection with new incidents.
 

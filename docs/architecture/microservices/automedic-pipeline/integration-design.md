@@ -11,8 +11,8 @@ AutoMedic acts as the proactive operational watcher for the ServX ecosystem, mai
 2. **Log Acquisition:** Upon detecting a failed deployment, it immediately fetches both build and runtime logs from the provider.
 3. **Regex Classification Pipeline:** 
    - Evaluates logs against a complex regex ruleset.
-   - **T1 Errors:** Trivial, auto-fixable issues (e.g., missing dependencies, syntax errors).
-   - **T2 Errors:** Complex logical or configuration issues requiring deeper codebase analysis.
+   - **T1 Errors:** A setting or a package fixes it (e.g., a missing dependency or environment variable).
+   - **T2 Errors:** Someone must look at the code (e.g., type errors, failing tests, crashes).
 4. **Orchestration:** 
    - Persists the classified incident to the Supabase `incidents` table.
    - Pushes real-time alerts to the Main-UI frontend via Server-Sent Events (SSE).

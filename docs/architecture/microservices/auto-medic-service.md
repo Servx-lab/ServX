@@ -1,11 +1,13 @@
 # AutoMedic Service — Technical Design
 
+> **State:** tested, but not deployed. The pipeline that ServX users see runs in the ServX API: [auto-medic-monitoring.md](../../features/auto-medic-monitoring.md). This service does the same for Vercel and Render accounts and writes the same rows, so it can take over later.
+
 ## Overview
 
 AutoMedic is a standalone Express microservice that monitors deployment health by polling Vercel and Render APIs for deployment failures, classifying errors, persisting incidents, streaming real-time alerts via SSE, and escalating complex errors to the Exposure Analysis service.
 
 - **Repository:** https://github.com/Servx-lab/Automedic-Pipeline.git
-- **Render Account:** #1 (dedicated, 512 MB RAM)
+- **Host:** none at the moment. It needs a plan that does not sleep, and not the account of the ServX API: that one's free hours are used up
 - **Port:** 3001
 - **Runtime:** Node.js (CommonJS)
 
@@ -27,14 +29,16 @@ Automedic-Pipeline/
     │   └── auth.js                  # Supabase JWT verification middleware
     ├── routes/
     │   ├── logs.js                  # GET /api/logs/vercel, GET /api/logs/render
-    │   ├── incidents.js             # GET /api/incidents, GET /api/incidents/:id
-    │   ├── stream.js                # GET /api/stream (SSE endpoint)
+    │   ├── incidents.js             # GET /api/incidents/latest, PATCH /api/incidents/:id/status
+    │   ├── stream.js                # GET /api/automedic/stream (SSE endpoint)
     │   └── escalate.js              # POST /api/escalate (manual escalation)
     ├── services/
     │   ├── credentialService.js     # Fetch hosting credentials from Supabase
     │   ├── vercelLogService.js      # Fetch Vercel deployment status + logs
     │   ├── renderLogService.js      # Fetch Render deployment status + logs
-    │   ├── errorClassifier.js       # Regex-based T1/T2 error classification
+    │   ├── errorClassifier.js       # Cause and tier of a failure
+    │   ├── diagnose.js              # The rules, shared with ServX
+    │   ├── redact.js                # Hides secrets, shared with ServX
     │   ├── incidentService.js       # Save/query incidents in Supabase
     │   ├── escalationService.js     # Forward T2 incidents to Exposure service
     │   └── pollingService.js        # Main polling loop (30s interval)
@@ -54,33 +58,24 @@ The heart of AutoMedic. Runs a continuous loop that:
    - Checks if any deployment has status `ERROR` or `FAILED`
    - If failed, fetches deployment logs
    - Passes logs to the error classifier
-3. Classifies errors into tiers:
-   - **T1 (Auto-fixable):** Common errors like missing env vars, build timeouts, module not found
-   - **T2 (Escalate):** Complex errors requiring codebase analysis
+3. Finds the cause with rules, and sorts it into tiers:
+   - **T1:** a setting or a package fixes it
+   - **T2:** someone must look at the code
 4. Saves incidents to Supabase `incidents` table
 5. Broadcasts new incidents via SSE to connected frontends
 6. For T2 errors, calls the Exposure service's `/api/escalate-incident` endpoint
+
+7. Ends the incidents of a project when a later deployment works. A working preview does not end a failure of the live site
 
 **Polling interval:** 30 seconds (configurable via `POLL_INTERVAL_MS`)
 **Max concurrent polls:** 50 (configurable via `MAX_CONCURRENT_POLLS`)
 
 ### Error Classifier (`errorClassifier.js`)
 
-Regex-based classification engine. Zero AI tokens, zero external API calls.
+Asks `diagnose.js` for the cause and gives it a tier. `diagnose.js` is the same file as in the ServX API; [what it knows](../../production-readiness/implementation.md#what-the-rules-know). No AI, no requests.
 
-**T1 Patterns (auto-fixable):**
-- Missing environment variables
-- Build timeouts
-- Module not found errors
-- Port already in use
-- Package install failures
-
-**T2 Patterns (escalate to Exposure):**
-- TypeScript type errors
-- Runtime exceptions with stack traces
-- Import/export errors
-- Syntax errors
-- Unknown/unrecognized errors
+- **T1:** missing, unknown or conflicting packages, lockfile, scripts, commands, environment variables, ports, rights, connections, memory, disk
+- **T2:** everything else, also a cause no rule knows
 
 ### Vercel Log Service (`vercelLogService.js`)
 
@@ -99,20 +94,20 @@ Regex-based classification engine. Zero AI tokens, zero external API calls.
 ### Incident Service (`incidentService.js`)
 
 - Saves incidents to Supabase `incidents` table
-- Generates error signature for deduplication: `provider:projectId:errorType:hash`
-- Prevents duplicate incidents for the same error
-- Provides query endpoints for frontend
+- The id is `DEP-<account>-<deployment>`, the same as in the ServX API, so a failure is stored once
+- Leaves a row alone that already has a cause
+- Hides secrets (`redact.js`) before storing
 
 ### Escalation Service (`escalationService.js`)
 
 - Forwards T2 incidents to Exposure service
-- Sends: `incidentId`, `userId`, `errorLogs`, `errorSignature`, `classification`, `owner`, `repo`
+- Sends: `incidentId`, `userId`, `owner`, `repo`, `sha` (the commit that failed) and the lines of the log around the error, without secrets
 - Includes `X-Service-Token` header for service auth
 - Fire-and-forget (doesn't block the polling loop)
 
 ### SSE Stream (`stream.js`)
 
-- Endpoint: `GET /api/stream`
+- Endpoint: `GET /api/automedic/stream`
 - Maintains list of connected clients
 - Broadcasts new incidents in real-time
 - Sends heartbeat every 15 seconds to keep connection alive
@@ -125,9 +120,9 @@ Regex-based classification engine. Zero AI tokens, zero external API calls.
 | GET | `/health` | None | Health check |
 | GET | `/api/logs/vercel?projectId=xxx` | Supabase JWT | Fetch Vercel deployment logs |
 | GET | `/api/logs/render?serviceId=xxx` | Supabase JWT | Fetch Render deployment logs |
-| GET | `/api/incidents` | Supabase JWT | List all incidents |
-| GET | `/api/incidents/:id` | Supabase JWT | Get single incident |
-| GET | `/api/stream` | Supabase JWT (query param) | SSE real-time incident stream |
+| GET | `/api/incidents/latest` | Supabase JWT | The latest incident |
+| PATCH | `/api/incidents/:id/status` | Supabase JWT | Close or open an incident |
+| GET | `/api/automedic/stream` | Supabase JWT (query param) | SSE real-time incident stream |
 | POST | `/api/escalate` | Supabase JWT | Manually escalate an incident |
 
 ## Environment Variables
@@ -140,6 +135,7 @@ Regex-based classification engine. Zero AI tokens, zero external API calls.
 | `SUPABASE_URL` | Yes | — | Supabase project URL |
 | `SUPABASE_KEY` | Yes | — | Supabase service role key |
 | `EXPOSURE_SERVICE_URL` | Yes | — | Exposure service URL for escalations |
+| `ENCRYPTION_KEY` | Yes | — | The same as in the ServX API: it opens the saved hosting accounts |
 | `SERVICE_AUTH_TOKEN` | Yes | — | Shared secret for service auth |
 | `POLL_INTERVAL_MS` | No | 30000 | Polling interval in milliseconds |
 | `MAX_CONCURRENT_POLLS` | No | 50 | Max concurrent deployment polls |
