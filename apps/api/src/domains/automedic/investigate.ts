@@ -1,3 +1,4 @@
+import { alertUser } from '../alerts/deliver';
 import { supabaseAdmin } from '../../utils/supabaseAdmin';
 import { request, toGithubError } from '../github/client';
 import { withGithub } from '../github/token';
@@ -134,6 +135,8 @@ export async function investigate(row: IncidentRow): Promise<void> {
       })
       .eq('id', row.id);
     if (error) throw error;
+    // The cause is known now, so the user can be told
+    if (giveUp) void alertUser(row.user_id);
     console.log(`[Auto-Medic] ${row.id}: ${metadata.diagnosis?.kind ?? 'no answer yet'} in ${Date.now() - started} ms`);
   } finally {
     running.delete(row.id);

@@ -40,5 +40,18 @@ export const DB_PROVIDERS = [
 	'MariaDB',
 ] as const;
 
-/** Canonical frontend origin: the first entry when FRONTEND_URL lists several for CORS. */
-export const FRONTEND_URL = (process.env.FRONTEND_URL || 'http://localhost:5173').split(',')[0].trim();
+/** Where the public ServX website is. */
+export const PUBLIC_SITE = 'https://servx.vercel.app';
+
+/**
+ * The website that links in messages and redirects lead to. FRONTEND_URL can list several addresses for CORS,
+ * local ones among them; a link to localhost is of use to nobody when the server runs in the cloud.
+ */
+export function frontendUrl(env: Record<string, string | undefined> = process.env): string {
+	const listed = (env.FRONTEND_URL ?? '').split(',').map((url) => url.trim().replace(/\/+$/, '')).filter(Boolean);
+	const reachable = listed.find((url) => !/^https?:\/\/(localhost|127\.|\[::1\])/i.test(url));
+	// Render sets RENDER on every server it runs
+	return reachable ?? (env.RENDER ? PUBLIC_SITE : listed[0] ?? 'http://localhost:5173');
+}
+
+export const FRONTEND_URL = frontendUrl();
