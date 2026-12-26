@@ -18,6 +18,7 @@ const Index            = lazy(() => import("./pages/Index"));
 const Databases        = lazy(() => import("./features/databases"));
 const GitHub           = lazy(() => import("./features/github"));
 const HostingRender    = lazy(() => import("./features/hosting"));
+const Uptime           = lazy(() => import("./features/uptime"));
 const ProfileSettings  = lazy(() => import("./pages/ProfileSettings"));
 const AutoMedic        = lazy(() => import("./pages/AutoMedic"));
 const Operations       = lazy(() => import("./features/operations"));
@@ -95,6 +96,7 @@ const App = () => (
                   <Route path="/databases"            element={<Databases />} />
                   <Route path="/github"               element={<GitHub />} />
                   <Route path="/hosting/:providerId/:connectionId?"  element={<HostingRender />} />
+                  <Route path="/uptime"               element={<Uptime />} />
                   <Route path="/auto-medic"           element={<AutoMedic />} />
                   <Route path="/operations"           element={<Operations />} />
                   <Route path="/admin"                element={<Administrator />} />

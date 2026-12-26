@@ -1,5 +1,6 @@
 import { FRONTEND_URL, HOSTING_PROVIDERS } from '@servx/config';
 import type { IncidentRow } from '../automedic/incidents';
+import { deploymentOf, UPTIME, type EventRow } from '../uptime/events';
 
 /** What is said, before it is put into the form of Slack, Discord, … */
 export interface Message {
@@ -15,12 +16,16 @@ export interface Message {
 export interface Item {
   id: string;
   name: string;
+  /** What happened, where "name failed" does not say it. */
+  title?: string;
   source: string;
   branch?: string | null;
   cause?: string;
   /** The file and line the log names. */
   place?: { text: string; url?: string };
   commit?: { sha: string; message?: string; author?: string; url?: string };
+  /** How long before it broke the commit went live. */
+  liveBefore?: string;
   brokenFor?: string;
   failedAt: string;
   fixedAt?: string;
@@ -29,6 +34,7 @@ export interface Item {
 
 const MAX_ITEMS = 5;
 const PAGE = `${FRONTEND_URL}/auto-medic`;
+const UPTIME_PAGE = `${FRONTEND_URL}/uptime`;
 
 /** One line, and not longer than anyone reads in a chat. */
 const short = (text: unknown, max: number): string => {
@@ -46,7 +52,30 @@ export function duration(ms: number): string {
   return minutes % 60 ? `${unit(hours, 'hour')} ${unit(minutes % 60, 'minute')}` : unit(hours, 'hour');
 }
 
+/** An address that is down, or whose certificate ends. */
+function addressItem(row: IncidentRow, event: 'failed' | 'fixed'): Item {
+  const { kind, reason, monitor_id, deployment, started_at, ended_at } = row.event as EventRow;
+  const name = short(row.metadata.name, 80);
+  const item: Item = { id: row.id, name, source: 'Uptime', failedAt: started_at, url: `${UPTIME_PAGE}?address=${monitor_id}` };
+  if (event === 'fixed') {
+    if (kind === 'certificate') return { ...item, title: `${name} has a new certificate`, fixedAt: ended_at! };
+    return { ...item, title: `${name} is up again`, fixedAt: ended_at!, brokenFor: duration(Date.parse(ended_at!) - Date.parse(started_at)) };
+  }
+  if (kind === 'certificate') return { ...item, title: `The certificate of ${name} ends soon`, cause: short(reason, 200) };
+  const live = deploymentOf({ deployment });
+  return {
+    ...item,
+    title: `${name} is down`,
+    cause: short(reason, 200),
+    ...(live?.sha && {
+      commit: { sha: live.sha, message: short(live.message, 100), url: live.url ?? undefined },
+      liveBefore: duration(Date.parse(started_at) - Date.parse(live.at)),
+    }),
+  };
+}
+
 function toItem(row: IncidentRow, event: 'failed' | 'fixed'): Item {
+  if (row.metadata.source === UPTIME) return addressItem(row, event);
   const { diagnosis, commit, fixed, branch, sha, repo, source = '' } = row.metadata;
   const item: Item = {
     id: row.id,
@@ -86,16 +115,18 @@ function toItem(row: IncidentRow, event: 'failed' | 'fixed'): Item {
 export function compose(event: 'failed' | 'fixed', rows: IncidentRow[]): Message {
   const items = rows.slice(0, MAX_ITEMS).map((row) => toItem(row, event));
   const [first] = items;
+  const addresses = rows.filter((row) => row.metadata.source === UPTIME).length;
+  const things = addresses === 0 ? 'deployments or pipelines' : addresses === rows.length ? 'addresses' : 'things';
   const title =
     items.length === 1
-      ? event === 'failed' ? `${first.name} failed` : `${first.name} works again`
-      : event === 'failed' ? `${rows.length} deployments or pipelines failed` : `${rows.length} deployments or pipelines work again`;
-  return { event, title, items, more: rows.length - items.length, url: items.length === 1 ? first.url : PAGE };
+      ? first.title ?? (event === 'failed' ? `${first.name} failed` : `${first.name} works again`)
+      : event === 'fixed' ? `${rows.length} ${things} work again` : `${rows.length} ${things} ${addresses ? 'need attention' : 'failed'}`;
+  return { event, title, items, more: rows.length - items.length, url: items.length === 1 ? first.url : addresses === rows.length ? UPTIME_PAGE : PAGE };
 }
 
 export const testMessage = (): Message => ({
   event: 'test',
-  title: 'ServX is connected. Failed deployments and pipelines will be told here.',
+  title: 'ServX is connected. Failed deployments, pipelines and addresses that are down will be told here.',
   items: [],
   more: 0,
   url: PAGE,
@@ -118,10 +149,10 @@ const linesOf = (item: Item, { escape, link }: Style): string[] => {
   const lines: string[] = [];
   if (item.cause) lines.push(escape(item.cause));
   if (item.place) lines.push(`File: ${linked(item.place.text, item.place.url)}`);
-  if (item.brokenFor) lines.push(`It was broken for ${item.brokenFor}.`);
+  if (item.brokenFor) lines.push(`It was ${item.source === 'Uptime' ? 'down' : 'broken'} for ${item.brokenFor}.`);
   if (commit) {
     const about = [commit.message, commit.author && `by ${commit.author}`].filter(Boolean).join(', ');
-    lines.push(`Commit: ${linked(commit.sha.slice(0, 7), commit.url)}${about ? ` ${escape(about)}` : ''}`);
+    lines.push(`${item.liveBefore ? `Went live ${item.liveBefore} before` : 'Commit'}: ${linked(commit.sha.slice(0, 7), commit.url)}${about ? ` ${escape(about)}` : ''}`);
   }
   lines.push(`${item.source}${item.branch ? ` · branch ${escape(item.branch)}` : ''} · ${link('Open in ServX', item.url)}`);
   return lines;
@@ -134,7 +165,7 @@ function blocks(message: Message, style: Style): string[] {
   if (items.length === 1) return [[title, ...items[0]].join('\n')];
   return [
     title,
-    ...items.map((lines, i) => [style.bold(style.escape(message.items[i].name)), ...lines].join('\n')),
+    ...items.map((lines, i) => [style.bold(style.escape(message.items[i].title ?? message.items[i].name)), ...lines].join('\n')),
     ...(message.more ? [style.link(`and ${message.more} more`, message.url)] : []),
   ];
 }

@@ -34,6 +34,7 @@ SQL_FILES=(
     "$REPO_ROOT/supabase/migration-supabase-access-lockdown.sql"
     "$REPO_ROOT/supabase/migration-supabase-user-ownership.sql"
     "$REPO_ROOT/supabase/migration-supabase-alerts.sql"
+    "$REPO_ROOT/supabase/migration-supabase-uptime.sql"
     "$REPO_ROOT/local-dev/seed.sql"
 )
 

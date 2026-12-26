@@ -1,6 +1,6 @@
 # New features: research and plan
 
-What ServX could do next, why, how it would work with what exists, and in which order. Written on 26 December 2026, after every existing feature was tested. A feature starts when the owner picks it. Built so far: [alerts](./features/alerts.md).
+What ServX could do next, why, how it would work with what exists, and in which order. Written on 26 December 2026, after every existing feature was tested. A feature starts when the owner picks it. Built so far: [alerts](./features/alerts.md), [uptime](./features/uptime.md).
 
 ## Contents
 
@@ -43,7 +43,7 @@ Size: **S** is one pull request, **M** two or three, **L** more, with a new part
 | | Feature | In one sentence | Builds on | Size | Costs |
 |---|---|---|---|---|---|
 | 1 | [Alerts](#1-alerts) (**built**) | A message in Slack, Discord or Telegram when something breaks, and when it works again | Auto-Medic | S | free |
-| 2 | [Uptime and certificates](#2-uptime-and-certificates) | Is the site up, how fast, and when does its certificate end | watcher, Exposure Analysis | M | free |
+| 2 | [Uptime and certificates](#2-uptime-and-certificates) (**built**) | Is the site up, how fast, and when does its certificate end | watcher, Exposure Analysis | M | free |
 | 3 | [Rollback](#3-rollback) | Back to the last good version with one button | Hosting, Auto-Medic | S | free |
 | 4 | [Package watch](#4-package-watch) | Tells when a package you use has a known hole, and which version closes it | GitHub | M | free |
 | 5 | [Scheduled backups](#5-scheduled-backups) | A backup every night in your own storage, with proof that it can be put back | Databases, backups | M | your storage |
@@ -83,6 +83,8 @@ Size: **S** is one pull request, **M** two or three, **L** more, with a new part
 **Learned from.** Coolify and Dokploy let the user choose per event and per channel. Telegram asks for at most one message a second per chat.
 
 ### 2. Uptime and certificates
+
+**Built.** How it works now: [uptime.md](./features/uptime.md). Below is the plan as it was.
 
 **What the user gets.** A list of their addresses, filled in from the hosting accounts and the domains in Exposure Analysis. For each: up or down, answer time of the last 24 hours, availability of 30 days, and the day the certificate ends. Down means an incident and an alert, with the last deployment beside it: "down since 14:02, two minutes after this commit".
 

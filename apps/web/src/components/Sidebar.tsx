@@ -15,6 +15,7 @@ import {
   Activity,
   LogOut,
   Mail,
+  Globe,
 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import ServXLogo from "@/components/ServXLogo";
@@ -31,6 +32,7 @@ export const groups: { label: string; items: Item[] }[] = [
     label: "Infrastructure",
     items: [
       { icon: ServerIcon, label: "Hosting & Servers", to: "/hosting/render" },
+      { icon: Globe, label: "Uptime", to: "/uptime" },
       { icon: Database, label: "Databases", to: "/databases" },
       { icon: Github, label: "GitHub", to: "/github" },
     ],
