@@ -28,7 +28,10 @@ jest.mock('../src/utils/supabaseAdmin', () => ({
         range: (from: number, to: number) => ((range = [from, to]), query),
         insert: ([row]: Row[]) => (rows.push((answer = [{ id: `c${rows.length}`, created_at: 'now', ...row }])[0]), query),
         upsert: (added: Row[]) => (rows.push(...(answer = added.filter((a) => !rows.some((row) => row.id === a.id)))), query),
-        delete: () => ({ in: async (_: string, ids: string[]) => void (incidents = incidents.filter((row) => !ids.includes(row.id))) }),
+        delete: () => ({
+          in: async (_: string, ids: string[]) => void (incidents = incidents.filter((row) => !ids.includes(row.id))),
+          eq: (k: string, v: unknown) => query.eq(k, v),
+        }),
         single: async () => ({ data: run().data[0] ?? null, error: null }),
         maybeSingle: async () => ({ data: run().data[0] ?? null, error: null }),
         then: (resolve: (result: unknown) => void) => resolve(run()),
@@ -44,7 +47,7 @@ jest.mock('../src/core/services/redisCache', () => ({
   cacheDelPattern: async () => undefined,
 }));
 
-import { getHostingProviderStatus, saveHostingToken } from '../src/domains/connections/service';
+import { deleteHostingToken, getHostingProviderStatus, saveHostingToken } from '../src/domains/connections/service';
 import { syncDeployments } from '../src/domains/automedic/hostingWatch';
 import { auditEmitter } from '../src/domains/operations/auditEmitter';
 import { flyAuthorization } from '../src/domains/hosting/providers/fly';
@@ -98,6 +101,13 @@ describe('connecting a hosting account', () => {
     expect(flyAuthorization('FlyV1 fm2_abc,fm2_def')).toBe('FlyV1 fm2_abc,fm2_def');
     expect(flyAuthorization('fm2_abc')).toBe('FlyV1 fm2_abc');
     expect(flyAuthorization('old-token')).toBe('Bearer old-token');
+  });
+});
+
+describe('disconnecting a hosting account', () => {
+  it('does not claim to have deleted an account that is not there', async () => {
+    vault = [{ id: 'c1', user_id: 'owner', provider: 'Render' }];
+    await expect(deleteHostingToken('teammate', 'render')).rejects.toThrow('This Render account is not connected.');
   });
 });
 

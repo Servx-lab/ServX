@@ -29,6 +29,8 @@ SQL_FILES=(
     "$REPO_ROOT/docs/features/access-management/migration-supabase.sql"
     "$REPO_ROOT/local-dev/schema.sql"
     "$REPO_ROOT/apps/api/supabase-schema-update.sql"
+    "$REPO_ROOT/supabase/migration-supabase-incident-details.sql"
+    "$REPO_ROOT/supabase/migration-supabase-maintenance-switches.sql"
     "$REPO_ROOT/supabase/migration-supabase-access-lockdown.sql"
     "$REPO_ROOT/local-dev/seed.sql"
 )

@@ -36,6 +36,7 @@ const ApprovalDrawer = () => {
       try {
         const fingerprint = await getDeviceUUID();
         const { data: devices } = await apiClient.get('/devices');
+        if (devices[0]?.approval_paused) return;
         if (!devices.some((d: any) => d.device_fingerprint === fingerprint && d.is_main_device)) return;
 
         // Requests sent while this page was closed or reloading never reach the stream below
