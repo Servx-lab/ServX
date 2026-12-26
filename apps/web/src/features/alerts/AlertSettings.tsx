@@ -198,12 +198,12 @@ function AddChannel() {
   );
 }
 
-/** Settings → Alerts: where the user is told that a deployment or pipeline failed. */
+/** Settings → Alerts: where the user is told what broke. */
 export function AlertSettings() {
   const { data: channels, isError } = useAlertChannels();
   return (
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
-      <Panel title="Alerts" description="Where ServX tells you that a deployment or pipeline failed, with the cause, also when no page is open." className="self-start" bodyClassName="p-0">
+      <Panel title="Alerts" description="Where ServX tells you that a deployment or pipeline failed or an address is down, also when no page is open." className="self-start" bodyClassName="p-0">
         {channels?.length ? (
           <ul>{channels.map((channel) => <Channel key={channel.id} channel={channel} />)}</ul>
         ) : (
