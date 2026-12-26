@@ -22,14 +22,16 @@ async function must<T>(query: PromiseLike<{ data: T | null; error: unknown }>): 
   return data as T;
 }
 
+export type Account = HostingAccountStatus & { provider?: string };
+
 /** The hosting accounts of a user with their services and deployments. */
-export async function hostingAccounts(uid: string, fresh = false): Promise<HostingAccountStatus[]> {
+export async function hostingAccounts(uid: string, fresh = false): Promise<Account[]> {
   // Loaded here: reading an account ends in the alerts, which know this folder
   const { getHostingProviderStatus } = await import('../connections/service');
   const rows = await must<{ provider: string }[]>(supabaseAdmin.from('hosting_vault').select('provider').eq('user_id', uid));
   const keys = [...new Set(rows.map((row) => HOSTING_DB_NAME_TO_KEY[row.provider]).filter(Boolean))];
   const answers = await Promise.all(keys.map((key) => getHostingProviderStatus(uid, key, fresh).catch(() => null)));
-  return answers.flatMap((answer) => answer?.accounts ?? []);
+  return answers.flatMap((answer, i) => (answer?.accounts ?? []).map((account) => ({ ...account, provider: keys[i] })));
 }
 
 const hostOf = (url?: string | null) => {
@@ -41,17 +43,28 @@ const hostOf = (url?: string | null) => {
 };
 
 /** What went live on this address in the day before `before`. */
-export function lastDeployment(accounts: HostingAccountStatus[], url: string, before: number): Deployment | null {
+export function lastDeployment(accounts: Account[], url: string, before: number): Deployment | null {
   const host = hostOf(url);
   const found = accounts.flatMap((account) => {
     const services = account.services.filter((service) => hostOf(service.url) === host);
-    return account.deployments.filter(
-      (d) => d.state === 'READY' && d.production !== false && d.created! <= before && d.created! > before - DAY && services.some((s) => (d.serviceId ? d.serviceId === s.id : d.name === s.name))
-    );
+    return account.deployments
+      .filter(
+        (d) => d.state === 'READY' && d.production !== false && d.created! <= before && d.created! > before - DAY && services.some((s) => (d.serviceId ? d.serviceId === s.id : d.name === s.name))
+      )
+      .map((d) => ({ ...d, account }));
   });
   const [last] = found.sort((a, b) => b.created! - a.created!);
   return last
-    ? { name: last.name ?? '', at: new Date(last.created!).toISOString(), sha: last.sha, message: last.commit, url: last.repo && last.sha ? `https://github.com/${last.repo}/commit/${last.sha}` : last.consoleUrl }
+    ? {
+        name: last.name ?? '',
+        at: new Date(last.created!).toISOString(),
+        sha: last.sha,
+        message: last.commit,
+        url: last.repo && last.sha ? `https://github.com/${last.repo}/commit/${last.sha}` : last.consoleUrl,
+        provider: last.account.provider,
+        connectionId: last.account.connectionId,
+        serviceId: last.serviceId,
+      }
     : null;
 }
 

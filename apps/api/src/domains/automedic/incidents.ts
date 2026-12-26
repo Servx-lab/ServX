@@ -23,6 +23,8 @@ export interface Run {
   message?: string | null;
   url?: string | null;
   serviceId?: string;
+  /** An earlier version was put online again. */
+  rollback?: boolean;
 }
 
 /** What an incident remembers besides its columns. */
@@ -74,6 +76,7 @@ const NEWS = 24 * 60 * 60 * 1000;
 
 /** How an incident ended when what had failed works again, and was not only closed. */
 export const WORKS_AGAIN = 'A later run worked.';
+export const WENT_BACK = 'An earlier version was put online again.';
 
 const table = () => supabaseAdmin.from('incidents');
 const idOf = (owner: string, run: string) => `DEP-${owner}-${run}`;
@@ -101,7 +104,7 @@ const closeIncident = (row: IncidentRow, fixed: IncidentDetails['fixed']) =>
 
 const fixedBy = (runs: Run[], group: string, after: number): IncidentDetails['fixed'] => {
   const run = runs.filter((r) => r.ok && r.group === group && r.at > after).sort((a, b) => a.at - b.at)[0];
-  return run && { at: new Date(run.at).toISOString(), how: WORKS_AGAIN, sha: run.sha, url: run.url };
+  return run && { at: new Date(run.at).toISOString(), how: run.rollback ? WENT_BACK : WORKS_AGAIN, sha: run.sha, url: run.url };
 };
 
 function tellOwner(uid: string, label: string, names: string[]) {

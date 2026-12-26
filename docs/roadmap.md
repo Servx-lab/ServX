@@ -1,6 +1,6 @@
 # New features: research and plan
 
-What ServX could do next, why, how it would work with what exists, and in which order. Written on 26 December 2026, after every existing feature was tested. A feature starts when the owner picks it. Built so far: [alerts](./features/alerts.md), [uptime](./features/uptime.md).
+What ServX could do next, why, how it would work with what exists, and in which order. Written on 26 December 2026, after every existing feature was tested. A feature starts when the owner picks it. Built so far: [alerts](./features/alerts.md), [uptime](./features/uptime.md), [rollback](./features/rollback.md).
 
 ## Contents
 
@@ -24,7 +24,7 @@ ServX connects a user's code, servers and databases in one place. It notices a f
 |---|---|
 | **ServX does not reach out** (closed by alerts) | A failure is found at 3 in the morning, and seen when somebody opens the page |
 | **ServX watches deployments, not the running app** | A site that deployed well and went down an hour later is not noticed |
-| **ServX finds, but rarely acts** | The cause is on the screen. Going back to the last good version is still done at Vercel or Render |
+| **ServX finds, but rarely acts** | The cause is on the screen. Going back to the last good version was done at Vercel or Render until [rollback](./features/rollback.md) |
 
 ## How the ideas were chosen
 
@@ -44,7 +44,7 @@ Size: **S** is one pull request, **M** two or three, **L** more, with a new part
 |---|---|---|---|---|---|
 | 1 | [Alerts](#1-alerts) (**built**) | A message in Slack, Discord or Telegram when something breaks, and when it works again | Auto-Medic | S | free |
 | 2 | [Uptime and certificates](#2-uptime-and-certificates) (**built**) | Is the site up, how fast, and when does its certificate end | watcher, Exposure Analysis | M | free |
-| 3 | [Rollback](#3-rollback) | Back to the last good version with one button | Hosting, Auto-Medic | S | free |
+| 3 | [Rollback](#3-rollback) (**built**) | Back to the last good version with one button | Hosting, Auto-Medic | S | free |
 | 4 | [Package watch](#4-package-watch) | Tells when a package you use has a known hole, and which version closes it | GitHub | M | free |
 | 5 | [Scheduled backups](#5-scheduled-backups) | A backup every night in your own storage, with proof that it can be put back | Databases, backups | M | your storage |
 | 6 | [Database check-up](#6-database-check-up) | Slow queries, missing indexes, tables open to the world | Databases | M | free |
@@ -102,6 +102,8 @@ Size: **S** is one pull request, **M** two or three, **L** more, with a new part
 **Learned from.** Uptime Kuma (simple, everything on one page), Gatus (conditions beyond "answers": status, text, time).
 
 ### 3. Rollback
+
+**Built.** How it works now: [rollback.md](./features/rollback.md). It lives beside each service in Hosting instead of among the tasks of Global Operations, and only the owner of the account can use it. Below is the plan as it was.
 
 **What the user gets.** On a failed or bad deployment: "Back to the version of yesterday 16:10", with its commit. A question first, then the result as it happens. The same button on an incident.
 

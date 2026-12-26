@@ -200,6 +200,7 @@ export const ConnectedDashboard: React.FC<ConnectedDashboardProps> = ({
               shared={!!activeAccount?.shared}
               timeAgo={timeAgo}
               getStateTone={getStateTone}
+              onChanged={onRefresh}
           />
 
           <DeploymentsTable 

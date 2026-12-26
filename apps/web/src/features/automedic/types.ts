@@ -11,6 +11,8 @@ export interface CommitInfo {
 /** A failed deployment or pipeline run. */
 export interface Incident {
   id: string;
+  /** The hosting account it happened in; none for GitHub. */
+  connection_id?: string | null;
   timestamp: string;
   /** "github - servx › Production" */
   path: string;
@@ -24,6 +26,8 @@ export interface Incident {
   metadata: {
     source?: string;
     name?: string;
+    serviceId?: string;
+    production?: boolean;
     repo?: string | null;
     branch?: string | null;
     url?: string | null;

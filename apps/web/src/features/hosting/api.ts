@@ -5,6 +5,8 @@ import type {
   ConnectionResponse,
   HostingEnvVariable,
   HostingStatusResponse,
+  HostingVersions,
+  RollbackProgress,
 } from './types';
 
 export async function getHostingStatus(provider: string): Promise<HostingStatusResponse> {
@@ -59,4 +61,24 @@ export async function fetchHostingEnvVariables(
 export async function getGlobalFailureHistory(): Promise<{ history: any[] }> {
   const res = await apiClient.get<{ history: any[] }>('/hosting/failures/history');
   return res.data;
+}
+
+/** One service of a connected account. */
+export interface ServiceRef {
+  connectionId: string;
+  serviceId: string;
+  name: string;
+}
+
+export async function getVersions({ connectionId, serviceId }: ServiceRef): Promise<HostingVersions> {
+  return (await apiClient.get(`/hosting/${connectionId}/versions`, { params: { serviceId } })).data;
+}
+
+/** Puts a version online again. The answer is what `getRollback` needs to follow it. */
+export async function startRollback({ connectionId, ...body }: ServiceRef & { versionId: string }): Promise<string> {
+  return (await apiClient.post(`/hosting/${connectionId}/rollback`, body)).data.ref;
+}
+
+export async function getRollback({ connectionId, serviceId }: ServiceRef, versionId: string, ref: string): Promise<RollbackProgress> {
+  return (await apiClient.get(`/hosting/${connectionId}/rollback`, { params: { serviceId, versionId, ref } })).data;
 }

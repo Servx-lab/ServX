@@ -9,6 +9,10 @@ export interface Deployment {
   sha?: string | null;
   message?: string | null;
   url?: string | null;
+  /** Where it can be taken back. */
+  provider?: string;
+  connectionId?: string;
+  serviceId?: string;
 }
 
 /** A row of monitor_events, with the address it belongs to. */

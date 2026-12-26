@@ -24,5 +24,6 @@ The record of the work that takes ServX from a console that looks finished to on
 | Separate service: Exposure-Analysis | merged, not deployed | Exposure-Analysis, number 4 (private repository) | [exposure-service.md](../architecture/microservices/exposure-service.md) |
 | Every user's data kept apart | live | [#98](https://github.com/Servx-lab/ServX/pull/98) | [data-ownership.md](../concepts/data-ownership.md) |
 | Uptime (new) | live | [#101](https://github.com/Servx-lab/ServX/pull/101) | [uptime.md](../features/uptime.md) |
+| Rollback (new) | live | [#102](https://github.com/Servx-lab/ServX/pull/102) | [rollback.md](../features/rollback.md) |
 | Alerts (new) | live | [#100](https://github.com/Servx-lab/ServX/pull/100) | [alerts.md](../features/alerts.md) |
 | Attack Paths, Administration, Emails, sign-in and settings | next, one at a time | | [plan.md](./plan.md#what-comes-next) |

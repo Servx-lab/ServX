@@ -14,7 +14,7 @@ export const PROVIDER_CONFIGS: Record<string, ProviderConfig> = {
     tokenLabel: 'Vercel Personal Access Token', placeholder: 'Paste the token',
     tokenPageUrl: 'https://vercel.com/account/tokens', tokenPageLabel: 'Open Vercel Tokens Page',
     guideTitle: 'How to generate your Vercel token',
-    guideSubtitle: 'Follow these steps to create a Personal Access Token from your Vercel dashboard. ServX uses it to read your projects, deployments and environment variables, to register a webhook for failed deployments, and to update your Edge Config when you switch maintenance mode.',
+    guideSubtitle: 'Follow these steps to create a Personal Access Token from your Vercel dashboard. ServX uses it to read your projects, deployments and environment variables, to register a webhook for failed deployments, to put an earlier version online when you ask for it, and to update your Edge Config when you switch maintenance mode.',
     steps: [
       { title: 'Open Account Settings', detail: 'Click your profile picture in the top-right corner of Vercel, then select Account Settings.' },
       { title: 'Navigate to Tokens', detail: 'In the left sidebar, click Tokens to open the token management page.' },
@@ -46,7 +46,7 @@ export const PROVIDER_CONFIGS: Record<string, ProviderConfig> = {
     tokenLabel: 'Railway API Token', placeholder: 'xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx',
     tokenPageUrl: 'https://railway.com/account/tokens', tokenPageLabel: 'Open Railway Tokens Page',
     guideTitle: 'How to generate your Railway token',
-    guideSubtitle: 'Follow these steps to create an API Token from your Railway account. ServX uses it to read your projects, deployments, logs and environment variables.',
+    guideSubtitle: 'Follow these steps to create an API Token from your Railway account. ServX uses it to read your projects, deployments, logs and environment variables, and to put an earlier version online when you ask for it.',
     steps: [
       { title: 'Open Account Settings', detail: 'Click your avatar in the bottom-left of Railway, then select Account Settings.' },
       { title: 'Navigate to Tokens', detail: 'Click the Tokens tab to open the API token management page.' },
@@ -62,11 +62,11 @@ export const PROVIDER_CONFIGS: Record<string, ProviderConfig> = {
     tokenLabel: 'DigitalOcean Personal Access Token', placeholder: 'dop_v1_xxxxxxxxxxxxxxxx',
     tokenPageUrl: 'https://cloud.digitalocean.com/account/api/tokens', tokenPageLabel: 'Open DigitalOcean API Tokens',
     guideTitle: 'How to generate your DigitalOcean token',
-    guideSubtitle: 'Follow these steps to create a Personal Access Token from the DigitalOcean cloud console. ServX uses it to read your apps, droplets and deployments.',
+    guideSubtitle: 'Follow these steps to create a Personal Access Token from the DigitalOcean cloud console. ServX uses it to read your apps, droplets and deployments, and to put an earlier version online when you ask for it.',
     steps: [
       { title: 'Open API Settings', detail: 'In the DigitalOcean dashboard, click API in the left sidebar (under Account).' },
       { title: 'Generate Token', detail: 'Under Personal access tokens, click Generate New Token.' },
-      { title: 'Configure & Copy', detail: 'Name it "ServX Connection", select Read Only (or custom scopes with read for account, app and droplet), click Generate Token, then copy the dop_v1_... value.' },
+      { title: 'Configure & Copy', detail: 'Name it "ServX Connection", select custom scopes with read for account, app and droplet, and update for app if ServX may put earlier versions online, click Generate Token, then copy the dop_v1_... value.' },
     ],
     defaultKeyName: 'ServX Connection',
     consoleUrl: 'https://cloud.digitalocean.com',

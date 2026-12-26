@@ -7,7 +7,7 @@ Lists failed deployments and pipelines with their cause. What happens on the ser
 | Part | File | Shows |
 |---|---|---|
 | List | `IncidentList.tsx` | failures, newest first, open or fixed |
-| Details | `IncidentDetail.tsx` | the cause, file and line, commit, the lines of the log, what to do. Buttons: read again, close, open again |
+| Details | `IncidentDetail.tsx` | the cause, file and line, commit, the lines of the log, what to do. Buttons: read again, close, open again, [roll back](../../features/rollback.md) |
 | Watched | `WatchPanel.tsx` | repositories and accounts, the last check, missing permissions, whether alerts are on, "Check now" |
 | Message | `useFailureAlerts()` in `hooks.ts` | a short message on every page of the console when something new fails |
 

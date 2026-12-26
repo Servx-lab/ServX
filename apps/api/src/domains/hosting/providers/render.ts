@@ -1,7 +1,7 @@
 import type { HostingDeployment, HostingService } from '@servx/types';
 
 import { mapWithConcurrency } from '../../exposure/discovery';
-import { firstLine, logLine, optional, request, time, type HostingProvider } from './http';
+import { firstLine, logLine, optional, progressOf, request, time, VERSIONS, type HostingProvider } from './http';
 
 // https://api-docs.render.com/reference
 
@@ -11,6 +11,9 @@ const DAY = 24 * 60 * 60 * 1000;
 
 const get = (token: string, path: string, params: Record<string, unknown> = {}) =>
   request('Render', { url: `https://api.render.com/v1${path}`, params, headers: { Authorization: `Bearer ${token}` } });
+
+const post = (token: string, path: string, data: unknown) =>
+  request('Render', { method: 'POST', url: `https://api.render.com/v1${path}`, data, headers: { Authorization: `Bearer ${token}` } });
 
 /** Every list answers `[{ <item>, cursor }]`; the last cursor asks for the next page. */
 async function list(token: string, path: string, item: string): Promise<any[]> {
@@ -76,6 +79,7 @@ export const render: HostingProvider = {
           sha: d.commit?.id ?? null,
           production: true,
           error: FAILURES[d.status] ?? null,
+          rollback: d.trigger === 'rollback',
         }))
       );
       return {
@@ -135,5 +139,34 @@ export const render: HostingProvider = {
   async variables(token, serviceId) {
     const rows = await list(token, `/services/${encodeURIComponent(serviceId)}/env-vars`, 'envVar');
     return rows.map((row) => ({ key: row.key, value: row.value ?? '' }));
+  },
+
+  // https://render.com/docs/rollbacks
+  rollback: {
+    async versions(token, serviceId) {
+      const path = `/services/${encodeURIComponent(serviceId)}`;
+      const [service, rows] = await Promise.all([get(token, path), get(token, `${path}/deploys`, { limit: PAGE })]);
+      const deploys: any[] = rows.map((row: any) => row.deploy);
+      return {
+        versions: deploys
+          .filter((d) => d.status === 'live' || d.status === 'deactivated')
+          .slice(0, VERSIONS)
+          .map((d) => ({ id: d.id, created: time(d.createdAt), commit: firstLine(d.commit?.message) ?? d.image?.ref ?? null, sha: d.commit?.id ?? null, online: d.status === 'live' })),
+        deploying: deploys.some((d) => ['BUILDING', 'QUEUED'].includes(deployState(d.status))),
+        // Render's own pages disagree on whether a rollback switches this off, so the setting is read
+        ...(service.autoDeploy === 'no' && { held: 'Automatic deployments of this service are switched off at Render. A new commit goes online only when you deploy it there or switch them on again.' }),
+        effects: [
+          'Render starts the finished build of that version again. This usually takes one or two minutes, and the version online now stays until then.',
+          'Its environment variables come back with it, until the next normal deployment.',
+          'Render keeps only the latest builds (5 on the free plan) and refuses older ones.',
+        ],
+        consoleUrl: service.dashboardUrl ?? null,
+      };
+    },
+    start: async (token, serviceId, deployId) => (await post(token, `/services/${encodeURIComponent(serviceId)}/rollback`, { deployId })).id,
+    async progress(token, serviceId, _deployId, ref) {
+      const { status } = await get(token, `/services/${encodeURIComponent(serviceId)}/deploys/${encodeURIComponent(ref)}`);
+      return progressOf(deployState(status), FAILURES[status]);
+    },
   },
 };

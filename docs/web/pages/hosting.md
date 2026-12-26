@@ -11,4 +11,5 @@ Per-provider hosting UI (Vercel, Render, Railway, Fly.io, DigitalOcean, AWS, etc
 
 ## Client
 
+- `components/RollbackDialog.tsx`, `versions.ts` — put an earlier version online ([rollback.md](../../features/rollback.md)); also used by Auto-Medic and Uptime
 - `api.ts`, `hooks.ts`, `types.ts` — feature API layer
