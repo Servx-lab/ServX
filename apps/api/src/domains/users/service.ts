@@ -1,9 +1,5 @@
 import { supabaseAdmin } from '../../utils/supabaseAdmin';
 
-function escapeRegex(s: string): string {
-  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
-
 /** Every Supabase Auth account. Supabase returns them in pages of 50 unless asked otherwise. */
 export async function listAuthUsers() {
   const users = [];
@@ -27,15 +23,14 @@ export interface SafeUserSearchHit {
  * ILIKE search on Supabase user profiles. Returns safe fields only.
  */
 export async function searchUsers(q: string): Promise<SafeUserSearchHit[]> {
-  const trimmed = (q || '').trim();
+  // These characters have a meaning in the filter below
+  const trimmed = (q || '').replace(/[,()"\\%*]/g, ' ').trim();
   if (trimmed.length < 3) {
     return [];
   }
 
   const limit = 100;
   const resultsMap = new Map<string, SafeUserSearchHit>();
-
-  console.log(`[Users] Comprehensive search for: "${trimmed}"`);
 
   // 1. Search in user_profiles (Public profiles)
   try {
@@ -85,8 +80,6 @@ export async function searchUsers(q: string): Promise<SafeUserSearchHit[]> {
     console.error('[Users] Auth search failed:', err);
   }
 
-  const finalResults = Array.from(resultsMap.values()).slice(0, limit);
-  console.log(`[Users] Found ${finalResults.length} total unique results`);
-  return finalResults;
+  return Array.from(resultsMap.values()).slice(0, limit);
 }
 

@@ -42,7 +42,7 @@ export async function listAssets(req: any, res: Response, next: NextFunction): P
 // POST /api/exposure/scan  { domain }
 export async function startScan(req: any, res: Response, next: NextFunction): Promise<void> {
   try {
-    const result = await runScan(req.user.uid, req.user.email, req.body?.domain);
+    const result = await runScan(req.user.uid, req.body?.domain);
     res.status(200).json({ message: 'Scan complete', ...result });
   } catch (err) {
     next(err);

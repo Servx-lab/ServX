@@ -20,7 +20,7 @@ Team roster: invite by email with role, revoke, and **granular access** panel (r
 
 - `GET /api/admin/me`, `GET /api/admin/list`, `GET /api/admin/permissions/:userId` — any team member
 - `POST /api/admin/invite`, `DELETE /api/admin/revoke/:id`, `POST /api/admin/permissions/update`, `GET /api/admin/resources` — owner only; the page hides these controls from everyone else
-- `GET /api/users/search?q=` — requires auth + admin or bootstrap — [api/domain-users.md](../../api/domain-users.md)
+- `GET /api/users/search?q=` — team owners only — [api/domain-users.md](../../api/domain-users.md)
 
 ## Concept doc
 

@@ -9,39 +9,58 @@ export interface CachedData {
 
 const CACHE_KEY = 'servx_cached_data';
 
-export function readCache(): CachedData | null {
+/** The signed-in user. What is stored belongs to one user, and nobody else reads or adds to it. */
+let owner: string | null = null;
+
+const read = (): (CachedData & { owner?: string }) | null => {
   try {
     return JSON.parse(localStorage.getItem(CACHE_KEY) ?? 'null');
   } catch {
     return null;
   }
+};
+
+/** Called with every change of session, before any page shows. Throws away what another user left. */
+export function setCacheOwner(userId: string | null): void {
+  owner = userId;
+  if (!userId || read()?.owner !== userId) localStorage.removeItem(CACHE_KEY);
+}
+
+export function readCache(): CachedData | null {
+  const stored = read();
+  return owner && stored?.owner === owner ? stored : null;
+}
+
+/** An answer can arrive after its user has left: it is not stored then. */
+export function writeCache(userId: string | null, newData: Partial<CachedData>): void {
+  if (!userId || userId !== owner) return;
+  const updated = {
+    connections: [],
+    githubRepos: [],
+    hostingStatuses: {},
+    ...readCache(),
+    ...newData,
+    lastUpdated: new Date().toISOString(),
+    owner: userId,
+  };
+  try {
+    localStorage.setItem(CACHE_KEY, JSON.stringify(updated));
+  } catch {
+    // Storage is full or blocked; the page still works, it only starts empty next time
+  }
 }
 
 export function useLocalCache() {
   const [data, setData] = useState<CachedData | null>(readCache);
+  const userId = owner;
 
-  const updateCache = useCallback((newData: Partial<CachedData>) => {
-    // Merge into what is stored now: each component holds its own copy, which another one may have outdated
-    const updated: CachedData = {
-      connections: [],
-      githubRepos: [],
-      hostingStatuses: {},
-      ...readCache(),
-      ...newData,
-      lastUpdated: new Date().toISOString(),
-    };
-    setData(updated);
-    try {
-      localStorage.setItem(CACHE_KEY, JSON.stringify(updated));
-    } catch {
-      // Storage is full or blocked; the page still works, it only starts empty next time
-    }
-  }, []);
+  const updateCache = useCallback(
+    (newData: Partial<CachedData>) => {
+      writeCache(userId, newData);
+      setData(readCache());
+    },
+    [userId]
+  );
 
-  const clearCache = useCallback(() => {
-    localStorage.removeItem(CACHE_KEY);
-    setData(null);
-  }, []);
-
-  return { data, updateCache, clearCache };
+  return { data, updateCache };
 }

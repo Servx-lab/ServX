@@ -26,7 +26,7 @@ export async function executeTask(
     const result = await run();
 
     auditEmitter.log(
-      req.user?.email || 'system@servx.dev',
+      req.user.id,
       'task',
       `Executed Remote Task '${task}' on target service '${targetId}'`
     );
@@ -59,7 +59,7 @@ export async function getAuditStream(
   res: Response,
   next: NextFunction
 ): Promise<void> {
-  const userEmail: string = req.user.email;
+  const userId: string = req.user.id;
 
   // Write headers for Server-Sent Events
   res.writeHead(200, {
@@ -72,13 +72,13 @@ export async function getAuditStream(
   res.write(`data: ${JSON.stringify({
     id: 'init',
     timestamp: new Date().toISOString(),
-    user: 'System',
+    userId,
     type: 'security',
     message: 'Live operations audit stream channel successfully initialized.'
   })}\n\n`);
 
   const onLog = (payload: any) => {
-    if (userEmail && payload.user === userEmail) {
+    if (payload.userId === userId) {
       res.write(`data: ${JSON.stringify(payload)}\n\n`);
     }
   };
@@ -144,7 +144,7 @@ export async function setDefconState(
       throw new ValidationError('Invalid DEFCON state value. Must be an integer between 1 and 5.');
     }
     
-    await updateDefconState(state, req.user?.email || 'admin@servx.dev');
+    await updateDefconState(state, req.user.id);
     res.json({ success: true, state });
   } catch (err) {
     next(err);
@@ -185,7 +185,7 @@ export async function toggleCircuit(
 
     // Log the operational change to audit logs
     auditEmitter.log(
-      req.user?.email || 'admin@servx.dev',
+      req.user.id,
       'security',
       `Manual circuit breaker for service '${service}' updated to ${state}`
     );

@@ -32,4 +32,4 @@ Each list works the same way on its own: a missing list means no limit, an empty
 
 ## User Search (`GET /api/users/search`)
 
-Resolves **Supabase `user_profiles`** documents by email, username, or name for the team invite autocomplete widget. This endpoint strictly requires a validated Supabase JWT plus active **admin membership** (or bootstrap mode if no admins exist). See [api/domain-users.md](../api/domain-users.md).
+Resolves **Supabase `user_profiles`** documents by email, username, or name for the team invite autocomplete widget. Only a team **owner** can use it.

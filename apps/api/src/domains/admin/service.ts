@@ -108,19 +108,23 @@ export async function listAdmins(): Promise<AdminRecord[]> {
   });
 }
 
-export async function revokeAdmin(id: string): Promise<void> {
+export async function revokeAdmin(id: string, callerId: string): Promise<void> {
   const target = await (Admin as any).findOne({ id });
   if (!target) {
     throw new NotFoundError('Admin not found');
   }
-  if (target.role === 'owner' && (await (Admin as any).countDocuments({ role: 'owner' })) <= 1) {
+  // Only an owner gets here, so whoever removes someone else stays behind as one
+  if (id === callerId && (await (Admin as any).countDocuments({ role: 'owner' })) <= 1) {
     throw new ConflictError('The team needs at least one owner.');
   }
 
-  // Permissions first, so a failure cannot leave them behind for someone who is no longer on the team
-  const { error } = await supabaseAdmin.from('team_access_control').delete().eq('user_id', id);
-  if (error) throw error;
-  await (AccessControl as any).deleteMany({ userId: id });
+  // Permissions first, so a failure cannot leave them behind for someone who is no longer on the team.
+  // Both ways: what was shared with them, and what they shared of their own accounts.
+  for (const column of ['user_id', 'owner_id']) {
+    const { error } = await supabaseAdmin.from('team_access_control').delete().eq(column, id);
+    if (error) throw error;
+  }
+  await (AccessControl as any).deleteMany({ $or: [{ userId: id }, { ownerId: id }] });
   await (Admin as any).deleteOne({ id });
 }
 
@@ -155,6 +159,8 @@ export async function updateAdminPermissions(
   userId: string,
   permissions: Permissions
 ): Promise<Permissions> {
+  if (!(await (Admin as any).findOne({ id: userId }))) throw new NotFoundError('This person is not on the team.');
+
   // 1. MongoDB copy first: its schema refuses malformed permissions before the primary record changes
   await (AccessControl as any).findOneAndUpdate(
     { ownerId, userId },

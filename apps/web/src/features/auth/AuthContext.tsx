@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { AuthContextValue, AuthUser } from './types';
 import { syncUser } from './api';
-import { useLocalCache } from '@/hooks/useLocalCache';
+import { setCacheOwner, writeCache } from '@/hooks/useLocalCache';
 import { disconnectGitHub as apiDisconnectGitHub } from '@/features/github/api';
 import { getConnections } from '@/features/hosting/api';
 
@@ -22,12 +22,29 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     /** What the server already knows: the user, and the GitHub token their sign-in brought. */
     const synced = React.useRef<{ uid: string; token?: string } | null>(null);
     const queryClient = useQueryClient();
-    const { updateCache, clearCache } = useLocalCache();
+    /** Whose data this tab holds, and how often that has changed from one user straight to another. */
+    const owner = React.useRef<string | null>(null);
+    const [handovers, setHandovers] = useState(0);
 
-    const prefetchUserData = useCallback(async () => {
+    /** Everything one user loaded goes before the next one is shown. Another tab can switch users without a sign-out here. */
+    const handOver = useCallback((userId: string | null) => {
+        setCacheOwner(userId);
+        if (owner.current === userId) return;
+        if (owner.current) {
+            queryClient.clear();
+            sessionStorage.clear();
+            synced.current = null;
+            setIsGitHubReady(false);
+            // The open page starts anew, with nothing left in its own state
+            if (userId) setHandovers((n) => n + 1);
+        }
+        owner.current = userId;
+    }, [queryClient]);
+
+    const prefetchUserData = useCallback(async (userId: string) => {
         await new Promise(resolve => setTimeout(resolve, 300));
-        updateCache({ connections: await getConnections().catch(() => []) });
-    }, [updateCache]);
+        writeCache(userId, { connections: await getConnections().catch(() => []) });
+    }, []);
 
     useEffect(() => {
         let mounted = true;
@@ -52,11 +69,13 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
                 let deviceStatus: string | undefined;
                 try {
-                    deviceStatus = (await syncUser(syncPayload)).error;
+                    deviceStatus = (await syncUser(syncPayload, session.access_token)).error;
                 } catch (syncError: any) {
                     deviceStatus = syncError.response?.data?.error;
                     if (deviceStatus !== 'device_denied') throw syncError;
                 }
+                // Another user took over while the server answered
+                if (owner.current !== session.user.id) return;
                 setIsDevicePendingApproval(deviceStatus === 'device_pending_approval');
                 setIsDeviceSetupRequired(deviceStatus === 'device_setup_required');
                 setIsDeviceDenied(deviceStatus === 'device_denied');
@@ -65,8 +84,9 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
                 setIsGitHubReady(true);
                 if (token) void queryClient.invalidateQueries({ queryKey: ['github'] });
-                void prefetchUserData();
+                void prefetchUserData(session.user.id);
             } catch (err: any) {
+                if (owner.current !== session.user.id) return;
                 // Let the next session event try again, and let each page show its own error meanwhile
                 synced.current = null;
                 setIsGitHubReady(true);
@@ -88,6 +108,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
                 const { data: { session } } = await supabase.auth.getSession();
                 if (!mounted) return;
 
+                handOver(session?.user?.id ?? null);
                 if (session?.user) {
                     const mappedUser: AuthUser = {
                         id: session.user.id,
@@ -132,6 +153,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
             if (!mounted) return;
 
             const currentUser = session?.user;
+            handOver(currentUser?.id ?? null);
             if (currentUser) {
                 const mappedUser: AuthUser = {
                     id: currentUser.id,
@@ -156,11 +178,6 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
             } else {
                 setUser(null);
                 setIsGitHubLinked(false);
-                setIsGitHubReady(false);
-                synced.current = null;
-                clearCache();
-                // The next user of this tab must not see what this one loaded
-                queryClient.clear();
             }
             
             setLoading(false);
@@ -170,7 +187,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
             mounted = false;
             subscription.unsubscribe();
         };
-    }, [clearCache, prefetchUserData, queryClient]);
+    }, [handOver, prefetchUserData, queryClient]);
 
     const signInWithGitHub = async () => {
         try {
@@ -239,7 +256,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     const disconnectGitHub = async () => {
         try {
             await apiDisconnectGitHub();
-            updateCache({ githubRepos: [] });
+            writeCache(owner.current, { githubRepos: [] });
             // A new session comes without the GitHub token of the sign-in, which would connect it again
             await supabase.auth.refreshSession().catch(() => undefined);
             await queryClient.resetQueries({ queryKey: ['github'] });
@@ -270,7 +287,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
             isDeviceSetupRequired,
             isDeviceDenied
         }}>
-            {children}
+            <React.Fragment key={handovers}>{children}</React.Fragment>
         </AuthContext.Provider>
     );
 };

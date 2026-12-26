@@ -67,7 +67,7 @@ export async function initDefconService(): Promise<void> {
 /**
  * Updates the global DEFCON state, syncs with Redis, and broadcasts to other Express nodes.
  */
-export async function updateDefconState(state: number, userEmail = 'system@servx.dev'): Promise<void> {
+export async function updateDefconState(state: number, userId: string): Promise<void> {
   localDefconState = state;
   const isLockdown = state === 1 || state === 3;
 
@@ -101,7 +101,7 @@ export async function updateDefconState(state: number, userEmail = 'system@servx
   if (state === 1) statusText = 'CRITICAL SYSTEM LOCKDOWN ENGAGED';
 
   auditEmitter.log(
-    userEmail,
+    userId,
     'security',
     `DEFCON Threat Level updated to DEFCON ${state} (${statusText})`
   );

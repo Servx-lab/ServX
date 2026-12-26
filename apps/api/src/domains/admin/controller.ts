@@ -58,7 +58,7 @@ export async function listAdmins(_req: Request, res: Response, next: NextFunctio
 export async function revokeAdmin(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const { id } = req.params as { id: string };
-    await revokeAdminService(id);
+    await revokeAdminService(id, req.user!.id);
     res.json({ message: 'Access revoked successfully' });
   } catch (error) {
     if (error instanceof NotFoundError) {

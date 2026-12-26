@@ -125,6 +125,22 @@ Reading the older failures of connected repositories showed two more weak spots,
 
 All of this runs in `apps/api/__tests__/automedic.test.ts` and `automedic-diagnose.test.ts` on every pull request, except the last line, which was looked at by hand.
 
+## One user cannot reach another user's data
+
+The whole product ran on one machine with four accounts: an owner with data of every kind, a teammate with a few things shared, and two strangers.
+
+| Test | Result |
+|---|---|
+| 72 requests by each stranger, with the real ids of the owner's databases, accounts, incidents, switches, groups, devices, domains and scans: read, change, delete, back up | none of the owner's data in any answer; none of the owner's rows changed |
+| Live streams of a stranger while the owner works | nothing of the owner |
+| Eight pages open as the owner, then another user signs in from a second tab | everything of the owner is gone within half a second |
+| Another user signs in on the same browser | nothing of the owner on screen or stored |
+| Sign-out while answers are still on their way | they are not stored |
+| An owner leaves the team | what they had shared is closed at once |
+| Rows in the live database without an owner, or under the wrong one | none |
+
+What this test changed: the search over all accounts is for team owners only; a removed owner's sharing ends with them; what the browser keeps now carries the user's id; the database itself refuses a row without a user. [Whose data is whose](../concepts/data-ownership.md) lists every place.
+
 ## Permissions at GitHub
 
 Read by the live server from GitHub itself, at its start:

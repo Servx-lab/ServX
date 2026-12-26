@@ -99,7 +99,7 @@ const goodMail = (domain: string) => {
 };
 const keys = () => (tables.exposure_findings ?? []).filter((f) => !f.resolved).map((f) => f.dedupe_key).sort();
 let user = 0;
-const scan = (domain = 'acme.com', uid = `user-${user}`) => runScan(uid, 'user@test', domain);
+const scan = (domain = 'acme.com', uid = `user-${user}`) => runScan(uid, domain);
 
 beforeEach(() => {
   user += 1;
