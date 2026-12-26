@@ -180,4 +180,5 @@ One at a time, with the same steps:
 2. **Administration and team access**
 3. **Emails**
 4. **Sign-in, profile and settings**
-5. Then a plan for new features
+
+New features have a plan of their own: [roadmap.md](../roadmap.md). The owner picks which one starts, and when.
