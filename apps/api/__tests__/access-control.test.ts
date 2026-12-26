@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import crypto from 'crypto';
+import { EventEmitter } from 'events';
 import axios from 'axios';
 
 interface Device {
@@ -36,7 +37,7 @@ const mockPermissions = () => {
   const query: any = {
     select: () => query,
     eq: () => query,
-    delete: () => (deleted.push('team_access_control'), { eq: async () => ({ error: null }) }),
+    delete: () => ({ eq: async (column: string) => (deleted.push(`team_access_control.${column}`), { error: null }) }),
     single: async () => ({ data: { permissions }, error: null }),
   };
   return query;
@@ -57,14 +58,18 @@ jest.mock('../models/Admin', () => ({
 }));
 jest.mock('../models/AccessControl', () => ({
   find: () => ({ select: async () => [{ ownerId: 'owner-1' }] }),
-  deleteMany: async () => deleted.push('AccessControl'),
+  deleteMany: async (filter: object) => deleted.push(`AccessControl ${JSON.stringify(filter)}`),
+  findOneAndUpdate: async () => deleted.push('stored'),
 }));
 
 import { hasRecentEmailProof, isDeviceApproved } from '../src/core/services/deviceTrust';
 import { requireRole } from '../src/core/middleware/isAdmin';
 import requireRepoEditorOrAdmin from '../src/core/middleware/requireRepoEditorOrAdmin';
-import { revokeAdmin } from '../src/domains/admin/service';
+import { revokeAdmin, updateAdminPermissions } from '../src/domains/admin/service';
+import usersRouter from '../src/domains/users/router';
 import { approveDevice, listDevices, setMainDevice } from '../src/domains/devices/controller';
+import { auditEmitter } from '../src/domains/operations/auditEmitter';
+import { getAuditStream } from '../src/domains/operations/controller';
 import { listAuthUsers } from '../src/domains/users/service';
 import { isSignedByRender, isSignedByVercel, registerProviderWebhook } from '../src/domains/webhooks/providerWebhooks';
 
@@ -177,16 +182,54 @@ describe('removing a teammate', () => {
     deleted = [];
   });
 
-  it('removes their permissions too', async () => {
-    teamMember = { role: 'viewer' };
-    await revokeAdmin('u1');
-    expect(deleted).toEqual(['team_access_control', 'AccessControl', 'Admin']);
+  it('removes what was shared with them, and what they shared', async () => {
+    teamMember = { role: 'owner' };
+    await revokeAdmin('u1', 'owner-1');
+    expect(deleted).toEqual([
+      'team_access_control.user_id',
+      'team_access_control.owner_id',
+      'AccessControl {"$or":[{"userId":"u1"},{"ownerId":"u1"}]}',
+      'Admin',
+    ]);
   });
 
-  it('keeps the last owner', async () => {
+  it('does not let the last owner leave', async () => {
     teamMember = { role: 'owner' };
-    await expect(revokeAdmin('u1')).rejects.toThrow('at least one owner');
+    await expect(revokeAdmin('u1', 'u1')).rejects.toThrow('at least one owner');
     expect(deleted).toEqual([]);
+  });
+
+  it('shares nothing with someone who is not on the team', async () => {
+    await expect(updateAdminPermissions('owner-1', 'stranger', {} as any)).rejects.toThrow('not on the team');
+    expect(deleted).toEqual([]);
+  });
+});
+
+describe('what belongs to one user', () => {
+  // The last check before the search itself
+  const guard = (usersRouter as any).stack[0].route.stack.at(-2).handle;
+
+  it('lets only a team owner search all accounts, also while the team is empty', async () => {
+    expect(await run(guard, {})).toBe(403);
+    teamMember = { role: 'viewer' };
+    expect(await run(guard, {})).toBe(403);
+    teamMember = { role: 'owner' };
+    expect(await run(guard, {})).toBe('next');
+  });
+
+  it('streams an event only to its own user', async () => {
+    const listen = async (id: string) => {
+      const sent: string[] = [];
+      const req = Object.assign(new EventEmitter(), { user: { id, email: 'same@example.com' } });
+      await getAuditStream(req, { writeHead: jest.fn(), write: (text: string) => sent.push(text) } as any, jest.fn() as any);
+      return { sent, leave: () => req.emit('close') };
+    };
+    const [ann, ben] = [await listen('ann'), await listen('ben')];
+    auditEmitter.log('ann', 'task', 'Backed up shop-db');
+    ann.leave();
+    ben.leave();
+    expect(ann.sent.join()).toContain('shop-db');
+    expect(ben.sent.join()).not.toContain('shop-db');
   });
 });
 

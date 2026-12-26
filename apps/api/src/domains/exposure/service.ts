@@ -218,19 +218,19 @@ async function scanHost({ name, answer }: Host) {
 }
 
 /** Finds what a domain shows to the internet, checks it, and stores what is wrong. */
-export async function runScan(userId: string, userEmail: string, input: string): Promise<ScanResult> {
+export async function runScan(userId: string, input: string): Promise<ScanResult> {
   const domain = normalizeDomain(input);
   claimScan(userId, domain);
   try {
-    return await scan(userId, userEmail, domain);
+    return await scan(userId, domain);
   } finally {
     running.delete(userId);
   }
 }
 
-async function scan(userId: string, userEmail: string, domain: string): Promise<ScanResult> {
+async function scan(userId: string, domain: string): Promise<ScanResult> {
   console.log(`[Exposure] Scan started for ${userId} on ${domain}`);
-  auditEmitter.log(userEmail, 'security', `🛰️ Exposure scan started for ${domain}`);
+  auditEmitter.log(userId, 'security', `🛰️ Exposure scan started for ${domain}`);
 
   const { data: earlier, error } = await supabaseAdmin
     .from('exposure_assets')
@@ -317,7 +317,7 @@ async function scan(userId: string, userEmail: string, domain: string): Promise<
 
   const score = computeExposureScore(findings, assets.map(toChecked));
   auditEmitter.log(
-    userEmail,
+    userId,
     'security',
     `🛰️ Exposure scan complete for ${domain}: score ${score.score} (${score.grade}), ${findings.length} findings`
   );

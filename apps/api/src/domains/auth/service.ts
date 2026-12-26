@@ -1,5 +1,3 @@
-import { decrypt } from '@servx/crypto';
-import { supabaseAdmin } from '../../utils/supabaseAdmin';
 const { logNewUserToSheet } = require('../../../services/sheetsService');
 import { sendServXAlertService } from '../../core/services/emailService';
 
@@ -19,15 +17,4 @@ export async function sendServXAlert(
   htmlBody: string
 ): Promise<void> {
   await sendServXAlertService(to, subject, htmlBody);
-}
-
-export async function findFirebaseConnectionId(): Promise<string | null> {
-  const { data: connection } = await supabaseAdmin
-    .from('db_vault')
-    .select('id')
-    .eq('provider', 'Firebase')
-    .limit(1)
-    .single();
-
-  return connection ? connection.id : null;
 }

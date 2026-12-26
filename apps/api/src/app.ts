@@ -26,7 +26,6 @@ import devicesRouter from './domains/devices/router';
 import exposureRouter from './domains/exposure/router';
 import automedicRouter from './domains/automedic/router';
 import { defconMiddleware } from './domains/operations/defconMiddleware';
-import { streamController } from './controllers/streamController';
 import attackPathsRouter from './domains/attack-paths/router';
 import attackPathsInternalRouter from './domains/attack-paths/internal/router';
 import internalRouter from './domains/internal/router';
@@ -154,9 +153,6 @@ export function registerApiRoutes(app: Express): void {
   app.use('/api/devices', devicesRouter);
   app.use('/api/exposure', exposureRouter);
   app.use('/api/automedic', automedicRouter);
-  // TDD SSE Endpoints
-  app.get('/api/v1/medic/stream', requireAuth, streamController);
-
   app.use('/api/attack-paths', attackPathsRouter);
   app.use('/api/internal/attack-paths', attackPathsInternalRouter);
   app.use('/api/internal', internalRouter);

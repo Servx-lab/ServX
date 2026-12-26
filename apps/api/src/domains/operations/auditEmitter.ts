@@ -1,11 +1,12 @@
 import { EventEmitter } from 'events';
 
 class AuditEmitter extends EventEmitter {
-  log(userEmail: string, actionType: 'security' | 'task' | 'maintenance' | 'auth' | 'incident', message: string) {
+  /** The stream shows an event only to the user it belongs to. */
+  log(userId: string, actionType: 'security' | 'task' | 'maintenance' | 'auth' | 'incident', message: string) {
     const payload = {
       id: Math.random().toString(36).substring(2, 9),
       timestamp: new Date().toISOString(),
-      user: userEmail,
+      userId,
       type: actionType,
       message,
     };

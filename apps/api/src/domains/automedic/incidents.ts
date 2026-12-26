@@ -100,11 +100,9 @@ const fixedBy = (runs: Run[], group: string, after: number): IncidentDetails['fi
   return run && { at: new Date(run.at).toISOString(), how: 'A later run worked.', sha: run.sha, url: run.url };
 };
 
-async function tellOwner(uid: string, label: string, names: string[]) {
-  const { data: profile } = await supabaseAdmin.from('user_profiles').select('email').eq('id', uid).maybeSingle();
-  if (!profile?.email) return;
+function tellOwner(uid: string, label: string, names: string[]) {
   const shown = [...new Set(names)].slice(0, 3).join(', ');
-  auditEmitter.log(profile.email, 'incident', names.length === 1 ? `🚨 ${label} deployment failed: ${shown}` : `🚨 ${names.length} failed deployments on ${label}: ${shown}`);
+  auditEmitter.log(uid, 'incident', names.length === 1 ? `🚨 ${label} deployment failed: ${shown}` : `🚨 ${names.length} failed deployments on ${label}: ${shown}`);
 }
 
 /**
@@ -174,7 +172,7 @@ export async function recordRuns({ uid, source, label, connectionId, runs }: Bat
 
     const excess = [...rows, ...mine].sort((a, b) => Date.parse(b.timestamp) - Date.parse(a.timestamp)).slice(keep);
     if (excess.length) await table().delete().in('id', excess.map((row) => row.id));
-    if (news.length) await tellOwner(uid, label, news.map((run) => run.name));
+    if (news.length) tellOwner(uid, label, news.map((run) => run.name));
     mine.unshift(...rows);
   }
 

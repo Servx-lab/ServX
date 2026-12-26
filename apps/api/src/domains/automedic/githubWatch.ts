@@ -208,13 +208,15 @@ async function readGithub(uid: string): Promise<GithubWatch> {
 
 const branches = new Map<string, string | null>();
 async function nameBranch(token: string, run: Run): Promise<Run> {
-  if (!branches.has(run.id)) {
+  // Vercel's id comes from a text that anyone can write into their own repository
+  const key = `${run.repo} ${run.id}`;
+  if (!branches.has(key)) {
     const named = await addBranch(token, run);
     if (named === run) return run;
     if (branches.size > MAX_SEEN) branches.clear();
-    branches.set(run.id, named.branch ?? null);
+    branches.set(key, named.branch ?? null);
   }
-  return { ...run, branch: branches.get(run.id) };
+  return { ...run, branch: branches.get(key) };
 }
 
 // ─── When ─────────────────────────────────────────────────────────────────────

@@ -72,13 +72,15 @@ export async function saveProjectGroup(
  * Delete a project group.
  */
 export async function deleteProjectGroup(userId: string, groupId: string): Promise<void> {
-  const { error } = await supabaseAdmin
+  const { data, error } = await supabaseAdmin
     .from('project_groups')
     .delete()
     .eq('id', groupId)
-    .eq('user_id', userId);
+    .eq('user_id', userId)
+    .select('id');
 
   if (error) {
     throw error;
   }
+  if (!data?.length) throw new NotFoundError('Group not found.');
 }

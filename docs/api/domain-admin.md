@@ -10,7 +10,7 @@
 | GET | `/api/admin/list` | any team member | List the team |
 | GET | `/api/admin/permissions/:userId` | any team member | Load `AccessControl` permissions |
 | POST | `/api/admin/invite` | owner | Invite a user by email as `owner`, `editor` or `viewer` |
-| DELETE | `/api/admin/revoke/:id` | owner | Remove a team member and their permissions. The last owner cannot be removed |
+| DELETE | `/api/admin/revoke/:id` | owner | Remove a team member, what was shared with them, and what they shared of their own accounts. The last owner cannot remove themself |
 | POST | `/api/admin/permissions/update` | owner | Update permissions (incl. granular allow lists) |
 | GET | `/api/admin/resources` | owner | Repos (GitHub), DB connections, hosting connections of the calling owner, for the permission panel |
 

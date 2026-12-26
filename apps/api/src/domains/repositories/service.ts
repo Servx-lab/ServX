@@ -84,7 +84,7 @@ export async function toggleMaintenance(user: { id: string; email: string }, pin
   }
 
   rememberStatus(pin, isMaintenance);
-  auditEmitter.log(user.email, 'maintenance', `Switched maintenance ${isMaintenance ? 'on' : 'off'} for ${repo.github_repo_full_name}`);
+  auditEmitter.log(user.id, 'maintenance', `Switched maintenance ${isMaintenance ? 'on' : 'off'} for ${repo.github_repo_full_name}`);
   return repo;
 }
 

@@ -7,11 +7,14 @@ declare module 'axios' {
   interface InternalAxiosRequestConfig {
     skipAuthErrorLog?: boolean;
     retryWhenAwake?: boolean;
+    accessToken?: string;
   }
   interface AxiosRequestConfig {
     skipAuthErrorLog?: boolean;
     /** Send once more if the server was asleep. Reads always do; set it only where sending twice is harmless. */
     retryWhenAwake?: boolean;
+    /** Send as this session, whoever is signed in by the time the request leaves. For data that belongs to one user. */
+    accessToken?: string;
   }
 }
 
@@ -65,6 +68,11 @@ apiClient.interceptors.request.use(
       }
     } catch (fingerprintError) {
       console.error('[apiClient] Failed to resolve device fingerprint:', fingerprintError);
+    }
+
+    if (config.accessToken) {
+      config.headers.Authorization = `Bearer ${config.accessToken}`;
+      return config;
     }
 
     let { data: { session } } = await supabase.auth.getSession();
