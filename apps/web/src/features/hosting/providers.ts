@@ -9,5 +9,8 @@ const HOSTING_KEYS: Record<string, string> = {
 
 export const hostingKey = (provider?: string): string | undefined => HOSTING_KEYS[(provider ?? '').trim().toLowerCase()];
 
+/** Providers that let ServX put an earlier version online (rollback in providers/*.ts of the API). */
+export const canGoBack = (key?: string) => ['vercel', 'render', 'railway', 'digitalocean'].includes(key ?? '');
+
 /** Connections come in one list: hosting accounts and databases. */
 export const isHostingProvider = (provider?: string) => hostingKey(provider) !== undefined;

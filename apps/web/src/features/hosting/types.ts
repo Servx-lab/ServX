@@ -8,6 +8,9 @@ export type {
   HostingService,
   HostingStatusResponse,
   HostingUser,
+  HostingVersion,
+  HostingVersions,
+  RollbackProgress,
 } from '@servx/types';
 
 export interface ConnectHostingBody {

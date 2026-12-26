@@ -1,7 +1,8 @@
+import { AppError } from '@servx/errors';
 import type { HostingDeployment, HostingService } from '@servx/types';
 
 import { mapWithConcurrency } from '../../exposure/discovery';
-import { firstLine, optional, request, time, type HostingProvider } from './http';
+import { firstLine, optional, progressOf, request, time, VERSIONS, type HostingProvider } from './http';
 
 // https://docs.digitalocean.com/reference/api
 
@@ -10,6 +11,9 @@ const MAX_PAGES = 5;
 
 const get = (token: string, path: string, params: Record<string, unknown> = {}) =>
   request('DigitalOcean', { url: `https://api.digitalocean.com/v2${path}`, params, headers: { Authorization: `Bearer ${token}` } });
+
+const post = (token: string, path: string, data: unknown) =>
+  request('DigitalOcean', { method: 'POST', url: `https://api.digitalocean.com/v2${path}`, data, headers: { Authorization: `Bearer ${token}` } });
 
 async function list(token: string, path: string, item: string): Promise<any[]> {
   const rows: any[] = [];
@@ -113,5 +117,40 @@ export const digitalocean: HostingProvider = {
     const path = `/apps/${encodeURIComponent(serviceId)}/deployments/${encodeURIComponent(deploymentId)}/logs`;
     const [build, deploy] = await Promise.all([readLog(token, path, 'BUILD'), readLog(token, path, 'DEPLOY')]);
     return [...build, ...deploy].slice(-500);
+  },
+
+  // https://docs.digitalocean.com/products/app-platform/how-to/manage-deployments/
+  rollback: {
+    async versions(token, appId) {
+      if (/^\d+$/.test(appId)) throw new AppError('A droplet is a whole server: DigitalOcean keeps no versions of it.', 422, 'NO_VERSIONS');
+      const path = `/apps/${encodeURIComponent(appId)}`;
+      const [{ app }, { deployments = [] }] = await Promise.all([get(token, path), get(token, `${path}/deployments`, { per_page: 50 })]);
+      return {
+        versions: (deployments as any[])
+          .filter((d) => d.phase === 'ACTIVE' || d.phase === 'SUPERSEDED')
+          .slice(0, VERSIONS)
+          .map((d) => ({ id: d.id, created: time(d.created_at), commit: firstLine(d.cause), sha: null, online: d.id === app.active_deployment?.id })),
+        deploying: !!(app.in_progress_deployment || app.pending_deployment),
+        ...(app.pinned_deployment && { held: 'This app is held on one version at DigitalOcean, so nothing new goes online. End that there first ("Commit" or "Revert").' }),
+        effects: [
+          'DigitalOcean deploys that version again. The version online now stays until it is ready.',
+          'The settings of the app come back with it, also its environment variables and sizes.',
+          'The next push goes online as usual and replaces it.',
+        ],
+        consoleUrl: `https://cloud.digitalocean.com/apps/${appId}`,
+      };
+    },
+    async start(token, appId, deploymentId) {
+      const path = `/apps/${encodeURIComponent(appId)}/rollback`;
+      // Not held on the old version afterwards: the repair has to be able to go online
+      const body = { deployment_id: deploymentId, skip_pin: true };
+      const check = await post(token, `${path}/validate`, body);
+      if (check.valid === false) throw new AppError(`DigitalOcean cannot go back to this version: ${firstLine(check.error?.message) ?? 'it gave no reason'}.`, 422, 'ROLLBACK_REFUSED');
+      return (await post(token, path, body)).deployment.id;
+    },
+    async progress(token, appId, _deploymentId, ref) {
+      const { deployment } = await get(token, `/apps/${encodeURIComponent(appId)}/deployments/${encodeURIComponent(ref)}`);
+      return progressOf(PHASES[deployment.phase] ?? 'UNKNOWN', failure(deployment.progress?.steps));
+    },
   },
 };

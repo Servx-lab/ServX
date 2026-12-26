@@ -9,6 +9,8 @@ import { cn } from '@/lib/utils';
 import type { HostingService, ProviderConfig } from '../types';
 import type { StateTone } from './HostingCharts';
 import { HostingEnvDialog } from '../HostingEnvDialog';
+import { canGoBack } from '../providers';
+import { RollbackDialog } from './RollbackDialog';
 import apiClient from '@/lib/apiClient';
 
 interface ServicesTableProps {
@@ -19,6 +21,8 @@ interface ServicesTableProps {
   shared: boolean;
   timeAgo: (ts?: number) => string;
   getStateTone: (state: string) => StateTone;
+  /** Another version is online now. */
+  onChanged: () => void;
 }
 
 const SHOWN = 10;
@@ -29,7 +33,8 @@ export const ServicesTable: React.FC<ServicesTableProps> = ({
   connectionId,
   shared,
   timeAgo,
-  getStateTone
+  getStateTone,
+  onChanged
 }) => {
   const providerKey = provider.key;
   const [showAll, setShowAll] = useState(false);
@@ -151,6 +156,11 @@ export const ServicesTable: React.FC<ServicesTableProps> = ({
                   </TableCell>
                   <TableCell className="px-4">
                     <div className="flex items-center justify-end gap-1">
+                      {/* A droplet is a server and has no versions */}
+                      {canGoBack(provider.key) && !shared && !svc.type?.startsWith('droplet') && (
+                        <RollbackDialog service={{ connectionId, serviceId: svc.id, name: svc.name }} onChanged={onChanged} />
+                      )}
+
                       {provider.supports.includes('variables') && !shared ? (
                         <HostingEnvDialog
                           provider={provider}

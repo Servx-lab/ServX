@@ -206,6 +206,40 @@ export interface HostingDeployment {
 	production?: boolean;
 	/** Why it failed, in one line. */
 	error?: string | null;
+	/** An earlier version that was put online again. */
+	rollback?: boolean;
+}
+
+/** A version of a service that worked, and that can be put online again. */
+export interface HostingVersion {
+	id: string;
+	created?: number;
+	commit?: string | null;
+	sha?: string | null;
+	/** Where this version alone can be looked at. */
+	url?: string | null;
+	/** The one visitors see. */
+	online: boolean;
+	/** Why the provider does not put it online again. */
+	refused?: string;
+}
+
+export interface HostingVersions {
+	label: string;
+	/** Newest first. */
+	versions: HostingVersion[];
+	/** A deployment is being built or started now. */
+	deploying: boolean;
+	/** Why the next deployment does not go online by itself, if so. */
+	held?: string;
+	/** What happens besides the version changing. */
+	effects: string[];
+	consoleUrl?: string | null;
+}
+
+export interface RollbackProgress {
+	state: 'running' | 'done' | 'failed';
+	error?: string;
 }
 
 /** One environment variable of a service. */

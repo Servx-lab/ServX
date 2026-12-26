@@ -1,5 +1,5 @@
 import type { IncidentRow } from '../automedic/incidents';
-import { WORKS_AGAIN } from '../automedic/incidents';
+import { WENT_BACK, WORKS_AGAIN } from '../automedic/incidents';
 
 /** A row of alert_channels, as far as it decides what is told. */
 export interface Channel {
@@ -61,7 +61,7 @@ export function plan(channel: Channel, incidents: IncidentRow[], messages: Told[
       if (told.state === 'done') continue;
       if (!resolved) {
         if (told.state === 'waiting' && due(told)) result.failed.push({ row, told });
-      } else if (told.state === 'waiting' || !channel.tell_fixed || fixed?.how !== WORKS_AGAIN) {
+      } else if (told.state === 'waiting' || !channel.tell_fixed || ![WORKS_AGAIN, WENT_BACK].includes(fixed?.how ?? '')) {
         // Fixed before anyone was told, or closed by the user or because the branch is gone
         result.over.push(told);
       } else if (due(told)) {

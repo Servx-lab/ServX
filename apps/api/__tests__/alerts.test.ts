@@ -55,7 +55,7 @@ jest.mock('../src/utils/supabaseAdmin', () => ({
 import { alertUser } from '../src/domains/alerts/deliver';
 import { addChannel, listChannels, removeChannel, testChannel, updateChannel } from '../src/domains/alerts/service';
 import { compose, duration, forDiscord, forSlack, forTelegram, forWebhook } from '../src/domains/alerts/message';
-import { WORKS_AGAIN, type IncidentRow } from '../src/domains/automedic/incidents';
+import { WENT_BACK, WORKS_AGAIN, type IncidentRow } from '../src/domains/automedic/incidents';
 
 const SAM = 'sam';
 const SLACK = 'https://hooks.slack.com/services/T000/B000/secretXYZ9';
@@ -134,6 +134,16 @@ describe('telling about failures', () => {
     await alertUser(SAM);
     expect(sent).toHaveLength(2);
     expect(texts()[1]).toMatch(/shop › Tests works again.*broken for 12 minutes/);
+  });
+
+  it('says that an earlier version is online after a rollback', async () => {
+    await connect();
+    add(failure('1'));
+    await alertUser(SAM);
+    later();
+    fix('1', WENT_BACK);
+    await alertUser(SAM);
+    expect(texts()[1]).toMatch(/works again.*An earlier version was put online again\./);
   });
 
   it('sends one message for two rounds at the same time', async () => {

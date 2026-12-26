@@ -1,6 +1,6 @@
 # Auto-Medic
 
-Notices every failed deployment and pipeline, says what broke, where and in which commit, and ends the incident when it is fixed. Nobody has to open a page. It explains; it does not change code.
+Notices every failed deployment and pipeline, says what broke, where and in which commit, and ends the incident when it is fixed. Nobody has to open a page. It explains; it does not change code. From a failed deployment the owner can go [back to an earlier version](./rollback.md).
 
 Research, plan and tests: [production-readiness](../production-readiness/README.md).
 

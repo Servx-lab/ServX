@@ -1,6 +1,6 @@
 # Hosting & Servers
 
-Shows the services, deployments, logs and environment variables of the user's hosting accounts. It only reads: maintenance mode lives in Global Operations.
+Shows the services, deployments, logs and environment variables of the user's hosting accounts. The only thing it changes is the version that is online, when the user asks for it: see [rollback.md](./rollback.md). Maintenance mode lives in Global Operations.
 
 ## What each provider offers
 
@@ -22,7 +22,7 @@ Lists are read page by page, up to 500 services per account.
 - [Auto-Medic](./auto-medic-monitoring.md) reads every account each minute, or each 5 minutes where the provider reports by itself. That fills the cache the page reads, stores new failures as incidents, and tells the owner once per failure. Vercel and Render webhooks report the same within seconds. At most 7 failures are kept per account.
 - While something deploys the cache lasts 25 seconds. The open page asks every 30 seconds.
 - What a provider refuses or fails to do becomes a 422 with a sentence for the user (`toHostingError`), never an incident on the ServX server.
-- Team owners share whole accounts. Teammates see services and logs, not environment variables.
+- Team owners share whole accounts. Teammates see services and logs, not environment variables, and cannot roll back.
 
 ## Checking the GraphQL queries
 

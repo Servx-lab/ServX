@@ -24,6 +24,7 @@ const toRun = (d: HostingDeployment): Run => ({
   message: d.commit,
   url: d.consoleUrl,
   serviceId: d.serviceId,
+  rollback: d.rollback,
 });
 
 /** Turns the deployments of an account into incidents. Never fails the page that asked for the account. */

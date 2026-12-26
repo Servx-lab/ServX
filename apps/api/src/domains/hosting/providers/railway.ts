@@ -1,6 +1,6 @@
 import type { HostingService } from '@servx/types';
 
-import { firstLine, graphql, KEY_REFUSED, logLine, optional, time, type HostingProvider } from './http';
+import { firstLine, graphql, KEY_REFUSED, logLine, optional, progressOf, time, VERSIONS, type HostingProvider } from './http';
 
 // https://docs.railway.com/integrations/api. Free accounts get 100 requests an hour, so few and larger ones.
 
@@ -31,6 +31,10 @@ export const queries = {
   latest: `query ($input: DeploymentListInput!) { deployments(first: 1, input: $input) { edges { node { id } } } }`,
   serviceLogs: `query ($id: String!) { lines: deploymentLogs(deploymentId: $id, limit: 100) { timestamp message } }`,
   buildLogs: `query ($id: String!) { lines: buildLogs(deploymentId: $id, limit: 500) { timestamp message } }`,
+  versions: `query ($input: DeploymentListInput!, $first: Int!) {
+    deployments(first: $first, input: $input) { edges { node { id status createdAt staticUrl canRollback meta } } }
+  }`,
+  rollback: `mutation ($id: String!) { deploymentRollback(id: $id) }`,
   variables: `query ($projectId: String!, $environmentId: String!, $serviceId: String!) {
     variables(projectId: $projectId, environmentId: $environmentId, serviceId: $serviceId)
   }`,
@@ -141,5 +145,48 @@ export const railway: HostingProvider = {
   async variables(token, key) {
     const { variables } = await ask(token, queries.variables, parseKey(key));
     return Object.entries(variables ?? {}).map(([name, value]) => ({ key: name, value: String(value ?? '') }));
+  },
+
+  // https://docs.railway.com/guides/deployment-actions
+  rollback: {
+    async versions(token, key) {
+      const { projectId, environmentId, serviceId } = parseKey(key);
+      const deploys = nodes((await ask(token, queries.versions, { input: parseKey(key), first: 50 })).deployments);
+      const online = deploys.find((d) => ['SUCCESS', 'SLEEPING'].includes(d.status))?.id;
+      return {
+        versions: deploys
+          .filter((d) => d.id === online || ['SUCCESS', 'SLEEPING', 'REMOVED', 'REMOVING'].includes(d.status))
+          .slice(0, VERSIONS)
+          .map((d) => ({
+            id: d.id,
+            created: time(d.createdAt),
+            commit: firstLine(d.meta?.commitMessage) ?? firstLine(d.meta?.image),
+            sha: d.meta?.commitHash ?? null,
+            online: d.id === online,
+            ...(d.id !== online && !d.canRollback && { refused: 'Railway no longer keeps this version. How long it does depends on the plan.' }),
+          })),
+        deploying: deploys.some((d) => ['BUILDING', 'QUEUED'].includes(DEPLOY_STATES[d.status])),
+        effects: [
+          'Railway starts the image of that version again, without a new build.',
+          'Its environment variables come back with it.',
+          'The next push goes online as usual and replaces it.',
+        ],
+        consoleUrl: `https://railway.com/project/${projectId}/service/${serviceId}?environmentId=${environmentId}`,
+      };
+    },
+    /** Railway answers only "true": the deployment to follow is the first one after the latest of now. */
+    async start(token, key, id) {
+      const [latest] = nodes((await ask(token, queries.latest, { input: parseKey(key) })).deployments);
+      await ask(token, queries.rollback, { id });
+      return latest?.id ?? '';
+    },
+    async progress(token, key, id, before) {
+      const deploys = nodes((await ask(token, queries.versions, { input: parseKey(key), first: 10 })).deployments);
+      const [latest] = deploys;
+      if (latest && latest.id !== before) {
+        return progressOf(DEPLOY_STATES[latest.status], latest.status === 'CRASHED' ? 'The version crashed after it started.' : null);
+      }
+      return { state: ['SUCCESS', 'SLEEPING'].includes(deploys.find((d) => d.id === id)?.status) ? 'done' : 'running' };
+    },
   },
 };

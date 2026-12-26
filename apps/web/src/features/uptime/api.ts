@@ -42,7 +42,7 @@ export interface UptimeEvent {
   endedAt: string | null;
   endedHow: 'fixed' | 'stopped' | null;
   reason: string;
-  deployment: { name: string; at: string; sha?: string | null; message?: string | null; url?: string | null } | null;
+  deployment: { name: string; at: string; sha?: string | null; message?: string | null; url?: string | null; provider?: string; connectionId?: string; serviceId?: string } | null;
 }
 
 export interface Uptime {

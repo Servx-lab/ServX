@@ -1,7 +1,7 @@
 import axios, { type AxiosRequestConfig } from 'axios';
 
 import { AppError, isAppError } from '@servx/errors';
-import type { HostingDeployment, HostingEnvVariable, HostingService, HostingUser } from '@servx/types';
+import type { HostingDeployment, HostingEnvVariable, HostingService, HostingUser, HostingVersions, RollbackProgress } from '@servx/types';
 
 export interface HostingOverview {
   user: HostingUser | null;
@@ -19,6 +19,24 @@ export interface HostingProvider {
   /** What happened while this deployment was built and started, oldest first. */
   buildLogs?(token: string, deploymentId: string, serviceId: string): Promise<string[]>;
   variables?(token: string, serviceId: string): Promise<HostingEnvVariable[]>;
+  /** Puts versions of a service online that worked before. */
+  rollback?: {
+    versions(token: string, serviceId: string): Promise<Omit<HostingVersions, 'label'>>;
+    /** `newer`: the version was made after the one online now. The answer is what `progress` needs to follow it. */
+    start(token: string, serviceId: string, versionId: string, newer: boolean): Promise<string>;
+    progress(token: string, serviceId: string, versionId: string, ref: string): Promise<RollbackProgress>;
+  };
+}
+
+/** Versions offered. Providers list more than they keep. */
+export const VERSIONS = 10;
+
+/** How far a deployment is that was started to bring a version back. */
+export function progressOf(state: string, error?: string | null): RollbackProgress {
+  if (state === 'READY') return { state: 'done' };
+  if (state === 'ERROR') return { state: 'failed', error: error || 'The version did not start.' };
+  if (state === 'CANCELED') return { state: 'failed', error: 'It was canceled.' };
+  return { state: 'running' };
 }
 
 export const KEY_REFUSED = 'HOSTING_KEY_REFUSED';

@@ -1,7 +1,7 @@
 import type { HostingDeployment, HostingEnvVariable, HostingService } from '@servx/types';
 
 import { mapWithConcurrency } from '../../exposure/discovery';
-import { firstLine, logLine, optional, request, time, type HostingProvider } from './http';
+import { firstLine, logLine, optional, request, time, VERSIONS, type HostingProvider } from './http';
 
 // https://vercel.com/docs/rest-api
 
@@ -9,6 +9,9 @@ const MAX_PAGES = 5;
 
 const get = (token: string, path: string, params: Record<string, unknown> = {}) =>
   request('Vercel', { url: `https://api.vercel.com${path}`, params, headers: { Authorization: `Bearer ${token}` } });
+
+const post = (token: string, path: string, params: Record<string, unknown>) =>
+  request('Vercel', { method: 'POST', url: `https://api.vercel.com${path}`, params, headers: { Authorization: `Bearer ${token}` } });
 
 interface Scope {
   teamId?: string;
@@ -67,6 +70,22 @@ function projectUrl(p: any): string | null {
   const names: string[] = (p.targets?.production?.alias ?? p.alias ?? []).map((a: any) => (typeof a === 'string' ? a : a?.domain)).filter(Boolean);
   const name = names.find((n) => !n.endsWith('.vercel.app')) ?? names[0];
   return name ? `https://${name}` : null;
+}
+
+/** A project, with the last change of its version by hand, and the team it belongs to. */
+const readProject = (token: string, projectId: string) =>
+  fromItsTeam(token, async ({ teamId }) => ({
+    teamId,
+    project: await get(token, `/v9/projects/${encodeURIComponent(projectId)}`, { teamId, rollbackInfo: true }),
+  }));
+
+/** The deployment visitors get: the one the address leads to. */
+async function onlineNow(token: string, project: any, teamId?: string): Promise<string | undefined> {
+  // "name-git-branch-…" follows its branch and not what is online
+  const names: string[] = (project.targets?.production?.alias ?? []).filter((name: string) => !name.includes('-git-'));
+  const host = names.find((name) => !name.endsWith('.vercel.app')) ?? names[0];
+  const answer = host && (await get(token, `/v13/deployments/${encodeURIComponent(host)}`, { teamId }).catch(optional));
+  return answer?.id ?? project.targets?.production?.id;
 }
 
 const fromGit = (meta: any, what: string) => meta?.[`githubCommit${what}`] ?? meta?.[`gitlabCommit${what}`] ?? meta?.[`bitbucketCommit${what}`];
@@ -163,5 +182,57 @@ export const vercel: HostingProvider = {
       if (typeof one?.value !== 'string' || one.decrypted === false) return { ...base, value: '', hidden: 'Vercel did not reveal this value to this key.' };
       return { ...base, value: one.value };
     });
+  },
+
+  // https://vercel.com/docs/instant-rollback
+  rollback: {
+    async versions(token, projectId) {
+      const { project, teamId } = await readProject(token, projectId);
+      const [online, answer] = await Promise.all([
+        onlineNow(token, project, teamId),
+        get(token, '/v7/deployments', { projectId, teamId, target: 'production', limit: 50 }),
+      ]);
+      const deploys: any[] = (answer.deployments ?? []).map((d: any) => ({ ...d, id: d.uid ?? d.id, state: d.readyState ?? d.state, at: time(d.created ?? d.createdAt) ?? 0 }));
+      const current = deploys.find((d) => d.id === online);
+      const last = project.lastAliasRequest;
+      return {
+        versions: deploys
+          .filter((d) => d.state === 'READY')
+          .slice(0, VERSIONS)
+          .map((d) => ({
+            id: d.id,
+            created: d.at,
+            commit: firstLine(fromGit(d.meta, 'Message')),
+            sha: d.meta?.githubCommitSha ?? null,
+            url: d.url ? `https://${d.url}` : null,
+            online: d.id === online,
+            // Newer ones are put online another way, which has no such limit
+            ...(d.id !== online && d.isRollbackCandidate === false && !(current && d.at > current.at) && { refused: 'Vercel does not offer this one. On its free plan, only the version right before can come back.' }),
+          })),
+        deploying: deploys.some((d) => ['BUILDING', 'INITIALIZING', 'QUEUED'].includes(d.state)),
+        ...(last?.type === 'rollback' && last.jobStatus === 'succeeded' && last.toDeploymentId === online && {
+          held: 'After going back, Vercel keeps new deployments offline. Put a newer version online here, and the next ones go online by themselves again.',
+        }),
+        effects: [
+          'Visitors get that version within seconds. Nothing is built.',
+          'It runs with the environment variables it was built with.',
+          'After going back, Vercel keeps new deployments offline until you put a newer version online here.',
+        ],
+        consoleUrl: null,
+      };
+    },
+    async start(token, projectId, deploymentId, newer) {
+      const { teamId } = await readProject(token, projectId);
+      const [project, id] = [projectId, deploymentId].map(encodeURIComponent);
+      await post(token, newer ? `/v10/projects/${project}/promote/${id}` : `/v1/projects/${project}/rollback/${id}`, { teamId });
+      return deploymentId;
+    },
+    async progress(token, projectId, deploymentId) {
+      const { lastAliasRequest: last } = (await readProject(token, projectId)).project;
+      if (last?.toDeploymentId !== deploymentId) return { state: 'running' };
+      if (last.jobStatus === 'succeeded') return { state: 'done' };
+      if (last.jobStatus === 'failed' || last.jobStatus === 'skipped') return { state: 'failed', error: 'Vercel could not move all addresses to this version.' };
+      return { state: 'running' };
+    },
   },
 };

@@ -5,6 +5,8 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 
 import { EmptySheet, Panel, Status } from '@/components/drawing';
+import { RollbackDialog } from '@/features/hosting/components/RollbackDialog';
+import { canGoBack } from '@/features/hosting/providers';
 import { PageLayout } from '@/components/layout/PageLayout';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -244,6 +246,11 @@ function EventRow({ event, now }: { event: UptimeEvent; now: number }) {
             {lasting(Date.parse(startedAt) - Date.parse(deployment.at))} after{' '}
             {deployment.url ? <a href={deployment.url} target="_blank" rel="noreferrer" className="underline decoration-line-strong underline-offset-4 hover:decoration-foreground">{deployment.sha?.slice(0, 7) ?? 'a deployment'}</a> : 'a deployment'}{' '}
             went live{deployment.message && `: ${deployment.message.split('\n')[0]}`}
+          </span>
+        )}
+        {deployment?.connectionId && deployment.serviceId && canGoBack(deployment.provider) && (
+          <span className="mt-1.5 block empty:hidden">
+            <RollbackDialog over={!!endedAt} service={{ connectionId: deployment.connectionId, serviceId: deployment.serviceId, name: deployment.name }} />
           </span>
         )}
       </span>

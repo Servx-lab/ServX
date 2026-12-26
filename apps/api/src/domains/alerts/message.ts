@@ -1,3 +1,4 @@
+import { WENT_BACK } from '../automedic/incidents';
 import { FRONTEND_URL, HOSTING_PROVIDERS } from '@servx/config';
 import type { IncidentRow } from '../automedic/incidents';
 import { deploymentOf, UPTIME, type EventRow } from '../uptime/events';
@@ -89,6 +90,7 @@ function toItem(row: IncidentRow, event: 'failed' | 'fixed'): Item {
     return {
       ...item,
       fixedAt: fixed!.at,
+      ...(fixed!.how === WENT_BACK && { cause: WENT_BACK }),
       brokenFor: duration(Date.parse(fixed!.at) - Date.parse(row.timestamp)),
       ...(fixed!.sha && { commit: { sha: fixed!.sha, url: repo ? `https://github.com/${repo}/commit/${fixed!.sha}` : undefined } }),
     };

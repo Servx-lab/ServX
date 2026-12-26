@@ -5,6 +5,8 @@ import { toast } from 'sonner';
 
 import { Button } from '@/components/ui/button';
 import { Caps, Panel, Status } from '@/components/drawing';
+import { RollbackDialog } from '@/features/hosting/components/RollbackDialog';
+import { canGoBack } from '@/features/hosting/providers';
 import { cn } from '@/lib/utils';
 import { useIncidentActions } from './hooks';
 import { isBeingRead, nameOf } from './incidents';
@@ -42,8 +44,8 @@ const Commit = ({ commit }: { commit: CommitInfo }) => (
 );
 
 export function IncidentDetail({ incident }: { incident: Incident }) {
-  const { setStatus, readAgain } = useIncidentActions();
-  const { diagnosis, commit, suspect, changedFiles = [], repo, branch, url, detectedAt, fixed } = incident.metadata;
+  const { setStatus, readAgain, check } = useIncidentActions();
+  const { diagnosis, commit, suspect, changedFiles = [], repo, branch, url, detectedAt, fixed, source, serviceId, production } = incident.metadata;
   const isFixed = incident.status === 'RESOLVED';
   const reading = isBeingRead(incident) || readAgain.isPending;
   const place = diagnosis?.file && `${diagnosis.file}${diagnosis.line ? `:${diagnosis.line}` : ''}`;
@@ -60,6 +62,9 @@ export function IncidentDetail({ incident }: { incident: Incident }) {
           </time>
         </div>
         <div className="flex flex-wrap gap-2">
+          {production !== false && canGoBack(source) && serviceId && incident.connection_id && (
+            <RollbackDialog key={incident.id} over={isFixed} service={{ connectionId: incident.connection_id, serviceId, name: nameOf(incident) }} failedAt={Date.parse(incident.timestamp)} onChanged={() => check.mutate()} />
+          )}
           {url && (
             <Button size="sm" variant="outline" asChild>
               <a href={url} target="_blank" rel="noreferrer">
