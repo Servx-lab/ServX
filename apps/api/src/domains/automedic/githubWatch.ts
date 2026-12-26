@@ -4,6 +4,7 @@ import { supabaseAdmin } from '../../utils/supabaseAdmin';
 import { mapWithConcurrency } from '../exposure/discovery';
 import { LIMITED, NOT_CONNECTED, request, toGithubError } from '../github/client';
 import { withGithub } from '../github/token';
+import { noticePushes } from '../packages/watch';
 import { endIncident, openGithubIncidents, recordRuns, WORKS_AGAIN, type Run } from './incidents';
 
 // https://docs.github.com/en/rest/using-the-rest-api/best-practices-for-using-the-rest-api
@@ -82,6 +83,7 @@ async function activeRepos(uid: string, token: string): Promise<Repo[]> {
     token.startsWith('ghu_') ? installed().catch(() => []) : [],
   ]);
   const repos = new Map<string, Repo>([...app, ...own].map((repo: Repo) => [repo.full_name, repo]));
+  void noticePushes(uid, [...repos.values()]);
   return [...repos.values()]
     .filter((repo) => Date.parse(repo.pushed_at) > Date.now() - ACTIVE)
     .sort((a, b) => Date.parse(b.pushed_at) - Date.parse(a.pushed_at))

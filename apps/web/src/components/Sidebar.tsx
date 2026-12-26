@@ -15,6 +15,7 @@ import {
   Activity,
   LogOut,
   Mail,
+  Package,
   Globe,
 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
@@ -41,6 +42,7 @@ export const groups: { label: string; items: Item[] }[] = [
     label: "Security",
     items: [
       { icon: Search, label: "Exposure Analysis", to: "/exposure" },
+      { icon: Package, label: "Packages", to: "/packages" },
       { icon: Route, label: "Attack Paths", to: "/attack" },
     ],
   },

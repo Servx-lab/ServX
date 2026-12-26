@@ -27,6 +27,7 @@ import devicesRouter from './domains/devices/router';
 import exposureRouter from './domains/exposure/router';
 import automedicRouter from './domains/automedic/router';
 import alertsRouter from './domains/alerts/router';
+import packagesRouter from './domains/packages/router';
 import uptimeRouter from './domains/uptime/router';
 import { defconMiddleware } from './domains/operations/defconMiddleware';
 import attackPathsRouter from './domains/attack-paths/router';
@@ -158,6 +159,7 @@ export function registerApiRoutes(app: Express): void {
   app.use('/api/automedic', automedicRouter);
   app.use('/api/alerts', alertsRouter);
   app.use('/api/uptime', uptimeRouter);
+  app.use('/api/packages', packagesRouter);
   app.use('/api/attack-paths', attackPathsRouter);
   app.use('/api/internal/attack-paths', attackPathsInternalRouter);
   app.use('/api/internal', internalRouter);

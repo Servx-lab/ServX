@@ -29,6 +29,7 @@ jest.mock('../src/utils/supabaseAdmin', () => ({
         order: () => query,
         eq: (k: string, v: unknown) => (filters.push((row) => row[k] === v), query),
         in: (k: string, v: unknown[]) => (filters.push((row) => v.includes(row[k])), query),
+        not: (k: string, _is: string, v: unknown) => (filters.push((row) => row[k] !== v), query),
         lt: (k: string, v: string) => (filters.push((row) => row[k] < v), query),
         update: (row: Row) => ((change = row), query),
         delete: () => ((remove = true), query),
@@ -250,6 +251,21 @@ describe('telling about failures', () => {
     expect(sent).toHaveLength(0);
     await alertUser(SAM);
     expect(sent.map((s) => s.url)).toEqual([SLACK]);
+  });
+
+  it('tells the owner of a repository about its packages, and nobody else', async () => {
+    await connect();
+    await connect({ url: 'https://hooks.slack.com/services/T111/B111/other' }, 'bob');
+    const row = { watch_id: 'w1', user_id: SAM, package: 'lodash', summary: 'Injection', severity: 'high', malware: false, hidden_at: null, ended_at: null, package_watches: { repo: 'me/shop' }, installed: [{ version: '4.17.15', upgrade: '4.18.1', left: 0 }] };
+    const news = new Date(Date.now() + 1000).toISOString();
+    db.package_findings = [{ ...row, news_at: news }, { ...row, package: 'quiet', news_at: null }];
+    await alertUser('bob');
+    expect(sent).toHaveLength(0);
+    await alertUser(SAM);
+    await alertUser(SAM);
+    expect(sent.map((s) => s.url)).toEqual([SLACK]);
+    expect(JSON.stringify(sent[0].body)).toContain('shop: lodash has a known hole');
+    expect(JSON.stringify(sent[0].body)).not.toContain('quiet');
   });
 });
 

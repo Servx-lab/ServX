@@ -1,6 +1,7 @@
 import { WENT_BACK } from '../automedic/incidents';
 import { FRONTEND_URL, HOSTING_PROVIDERS } from '@servx/config';
 import type { IncidentRow } from '../automedic/incidents';
+import { PACKAGES, type NewsRow } from '../packages/events';
 import { deploymentOf, UPTIME, type EventRow } from '../uptime/events';
 
 /** What is said, before it is put into the form of Slack, Discord, … */
@@ -36,6 +37,7 @@ export interface Item {
 const MAX_ITEMS = 5;
 const PAGE = `${FRONTEND_URL}/auto-medic`;
 const UPTIME_PAGE = `${FRONTEND_URL}/uptime`;
+const PACKAGES_PAGE = `${FRONTEND_URL}/packages`;
 
 /** One line, and not longer than anyone reads in a chat. */
 const short = (text: unknown, max: number): string => {
@@ -75,7 +77,29 @@ function addressItem(row: IncidentRow, event: 'failed' | 'fixed'): Item {
   };
 }
 
+/** Packages of a repository in which holes became known. */
+function packagesItem(row: IncidentRow, event: 'failed' | 'fixed'): Item {
+  const found = row.event as NewsRow[];
+  const name = short(row.metadata.name, 80);
+  const item: Item = { id: row.id, name, source: 'Packages', failedAt: row.timestamp, url: `${PACKAGES_PAGE}?repo=${found[0].watch_id}` };
+  if (event === 'fixed') return { ...item, title: `${name}: the reported holes are closed`, fixedAt: row.metadata.fixed!.at };
+  const packages = new Map<string, NewsRow[]>();
+  for (const f of found.filter((f) => !f.ended_at && !f.hidden_at)) packages.set(f.package, [...(packages.get(f.package) ?? []), f]);
+  const list = [...packages.values()].sort((a, b) => Number(b[0].malware) - Number(a[0].malware));
+  const about = ([first, ...others]: NewsRow[]) => {
+    const { version, upgrade, left } = first.installed[0];
+    const closed = first.malware ? 'Remove it.' : upgrade ? `Version ${upgrade} closes ${left ? 'most of it' : others.length ? 'them' : 'it'}.` : 'No version closes it yet.';
+    return `${first.package} ${version}: ${short(first.summary, 110).replace(/\.$/, '')}${others.length ? ` and ${others.length} more` : ''}. ${closed}`;
+  };
+  return {
+    ...item,
+    title: list.length === 1 ? `${name}: ${list[0][0].package} ${list[0][0].malware ? 'is malware' : 'has a known hole'}` : `${name}: ${list.length} packages have known holes`,
+    cause: short([...list.slice(0, 3).map(about), list.length > 3 ? `And ${list.length - 3} more.` : ''].join(' '), 600),
+  };
+}
+
 function toItem(row: IncidentRow, event: 'failed' | 'fixed'): Item {
+  if (row.metadata.source === PACKAGES) return packagesItem(row, event);
   if (row.metadata.source === UPTIME) return addressItem(row, event);
   const { diagnosis, commit, fixed, branch, sha, repo, source = '' } = row.metadata;
   const item: Item = {
@@ -117,18 +141,20 @@ function toItem(row: IncidentRow, event: 'failed' | 'fixed'): Item {
 export function compose(event: 'failed' | 'fixed', rows: IncidentRow[]): Message {
   const items = rows.slice(0, MAX_ITEMS).map((row) => toItem(row, event));
   const [first] = items;
-  const addresses = rows.filter((row) => row.metadata.source === UPTIME).length;
-  const things = addresses === 0 ? 'deployments or pipelines' : addresses === rows.length ? 'addresses' : 'things';
+  const kinds = new Set(rows.map(({ metadata: { source } }) => (source === UPTIME || source === PACKAGES ? source : 'run')));
+  const [kind] = kinds.size === 1 ? kinds : ['mixed'];
+  const things = { run: 'deployments or pipelines', [UPTIME]: 'addresses', [PACKAGES]: 'repositories' }[kind] ?? 'things';
+  const page = { [UPTIME]: UPTIME_PAGE, [PACKAGES]: PACKAGES_PAGE }[kind] ?? PAGE;
   const title =
     items.length === 1
       ? first.title ?? (event === 'failed' ? `${first.name} failed` : `${first.name} works again`)
-      : event === 'fixed' ? `${rows.length} ${things} work again` : `${rows.length} ${things} ${addresses ? 'need attention' : 'failed'}`;
-  return { event, title, items, more: rows.length - items.length, url: items.length === 1 ? first.url : addresses === rows.length ? UPTIME_PAGE : PAGE };
+      : event === 'fixed' ? `${rows.length} ${things} ${kind === PACKAGES || kind === 'mixed' ? 'are in order' : 'work'} again` : `${rows.length} ${things} ${kind === 'run' ? 'failed' : 'need attention'}`;
+  return { event, title, items, more: rows.length - items.length, url: items.length === 1 ? first.url : page };
 }
 
 export const testMessage = (): Message => ({
   event: 'test',
-  title: 'ServX is connected. Failed deployments, pipelines and addresses that are down will be told here.',
+  title: 'ServX is connected. Failed deployments and pipelines, addresses that are down and new holes in your packages will be told here.',
   items: [],
   more: 0,
   url: PAGE,

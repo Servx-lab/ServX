@@ -1,6 +1,6 @@
 # New features: research and plan
 
-What ServX could do next, why, how it would work with what exists, and in which order. Written on 26 December 2026, after every existing feature was tested. A feature starts when the owner picks it. Built so far: [alerts](./features/alerts.md), [uptime](./features/uptime.md), [rollback](./features/rollback.md).
+What ServX could do next, why, how it would work with what exists, and in which order. Written on 26 December 2026, after every existing feature was tested. A feature starts when the owner picks it. Built so far: [alerts](./features/alerts.md), [uptime](./features/uptime.md), [rollback](./features/rollback.md), [package watch](./features/packages.md).
 
 ## Contents
 
@@ -45,7 +45,7 @@ Size: **S** is one pull request, **M** two or three, **L** more, with a new part
 | 1 | [Alerts](#1-alerts) (**built**) | A message in Slack, Discord or Telegram when something breaks, and when it works again | Auto-Medic | S | free |
 | 2 | [Uptime and certificates](#2-uptime-and-certificates) (**built**) | Is the site up, how fast, and when does its certificate end | watcher, Exposure Analysis | M | free |
 | 3 | [Rollback](#3-rollback) (**built**) | Back to the last good version with one button | Hosting, Auto-Medic | S | free |
-| 4 | [Package watch](#4-package-watch) | Tells when a package you use has a known hole, and which version closes it | GitHub | M | free |
+| 4 | [Package watch](#4-package-watch) (**built**) | Tells when a package you use has a known hole, and which version closes it | GitHub | M | free |
 | 5 | [Scheduled backups](#5-scheduled-backups) | A backup every night in your own storage, with proof that it can be put back | Databases, backups | M | your storage |
 | 6 | [Database check-up](#6-database-check-up) | Slow queries, missing indexes, tables open to the world | Databases | M | free |
 | 7 | [Settings compare](#7-settings-compare) | Which setting is missing in production | Hosting | S | free |
@@ -116,6 +116,8 @@ Size: **S** is one pull request, **M** two or three, **L** more, with a new part
 ## Step 2: stay safe
 
 ### 4. Package watch
+
+**Built.** How it works now: [packages.md](./features/packages.md). Below is the plan as it was.
 
 **What the user gets.** Per repository: packages with a known hole, how serious, whether they run in the product or only in development, and the version that closes it. A new one is an incident and an alert.
 

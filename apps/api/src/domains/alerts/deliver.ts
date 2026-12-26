@@ -2,6 +2,7 @@ import { decrypt } from '@servx/crypto';
 
 import { supabaseAdmin } from '../../utils/supabaseAdmin';
 import type { IncidentRow } from '../automedic/incidents';
+import { asIncidents, NEWS_COLUMNS, type NewsRow } from '../packages/events';
 import { asIncident, EVENT_COLUMNS, type EventRow } from '../uptime/events';
 import { KINDS, send, SendError, type Config, type Kind } from './channels';
 import { compose, type Message } from './message';
@@ -110,7 +111,7 @@ async function failed(channel: ChannelRow, claimed: Told[], err: unknown): Promi
 }
 
 async function tellUser(uid: string, own: ChannelRow[]): Promise<void> {
-  const [incidents, events, told] = await Promise.all([
+  const [incidents, events, holes, told] = await Promise.all([
     must<IncidentRow[]>(
       supabaseAdmin
         .from('incidents')
@@ -121,10 +122,13 @@ async function tellUser(uid: string, own: ChannelRow[]): Promise<void> {
     must<unknown>(
       supabaseAdmin.from('monitor_events').select(EVENT_COLUMNS).eq('user_id', uid).order('started_at', { ascending: false })
     ) as Promise<EventRow[]>,
+    must<unknown>(
+      supabaseAdmin.from('package_findings').select(NEWS_COLUMNS).eq('user_id', uid).not('news_at', 'is', null).order('news_at', { ascending: false })
+    ) as Promise<NewsRow[]>,
     must<Told[]>(messages().select('*').eq('user_id', uid)),
   ]);
   for (const channel of own) {
-    const { failed: broken, fixed, over } = plan(channel, [...incidents, ...events.map(asIncident)], told);
+    const { failed: broken, fixed, over } = plan(channel, [...incidents, ...events.map(asIncident), ...asIncidents(holes)], told);
     await mark(channel, over, { state: 'done' });
     if (await deliver(channel, broken, 'failed')) await deliver(channel, fixed, 'fixed');
   }
