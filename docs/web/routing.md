@@ -22,6 +22,7 @@ Wrapped in `<RequireAuth><DashboardLayout /></RequireAuth>`; child routes render
 | `/github` | `GitHub` | [pages/github.md](./pages/github.md) |
 | `/hosting/:providerId` | `HostingRender` | [pages/hosting.md](./pages/hosting.md) |
 | `/uptime` | `UptimePage` | [pages/uptime.md](./pages/uptime.md) |
+| `/packages` | `PackagesPage` | [pages/packages.md](./pages/packages.md) |
 | `/auto-medic` | `AutoMedic` | [pages/auto-medic.md](./pages/auto-medic.md) |
 | `/operations` | `Operations` | [pages/operations.md](./pages/operations.md) |
 | `/admin` | `Administrator` | [pages/administration-team-access.md](./pages/administration-team-access.md) |

@@ -24,6 +24,7 @@ The backend is an Express 5 application initialized via the **`createApp()`** fa
 | Security | `/api/security` | - |
 | Alerts | `/api/alerts` | [domain-alerts.md](./domain-alerts.md) |
 | Uptime | `/api/uptime` | [domain-uptime.md](./domain-uptime.md) |
+| Packages | `/api/packages` | [domain-packages.md](./domain-packages.md) |
 | Webhooks | `/api/webhooks` | [domain-webhooks.md](./domain-webhooks.md) |
 | Feed | `/api/feed` | - |
 | Repositories | `/api/repositories` | - |

@@ -19,6 +19,7 @@ const Databases        = lazy(() => import("./features/databases"));
 const GitHub           = lazy(() => import("./features/github"));
 const HostingRender    = lazy(() => import("./features/hosting"));
 const Uptime           = lazy(() => import("./features/uptime"));
+const Packages         = lazy(() => import("./features/packages"));
 const ProfileSettings  = lazy(() => import("./pages/ProfileSettings"));
 const AutoMedic        = lazy(() => import("./pages/AutoMedic"));
 const Operations       = lazy(() => import("./features/operations"));
@@ -100,6 +101,7 @@ const App = () => (
                   <Route path="/auto-medic"           element={<AutoMedic />} />
                   <Route path="/operations"           element={<Operations />} />
                   <Route path="/admin"                element={<Administrator />} />
+                  <Route path="/packages"             element={<Packages />} />
                   <Route path="/attack"               element={<AttackPath />} />
                   <Route path="/attack-paths"         element={<Navigate to="/attack" replace />} />
                   <Route path="/exposure"             element={<ExposureAnalysis />} />

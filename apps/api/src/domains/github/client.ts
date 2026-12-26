@@ -45,6 +45,18 @@ export function request(token: string, path: string, params?: Params) {
   });
 }
 
+/** The text of a file, by the id GitHub gives its content. */
+export async function readBlob(token: string, repo: string, sha: string): Promise<string> {
+  const { data } = await axios.request({
+    url: `${API}/repos/${repo}/git/blobs/${sha}`,
+    timeout: 30_000,
+    responseType: 'text',
+    transformResponse: (text) => text,
+    headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github.raw+json', 'X-GitHub-Api-Version': '2022-11-28' },
+  });
+  return String(data);
+}
+
 /** GitHub answers some empty lists with "204 No Content" instead of []. */
 const rowsOf = (data: any, key?: string): any[] => {
   const rows = key ? data?.[key] : data;

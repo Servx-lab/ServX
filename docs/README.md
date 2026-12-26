@@ -16,6 +16,7 @@ This folder contains structured documentation for the ServX monorepo: the **web*
 | Alerts in Slack, Discord and Telegram | [features/alerts.md](./features/alerts.md) | What is told, when, and what happens when it does not arrive |
 | Rollback | [features/rollback.md](./features/rollback.md) | How to put an earlier version online, what each provider allows, and the limits |
 | Uptime | [features/uptime.md](./features/uptime.md) | When an address counts as down, how fast that is told, and the limits |
+| Packages | [features/packages.md](./features/packages.md) | Which files are read, what goes to OSV, what is told, and the limits |
 | What could come next | [roadmap.md](./roadmap.md) | Research and plan for 13 new features |
 | Whose data is whose | [concepts/data-ownership.md](./concepts/data-ownership.md) | Every place that stores something, and what ties it to one user |
 

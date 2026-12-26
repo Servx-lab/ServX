@@ -1,4 +1,5 @@
 import { alertEveryone } from '../alerts/deliver';
+import { checkWatches } from '../packages/watch';
 import { checkMonitors } from '../uptime/watch';
 import { setUpGithubApp } from './githubApp';
 import { checkAllGithub } from './githubWatch';
@@ -10,6 +11,8 @@ const HOSTING_EVERY = 60_000;
 const ALERTS_EVERY = 15_000;
 /** How often is asked which addresses are due. Each one is due once a minute. */
 const UPTIME_EVERY = 10_000;
+/** The same for repositories: each one is due once a day, and after a push. */
+const PACKAGES_EVERY = 15_000;
 
 /** Runs `check` now and then again and again, never twice at the same time. */
 function repeat(name: string, check: () => Promise<void>, every: number): void {
@@ -39,4 +42,5 @@ export function startWatching(): void {
   repeat('Hosting', () => checkHosting(), HOSTING_EVERY);
   repeat('Alerts', alertEveryone, ALERTS_EVERY);
   repeat('Uptime', checkMonitors, UPTIME_EVERY);
+  repeat('Packages', checkWatches, PACKAGES_EVERY);
 }

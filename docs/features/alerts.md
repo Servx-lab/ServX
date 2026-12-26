@@ -1,6 +1,6 @@
 # Alerts
 
-Tells the user in Slack, Discord, Telegram or at an address of their own that a deployment or pipeline failed or an [address is down](./uptime.md), with the cause, and when it works again. No page has to be open.
+Tells the user in Slack, Discord, Telegram or at an address of their own that a deployment or pipeline failed, an [address is down](./uptime.md) or a [package has a new serious hole](./packages.md), with the cause, and when it is in order again. No page has to be open.
 
 Set up under Settings → Alerts. The failures come from [Auto-Medic](./auto-medic-monitoring.md).
 
@@ -10,6 +10,7 @@ Set up under Settings → Alerts. The failures come from [Auto-Medic](./auto-med
 |---|---|
 | **A failure** | what failed, the cause, file and line, commit and author, branch, a link to the incident |
 | **An address is down** | why, and the commit that went live before. Also: its certificate ends soon |
+| **A package has a new serious hole** | which package of which repository, what is wrong, and the version that closes it. One message per check |
 | **It works again** | for how long it was broken, and the commit that fixed it, or that an earlier version was put online again. Can be switched off per channel |
 | **Previews and other branches** | only when switched on for the channel |
 
