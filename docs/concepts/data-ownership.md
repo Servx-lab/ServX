@@ -14,6 +14,7 @@ Every user has one id: `auth.users.id` in Supabase, a UUID that never changes an
 |---|---|---|
 | `user_profiles`, `github_vault` | the user id is the primary key | deleted |
 | `db_vault`, `hosting_vault`, `project_groups`, `monitored_assets` | `user_id`, required, foreign key | deleted |
+| `alert_channels`, `alert_messages` | `user_id`, required, foreign key | deleted |
 | `exposure_assets`, `exposure_findings` | `user_id`, required, foreign key; the same domain can be listed by two users without them meeting | deleted |
 | `servx_repositories`, `user_devices` | `user_uuid`, required, foreign key | deleted |
 | `team_access_control` | `owner_id` and `user_id`, both required foreign keys | deleted with either of them |

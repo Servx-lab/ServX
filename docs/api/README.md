@@ -22,6 +22,7 @@ The backend is an Express 5 application initialized via the **`createApp()`** fa
 | Operations | `/api/operations`, `/api/tasks` | [domain-operations.md](./domain-operations.md) |
 | Profile | `/api/profile` | [domain-profile.md](./domain-profile.md) |
 | Security | `/api/security` | - |
+| Alerts | `/api/alerts` | [domain-alerts.md](./domain-alerts.md) |
 | Webhooks | `/api/webhooks` | [domain-webhooks.md](./domain-webhooks.md) |
 | Feed | `/api/feed` | - |
 | Repositories | `/api/repositories` | - |

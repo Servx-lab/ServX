@@ -8,6 +8,7 @@ import {
   ExternalLink,
   Trash2,
 } from 'lucide-react';
+import { useSearchParams } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -23,6 +24,7 @@ import { getDeviceUUID } from '@/lib/deviceUtils';
 import { useAuth } from '@/features/auth/hooks';
 import { claimMainDevice } from '@/features/auth/api';
 import { approveDeviceApi, revokeDeviceApi } from '@/features/admin/api';
+import { AlertSettings } from '@/features/alerts/AlertSettings';
 import { connectHostingProvider, getConnections } from '@/features/hosting/api';
 
 // Provider logos keep their brand colours; the monochrome ones follow the ink so they show on both sheets.
@@ -71,7 +73,7 @@ const INTEGRATIONS = [
 ];
 type Integration = (typeof INTEGRATIONS)[number];
 
-type SettingsTab = 'profile' | 'integrations' | 'security';
+const TABS = ['profile', 'integrations', 'alerts', 'security'];
 
 /** A labelled form field: label above, optional hint under. */
 const Field = ({ id, label, hint, className, children }: { id: string; label: string; hint?: React.ReactNode; className?: string; children: React.ReactNode }) => (
@@ -94,7 +96,9 @@ const SettingsPage = () => {
   const { user, logout } = useAuth();
   const { toast } = useToast();
 
-  const [activeTab, setActiveTab] = useState<SettingsTab>('profile');
+  // In the address, so that other pages can link to a tab
+  const [params, setParams] = useSearchParams();
+  const activeTab = TABS.includes(params.get('tab') ?? '') ? params.get('tab')! : 'profile';
 
   // New Profile State
   const [fullName, setFullName] = useState('');
@@ -329,11 +333,12 @@ const SettingsPage = () => {
   }
 
   return (
-    <PageLayout title="Settings" subtitle="Your profile, provider API keys and the devices that can sign in.">
-      <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as SettingsTab)} className="animate-sheet-in">
+    <PageLayout title="Settings" subtitle="Your profile, provider API keys, alerts and the devices that can sign in.">
+      <Tabs value={activeTab} onValueChange={(tab) => setParams({ tab }, { replace: true })} className="animate-sheet-in">
         <TabsList className="no-scrollbar flex w-full justify-start overflow-x-auto">
           <TabsTrigger value="profile">Profile Details</TabsTrigger>
           <TabsTrigger value="integrations">Integrations</TabsTrigger>
+          <TabsTrigger value="alerts">Alerts</TabsTrigger>
           <TabsTrigger value="security">Security & Devices</TabsTrigger>
         </TabsList>
 
@@ -556,6 +561,11 @@ const SettingsPage = () => {
               );
             })}
           </div>
+        </TabsContent>
+
+        {/* --- ALERTS TAB --- */}
+        <TabsContent value="alerts" className="mt-5">
+          <AlertSettings />
         </TabsContent>
 
         {/* --- SECURITY & DEVICES TAB --- */}

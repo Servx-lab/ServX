@@ -30,6 +30,10 @@ If no rule fits, the page says so and shows the last lines of the log.
 
 A log can arrive later than the failure: it is read up to three times.
 
+## Telling the user
+
+A short message on every open page of ServX, and in the channels the user connected: [alerts.md](./alerts.md).
+
 ## When an incident ends
 
 - A later run of the same workflow or service, on the same branch, works.

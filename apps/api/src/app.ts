@@ -7,6 +7,7 @@ import { isAppError } from '@servx/errors';
 import errorHandler from './core/middleware/errorHandler';
 import requireAuth from './core/middleware/requireAuth';
 
+import { PUBLIC_SITE } from '@servx/config';
 import authRouter from './domains/auth/router';
 import githubRouter from './domains/github/router';
 import databasesRouter from './domains/databases/router';
@@ -25,6 +26,7 @@ import verifyRouter from './domains/verify/router';
 import devicesRouter from './domains/devices/router';
 import exposureRouter from './domains/exposure/router';
 import automedicRouter from './domains/automedic/router';
+import alertsRouter from './domains/alerts/router';
 import { defconMiddleware } from './domains/operations/defconMiddleware';
 import attackPathsRouter from './domains/attack-paths/router';
 import attackPathsInternalRouter from './domains/attack-paths/internal/router';
@@ -44,7 +46,7 @@ export function createApp(): Express {
 
       const allowedOrigins = [
         ...envOrigins,
-        'https://servx.vercel.app',
+        PUBLIC_SITE,
         'http://localhost:8080',
         'http://localhost:8083',
         'http://localhost:5173',
@@ -153,6 +155,7 @@ export function registerApiRoutes(app: Express): void {
   app.use('/api/devices', devicesRouter);
   app.use('/api/exposure', exposureRouter);
   app.use('/api/automedic', automedicRouter);
+  app.use('/api/alerts', alertsRouter);
   app.use('/api/attack-paths', attackPathsRouter);
   app.use('/api/internal/attack-paths', attackPathsInternalRouter);
   app.use('/api/internal', internalRouter);

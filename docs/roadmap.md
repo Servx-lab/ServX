@@ -1,6 +1,6 @@
 # New features: research and plan
 
-What ServX could do next, why, how it would work with what exists, and in which order. Written on 26 December 2026, after every existing feature was tested. **Nothing here is built yet.** A feature starts when the owner picks it.
+What ServX could do next, why, how it would work with what exists, and in which order. Written on 26 December 2026, after every existing feature was tested. A feature starts when the owner picks it. Built so far: [alerts](./features/alerts.md).
 
 ## Contents
 
@@ -22,7 +22,7 @@ ServX connects a user's code, servers and databases in one place. It notices a f
 
 | Gap | What it means for the user |
 |---|---|
-| **ServX does not reach out** | A failure is found at 3 in the morning, and seen when somebody opens the page |
+| **ServX does not reach out** (closed by alerts) | A failure is found at 3 in the morning, and seen when somebody opens the page |
 | **ServX watches deployments, not the running app** | A site that deployed well and went down an hour later is not noticed |
 | **ServX finds, but rarely acts** | The cause is on the screen. Going back to the last good version is still done at Vercel or Render |
 
@@ -42,7 +42,7 @@ Size: **S** is one pull request, **M** two or three, **L** more, with a new part
 
 | | Feature | In one sentence | Builds on | Size | Costs |
 |---|---|---|---|---|---|
-| 1 | [Alerts](#1-alerts) | A message in Slack, Discord or Telegram when something breaks, and when it works again | Auto-Medic | S | free |
+| 1 | [Alerts](#1-alerts) (**built**) | A message in Slack, Discord or Telegram when something breaks, and when it works again | Auto-Medic | S | free |
 | 2 | [Uptime and certificates](#2-uptime-and-certificates) | Is the site up, how fast, and when does its certificate end | watcher, Exposure Analysis | M | free |
 | 3 | [Rollback](#3-rollback) | Back to the last good version with one button | Hosting, Auto-Medic | S | free |
 | 4 | [Package watch](#4-package-watch) | Tells when a package you use has a known hole, and which version closes it | GitHub | M | free |
@@ -61,6 +61,8 @@ Size: **S** is one pull request, **M** two or three, **L** more, with a new part
 ## Step 1: know at once
 
 ### 1. Alerts
+
+**Built.** How it works now: [alerts.md](./features/alerts.md). Below is the plan as it was.
 
 **Today.** A new incident shows in ServX while a page is open. Nothing leaves ServX.
 
