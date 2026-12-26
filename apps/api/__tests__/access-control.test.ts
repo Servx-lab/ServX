@@ -23,6 +23,7 @@ const mockQuery = () => {
     select: () => query,
     eq: (key: string, value: unknown) => (filters.push([key, value]), query),
     neq: () => query,
+    order: () => query,
     update: () => query,
     maybeSingle: async () => ({ data: rows()[0] ?? null, error: null }),
     single: async () => ({ data: rows()[0] ?? null, error: null }),
@@ -63,7 +64,7 @@ import { hasRecentEmailProof, isDeviceApproved } from '../src/core/services/devi
 import { requireRole } from '../src/core/middleware/isAdmin';
 import requireRepoEditorOrAdmin from '../src/core/middleware/requireRepoEditorOrAdmin';
 import { revokeAdmin } from '../src/domains/admin/service';
-import { approveDevice, setMainDevice } from '../src/domains/devices/controller';
+import { approveDevice, listDevices, setMainDevice } from '../src/domains/devices/controller';
 import { listAuthUsers } from '../src/domains/users/service';
 import { isSignedByRender, isSignedByVercel, registerProviderWebhook } from '../src/domains/webhooks/providerWebhooks';
 
@@ -115,6 +116,22 @@ describe('device approval', () => {
       delete process.env.DEVICE_APPROVAL;
     }
     expect(await isDeviceApproved('u1', 'new')).toBe(false);
+  });
+
+  it('tells the page that approval is paused, with the real status of each device', async () => {
+    devices = [device('new', 'PENDING')];
+    const list = async () => {
+      const json = jest.fn();
+      await listDevices({ user: { id: 'u1' } } as any, { json } as any, jest.fn() as any);
+      return json.mock.calls[0][0];
+    };
+    process.env.DEVICE_APPROVAL = 'off';
+    try {
+      expect(await list()).toMatchObject([{ status: 'PENDING', approval_paused: true }]);
+    } finally {
+      delete process.env.DEVICE_APPROVAL;
+    }
+    expect(await list()).toMatchObject([{ status: 'PENDING', approval_paused: false }]);
   });
 
   it('does not let a new device approve or promote itself', async () => {

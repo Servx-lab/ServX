@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Status } from "@/components/drawing";
 import { ProfilePhoto } from "@/components/ProfilePhoto";
 import { useAuth } from './hooks';
-import { useToast } from "@/components/ui/use-toast";
+import { useToast } from "@/hooks/use-toast";
 import { AuthSheet } from './AuthSheet';
 
 const Bridge = () => {

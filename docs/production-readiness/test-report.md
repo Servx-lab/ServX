@@ -4,15 +4,46 @@ What was tested, how, and with which result. And what nobody has tested yet.
 
 ## Contents
 
-1. [The deliberate bug](#the-deliberate-bug)
-2. [The first real failure](#the-first-real-failure)
-3. [Auto-Medic: other checks](#auto-medic-other-checks)
-4. [Permissions at GitHub](#permissions-at-github)
-5. [The two separate services](#the-two-separate-services)
-6. [Features finished before](#features-finished-before)
-7. [Not tested](#not-tested)
+1. [The whole product at once](#the-whole-product-at-once)
+2. [The deliberate bug](#the-deliberate-bug)
+3. [The first real failure](#the-first-real-failure)
+4. [Auto-Medic: other checks](#auto-medic-other-checks)
+5. [Permissions at GitHub](#permissions-at-github)
+6. [The two separate services](#the-two-separate-services)
+7. [Features finished before](#features-finished-before)
+8. [Not tested](#not-tested)
 
 ---
+
+## The whole product at once
+
+26 December 2026. Until then each feature was tested by itself. This time all ran together: the real API and the production build of the website, with a database of the same layout as the live one, real PostgreSQL, MariaDB, MongoDB and Redis servers as customers' databases, and stand-ins for the companies outside (GitHub, the hosting providers, the sign-in service). A browser did every step as a person would.
+
+| Feature | What was done | Result |
+|---|---|---|
+| Sign-in | short password, wrong password, address already taken, signing out in one of two tabs | right message each time; both tabs leave; nothing of the account stays in the browser |
+| Databases | four kinds connected, five wrong entries, paging, sorting, filters, a view that would write, a dead server, deleting | right |
+| Hosting & Servers | five providers, wrong key, same key twice, build logs, logs, environment variables, a key that dies, disconnecting | right |
+| GitHub | 252 repositories, fast switching, empty repository, request limit, ended connection, disconnecting, connecting again | right |
+| Exposure Analysis | wrong entry, a scan followed in a second tab, findings, removing a domain | right, one label corrected (below) |
+| Global Operations | the set-up tool and the published package in a customer's website, switch on and off, sharing with a teammate | the website closes and opens within seconds |
+| Backups and tasks | PostgreSQL, MariaDB and MongoDB downloaded, Redis cleared, GitHub refreshed | right |
+| Auto-Medic | signed and forged reports, failure, cause, fix | cause shown on an open page after 0.3 seconds; closed 0.3 seconds after the fix; forged report refused |
+| Administration | search, invite, rights | the teammate sees what was shared and nothing else. Every attempt at the rest failed: reading, changing, deleting, backing up |
+| Settings | profile, provider keys, devices | three faults corrected (below) |
+| The database goes away | nine pages opened meanwhile | each one says so after at most 29 seconds, and works again by itself afterwards |
+| Screens | 14 pages, dark and light, phone, tablet and desktop | nothing cut off |
+
+### Faults found and corrected
+
+| Where | Fault | Now |
+|---|---|---|
+| Settings, devices | Every device was "Waiting for approval" although approval is paused and all of them get in | The page says that approval is paused |
+| Settings, provider keys | A teammate saw a shared account as their own, with a button to delete its key. The button deleted nothing, but reported success | Only own accounts are listed, and the server says when there is nothing to delete |
+| Messages at the bottom right | Two message systems drew over each other, so "Saved" could hide behind a report from Auto-Medic | One system; messages stack |
+| Exposure Analysis, list of findings | Findings of severity "High" were marked "Critical", while the total above said "0 Critical" | The list, its filters and the total use the same five levels |
+| Exposure Analysis, chart | Several scans within a minute repeated the same time along the axis | The time is shown once |
+| Setting up a new database | The columns Auto-Medic needs were added to the live database but not to the files in this repository, so a new installation could not store failures | `supabase/migration-supabase-incident-details.sql` |
 
 ## The deliberate bug
 

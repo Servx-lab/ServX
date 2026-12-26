@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Info } from 'lucide-react';
 import ServXLogo from '@/components/ServXLogo';
 import { useAuth } from './hooks';
-import { useToast } from '@/components/ui/use-toast';
+import { useToast } from '@/hooks/use-toast';
 import { SignUpBlock } from './landing/SignUpBlock';
 
 const AuthPage = () => {

@@ -526,8 +526,10 @@ export async function deleteHostingToken(
     throw error;
   }
 
+  if (!removed?.length) throw new NotFoundError(`This ${providerInfo.dbName} account is not connected.`);
+
   await clearHostingStatusCache(ownerUid);
-  await Promise.all((removed || []).map(removeProviderWebhook));
+  await Promise.all(removed.map(removeProviderWebhook));
 }
 
 // ─── One service of an account ────────────────────────────────────────────────

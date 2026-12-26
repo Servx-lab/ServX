@@ -31,7 +31,6 @@ import {
 // ─── Types ──────────────────────────────────────────────────────────────────
 
 type TimeRange = '1h' | '24h' | '1w' | '1m' | '6m' | '1y';
-type AssetStatus = 'critical' | 'warning' | 'info';
 type ExposureCategory = 'network' | 'cloud_storage' | 'dns' | 'iam' | 'web_headers';
 type ExposureSeverity = 'CRITICAL' | 'HIGH' | 'MEDIUM' | 'LOW' | 'INFO';
 
@@ -101,12 +100,6 @@ const CATEGORY_LABEL: Record<ExposureCategory, string> = {
   web_headers: 'Web Headers',
 };
 
-function severityToStatus(severity: ExposureSeverity): AssetStatus {
-  if (severity === 'CRITICAL' || severity === 'HIGH') return 'critical';
-  if (severity === 'MEDIUM' || severity === 'LOW') return 'warning';
-  return 'info';
-}
-
 function timeAgo(iso: string): string {
   const diffMs = Date.now() - new Date(iso).getTime();
   const mins = Math.floor(diffMs / 60000);
@@ -118,14 +111,19 @@ function timeAgo(iso: string): string {
   return `${days}d ago`;
 }
 
-const STATUS_STYLES: Record<AssetStatus, { tone: 'redline' | 'hold' | 'note'; label: string }> = {
-  critical: { tone: 'redline', label: 'Critical' },
-  warning: { tone: 'hold', label: 'Warning' },
-  info: { tone: 'note', label: 'Info' },
+const SEVERITY_STYLES: Record<ExposureSeverity, { tone: 'redline' | 'hold' | 'note'; label: string }> = {
+  CRITICAL: { tone: 'redline', label: 'Critical' },
+  HIGH: { tone: 'redline', label: 'High' },
+  MEDIUM: { tone: 'hold', label: 'Medium' },
+  LOW: { tone: 'hold', label: 'Low' },
+  INFO: { tone: 'note', label: 'Info' },
 };
 
-const FILTERS: ('all' | AssetStatus)[] = ['all', 'critical', 'warning', 'info'];
+type Filter = 'all' | ExposureSeverity;
+const FILTERS: Filter[] = ['all', 'CRITICAL', 'HIGH', 'MEDIUM', 'LOW', 'INFO'];
 const TOP_N = 8;
+
+const count = (n: number, what: string) => `${n} ${what}${n === 1 ? '' : 's'}`;
 
 const weightTone = (weight: number) => (weight >= 20 ? 'text-redline' : weight >= 10 ? 'text-hold' : 'text-approved');
 
@@ -149,6 +147,9 @@ const OpenFindingsChart: React.FC<{ history: FindingSpan[]; range: TimeRange }> 
   const tick = (time: number) =>
     new Date(time).toLocaleString('en-US', spansDays ? { month: 'short', day: 'numeric' } : { hour: 'numeric', minute: '2-digit' });
 
+  const first = points[0].time;
+  const last = points[points.length - 1].time;
+
   return (
     <div
       role="img"
@@ -156,7 +157,7 @@ const OpenFindingsChart: React.FC<{ history: FindingSpan[]; range: TimeRange }> 
       className="min-h-[240px] w-full flex-1"
     >
       <ResponsiveContainer width="100%" height="100%" minHeight={240}>
-        <AreaChart data={points} margin={{ top: 8, right: 24, left: 0, bottom: 0 }}>
+        <AreaChart data={points} margin={{ top: 8, right: 32, left: 0, bottom: 0 }}>
           <defs>
             <pattern id="open-findings-hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
               <line x1="0" y1="0" x2="0" y2="6" stroke="hsl(var(--foreground))" strokeWidth={1.25} strokeOpacity={0.45} />
@@ -168,6 +169,8 @@ const OpenFindingsChart: React.FC<{ history: FindingSpan[]; range: TimeRange }> 
             type="number"
             domain={['dataMin', 'dataMax']}
             tickFormatter={tick}
+            // Several scans within a minute would repeat the same time
+            ticks={tick(first) === tick(last) ? [last] : undefined}
             minTickGap={48}
             tickMargin={8}
             tick={axisTick}
@@ -211,7 +214,7 @@ const ExposureAnalysis = () => {
   const [timeRange, setTimeRange] = useState<TimeRange>('1m');
   const navigate = useNavigate();
   const [expandedId, setExpandedId] = useState<string | null>(null);
-  const [filter, setFilter] = useState<'all' | AssetStatus>('all');
+  const [filter, setFilter] = useState<Filter>('all');
   const [showAll, setShowAll] = useState(false);
   const [targetOpen, setTargetOpen] = useState(false);
   const [domains, setDomains] = useState<string[]>([]);
@@ -309,19 +312,19 @@ const ExposureAnalysis = () => {
   // The same five levels the Dashboard counts by; Info only when there is any
   const severityParts = (['CRITICAL', 'HIGH', 'MEDIUM', 'LOW', 'INFO'] as const)
     .filter((s) => s !== 'INFO' || (bySeverity.INFO ?? 0) > 0)
-    .map((s) => `${bySeverity[s] ?? 0} ${s[0]}${s.slice(1).toLowerCase()}`);
+    .map((s) => `${bySeverity[s] ?? 0} ${SEVERITY_STYLES[s].label}`);
 
   const sortedFindings = useMemo(
     () => [...findings].sort((a, b) => SEVERITY_WEIGHT[b.severity] - SEVERITY_WEIGHT[a.severity]),
     [findings],
   );
   const filterCounts = useMemo(() => {
-    const counts: Record<'all' | AssetStatus, number> = { all: findings.length, critical: 0, warning: 0, info: 0 };
-    for (const f of findings) counts[severityToStatus(f.severity)] += 1;
+    const counts: Record<Filter, number> = { all: findings.length, CRITICAL: 0, HIGH: 0, MEDIUM: 0, LOW: 0, INFO: 0 };
+    for (const f of findings) counts[f.severity] += 1;
     return counts;
   }, [findings]);
   const filtered = useMemo(
-    () => (filter === 'all' ? sortedFindings : sortedFindings.filter((f) => severityToStatus(f.severity) === filter)),
+    () => (filter === 'all' ? sortedFindings : sortedFindings.filter((f) => f.severity === filter)),
     [sortedFindings, filter],
   );
   const visibleFindings = showAll ? filtered : filtered.slice(0, TOP_N);
@@ -380,7 +383,7 @@ const ExposureAnalysis = () => {
               </div>
               <p className="mt-3 font-mono text-[12px] text-muted-foreground">
                 {summary
-                  ? `${summary.assets.domains} Domains · ${summary.assets.ips} IPs · ${summary.assets.buckets} Buckets`
+                  ? [count(summary.assets.domains, 'Domain'), count(summary.assets.ips, 'IP'), count(summary.assets.buckets, 'Bucket')].join(' · ')
                   : '–'}
               </p>
             </div>
@@ -552,7 +555,7 @@ const ExposureAnalysis = () => {
           <Tabs
             value={filter}
             onValueChange={(v) => {
-              setFilter(v as 'all' | AssetStatus);
+              setFilter(v as Filter);
               setShowAll(false);
               setExpandedId(null);
             }}
@@ -561,7 +564,7 @@ const ExposureAnalysis = () => {
               <TabsList className="h-10 w-full justify-start px-3">
                 {FILTERS.map((f) => (
                   <TabsTrigger key={f} value={f} aria-controls={undefined /* a filter: no panel to point at */}>
-                    {f === 'all' ? 'All' : STATUS_STYLES[f].label}
+                    {f === 'all' ? 'All' : SEVERITY_STYLES[f].label}
                     <span className="font-mono text-[11px] text-muted-foreground">{filterCounts[f]}</span>
                   </TabsTrigger>
                 ))}
@@ -571,7 +574,7 @@ const ExposureAnalysis = () => {
 
           {!loading && !loadFailed && filtered.length === 0 ? (
             <div className="p-4">
-              <EmptySheet icon={ShieldCheck} title={scanned ? (filter === 'all' ? 'No open findings.' : `No ${STATUS_STYLES[filter].label.toLowerCase()} findings.`) : 'Nothing scanned yet.'}>
+              <EmptySheet icon={ShieldCheck} title={scanned ? (filter === 'all' ? 'No open findings.' : `No ${SEVERITY_STYLES[filter].label.toLowerCase()} findings.`) : 'Nothing scanned yet.'}>
                 {scanned ? null : 'Run a scan to discover exposed assets.'}
               </EmptySheet>
             </div>
@@ -581,7 +584,7 @@ const ExposureAnalysis = () => {
                 <TableRow className="hover:bg-transparent">
                   <TableHead className="px-4">Asset</TableHead>
                   <TableHead>Category</TableHead>
-                  <TableHead>Status</TableHead>
+                  <TableHead>Severity</TableHead>
                   <TableHead className="whitespace-nowrap">Score impact</TableHead>
                   <TableHead>Detected</TableHead>
                   <TableHead className="px-4 text-right">Action</TableHead>
@@ -589,7 +592,7 @@ const ExposureAnalysis = () => {
               </TableHeader>
               <TableBody>
                 {visibleFindings.map((finding) => {
-                  const status = STATUS_STYLES[severityToStatus(finding.severity)];
+                  const status = SEVERITY_STYLES[finding.severity];
                   const Icon = CATEGORY_ICON[finding.category] ?? ShieldAlert;
                   const expanded = expandedId === finding.id;
                   const weight = SEVERITY_WEIGHT[finding.severity];

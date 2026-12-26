@@ -3,7 +3,7 @@ import { supabaseAdmin } from '../../utils/supabaseAdmin';
 import { getRedisClient } from '../../core/services/redisCache';
 import { ValidationError, NotFoundError, AuthError, ForbiddenError } from '@servx/errors';
 import { getRequestToken } from '../../core/middleware/requireAuth';
-import { forgetDevice, getDeviceFingerprint, hasRecentEmailProof } from '../../core/services/deviceTrust';
+import { forgetDevice, getDeviceFingerprint, hasRecentEmailProof, isDeviceApprovalPaused } from '../../core/services/deviceTrust';
 
 interface DeviceRow {
   id: string;
@@ -238,7 +238,8 @@ export async function listDevices(req: Request, res: Response, next: NextFunctio
       .eq('user_uuid', userId)
       .order('created_at', { ascending: false });
     if (error) throw error;
-    res.json(devices);
+    const approval_paused = isDeviceApprovalPaused();
+    res.json(devices.map((device) => ({ ...device, approval_paused })));
   } catch (err) {
     next(err);
   }

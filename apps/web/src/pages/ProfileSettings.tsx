@@ -156,7 +156,8 @@ const SettingsPage = () => {
   const fetchConnections = async () => {
     try {
       const counts: Record<string, number> = {};
-      for (const { provider } of await getConnections()) counts[provider] = (counts[provider] || 0) + 1;
+      // Accounts a team owner shares are theirs to manage
+      for (const { provider, shared } of await getConnections()) if (!shared) counts[provider] = (counts[provider] || 0) + 1;
       setKeyCounts(counts);
     } catch (err) {
       console.error('Failed to fetch connections:', err);
@@ -314,6 +315,7 @@ const SettingsPage = () => {
 
   const mainDevice = devices.find(d => d.is_main_device);
   const hasMainDevice = Boolean(mainDevice);
+  const approvalPaused = Boolean(devices[0]?.approval_paused);
   const canManageDevices = !mainDevice || mainDevice.device_fingerprint === thisDevice;
 
   if (loading) {
@@ -558,7 +560,7 @@ const SettingsPage = () => {
 
         {/* --- SECURITY & DEVICES TAB --- */}
         <TabsContent value="security" className="mt-5 space-y-5">
-          {!hasMainDevice && !devicesFailed && (
+          {!hasMainDevice && !devicesFailed && !approvalPaused && (
             <div className="flex items-start gap-3 rounded-md border border-hold-mark/60 bg-hold-mark/10 p-4">
               <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-hold" />
               <div>
@@ -570,7 +572,11 @@ const SettingsPage = () => {
 
           <Panel
             title="Security & Devices"
-            description="Devices that can sign in to your account. New devices wait for approval from your main device."
+            description={
+              approvalPaused
+                ? 'Devices that signed in to your account. Device approval is paused: any device can sign in with your password or a linked account.'
+                : 'Devices that can sign in to your account. New devices wait for approval from your main device.'
+            }
             bodyClassName="p-0"
           >
             {devices.length === 0 ? (
@@ -596,7 +602,7 @@ const SettingsPage = () => {
                           <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
                             {device.device_name || 'Unknown Device'}
                             {device.is_main_device && <Status tone="note">Main Authenticator</Status>}
-                            {device.status !== 'APPROVED' && (
+                            {(device.status === 'DENIED' || (device.status !== 'APPROVED' && !approvalPaused)) && (
                               <Status tone={device.status === 'DENIED' ? 'redline' : 'hold'}>
                                 {device.status === 'DENIED' ? 'Denied' : 'Waiting for approval'}
                               </Status>
@@ -619,7 +625,7 @@ const SettingsPage = () => {
                       )}
                       {canManageDevices && !device.is_main_device && (
                         <div className="flex shrink-0 items-center gap-2">
-                          {device.status === 'APPROVED' ? (
+                          {approvalPaused && device.status !== 'DENIED' ? null : device.status === 'APPROVED' ? (
                             <Button
                               variant="outline"
                               size="sm"

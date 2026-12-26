@@ -15,7 +15,7 @@ Set `DEVICE_APPROVAL=off` on the API to pause the approval step. Any signed-in d
 |--------|------|------|-------------|
 | `GET`  | `/listen-requests` | `requireAuth` | SSE stream of login requests from the user's new devices. |
 | `GET`  | `/listen-approval/:fingerprint` | `requireSession` | SSE stream for a waiting device: its own approval, or a new main device. |
-| `GET`  | `/` | `requireAuth` | Lists the user's devices. |
+| `GET`  | `/` | `requireAuth` | Lists the user's devices. `approval_paused` on each tells the page that the approval step is off. |
 | `DELETE` | `/:id` | `requireAuth`, main device | Removes a device. The main device must be replaced first. |
 | `POST` | `/approve` | `requireAuth`, main device | Approves or denies a device. |
 | `POST` | `/set-main` | `requireSession` | Chooses the main device (rules below). |
