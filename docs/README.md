@@ -13,6 +13,7 @@ This folder contains structured documentation for the ServX monorepo: the **web*
 | Worker | [worker/overview.md](./worker/overview.md) | Background jobs |
 | Making every feature real | [production-readiness/README.md](./production-readiness/README.md) | Research, plan, implementation and test report of the current work |
 | Concepts | [concepts/team-access-and-granular-permissions.md](./concepts/team-access-and-granular-permissions.md) | Team & access model |
+| Alerts in Slack, Discord and Telegram | [features/alerts.md](./features/alerts.md) | What is told, when, and what happens when it does not arrive |
 | What could come next | [roadmap.md](./roadmap.md) | Research and plan for 13 new features |
 | Whose data is whose | [concepts/data-ownership.md](./concepts/data-ownership.md) | Every place that stores something, and what ties it to one user |
 

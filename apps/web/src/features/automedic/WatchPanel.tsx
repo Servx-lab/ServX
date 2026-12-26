@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 
 import { Button } from '@/components/ui/button';
 import { Panel, Status } from '@/components/drawing';
+import { useAlertChannels } from '@/features/alerts/hooks';
 import type { WatchStatus } from './types';
 
 const Row = ({ name, state, children, action }: { name: string; state: ReactNode; children: ReactNode; action?: ReactNode }) => (
@@ -72,6 +73,22 @@ function Github({ github }: { github: WatchStatus['github'] }) {
   );
 }
 
+function Alerts() {
+  const { data: channels } = useAlertChannels();
+  if (!channels) return null;
+  const on = channels.filter((c) => c.enabled);
+  const stuck = channels.find((c) => c.error);
+  return (
+    <Row
+      name="Alerts"
+      state={stuck ? <Status tone="hold">Not arriving</Status> : on.length ? <Status tone="approved">On</Status> : <Status tone="neutral">Off</Status>}
+      action={<Button size="sm" variant="outline" asChild><Link to="/settings?tab=alerts">{channels.length ? 'Change' : 'Set up'}</Link></Button>}
+    >
+      {stuck ? `${stuck.name}: ${stuck.error}` : on.length ? `You are told in ${names(on.map((c) => c.name))}.` : 'Be told in Slack, Discord or Telegram, also when no page is open.'}
+    </Row>
+  );
+}
+
 export function WatchPanel({ status }: { status: WatchStatus }) {
   return (
     <Panel title="What is watched" bodyClassName="p-0">
@@ -87,6 +104,7 @@ export function WatchPanel({ status }: { status: WatchStatus }) {
             Connect the account that runs your site, and Auto-Medic also reads its build logs.
           </Row>
         )}
+        <Alerts />
       </ul>
     </Panel>
   );

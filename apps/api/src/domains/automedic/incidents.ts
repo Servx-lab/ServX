@@ -2,6 +2,7 @@ import { supabaseAdmin } from '../../utils/supabaseAdmin';
 import { auditEmitter } from '../operations/auditEmitter';
 import { redact } from './redact';
 import { investigate } from './investigate';
+import { alertUser } from '../alerts/deliver';
 
 /** One deployment or pipeline run, from any source. */
 export interface Run {
@@ -71,6 +72,9 @@ const KEEP = { account: 7, github: 30 };
 const MAX_ATTEMPTS = 3;
 const NEWS = 24 * 60 * 60 * 1000;
 
+/** How an incident ended when what had failed works again, and was not only closed. */
+export const WORKS_AGAIN = 'A later run worked.';
+
 const table = () => supabaseAdmin.from('incidents');
 const idOf = (owner: string, run: string) => `DEP-${owner}-${run}`;
 
@@ -97,7 +101,7 @@ const closeIncident = (row: IncidentRow, fixed: IncidentDetails['fixed']) =>
 
 const fixedBy = (runs: Run[], group: string, after: number): IncidentDetails['fixed'] => {
   const run = runs.filter((r) => r.ok && r.group === group && r.at > after).sort((a, b) => a.at - b.at)[0];
-  return run && { at: new Date(run.at).toISOString(), how: 'A later run worked.', sha: run.sha, url: run.url };
+  return run && { at: new Date(run.at).toISOString(), how: WORKS_AGAIN, sha: run.sha, url: run.url };
 };
 
 function tellOwner(uid: string, label: string, names: string[]) {
@@ -183,13 +187,17 @@ export async function recordRuns({ uid, source, label, connectionId, runs }: Bat
     const metadata = run && (run.sha || !row.metadata?.runId) ? { ...row.metadata, ...describe(source, run) } : row.metadata;
     void investigate({ ...row, metadata }).catch((err) => console.error(`[Auto-Medic] ${row.id} could not be investigated:`, err.message));
   };
+  let ended = 0;
   for (const row of mine) {
     if (row.status === 'RESOLVED') continue;
     const run = runs.find((r) => idOf(owner, r.id) === row.id);
     const fixed = fixedBy(runs, run?.group ?? row.metadata?.group ?? '', Date.parse(row.timestamp));
-    if (fixed) await closeIncident(row, fixed);
-    else if (unread(row)) read(row);
+    if (fixed) {
+      await closeIncident(row, fixed);
+      ended++;
+    } else if (unread(row)) read(row);
   }
+  if (ended) void alertUser(uid);
   // The history tells what was wrong too. One per round: open failures come first
   const past = mine.find((row) => row.status === 'RESOLVED' && row.metadata?.runId && unread(row));
   if (past) read(past);

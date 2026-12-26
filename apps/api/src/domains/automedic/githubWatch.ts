@@ -4,7 +4,7 @@ import { supabaseAdmin } from '../../utils/supabaseAdmin';
 import { mapWithConcurrency } from '../exposure/discovery';
 import { LIMITED, NOT_CONNECTED, request, toGithubError } from '../github/client';
 import { withGithub } from '../github/token';
-import { endIncident, openGithubIncidents, recordRuns, type Run } from './incidents';
+import { endIncident, openGithubIncidents, recordRuns, WORKS_AGAIN, type Run } from './incidents';
 
 // https://docs.github.com/en/rest/using-the-rest-api/best-practices-for-using-the-rest-api
 
@@ -176,7 +176,7 @@ async function closeOutdated(uid: string, token: string, runs: Run[]) {
       }
       const head = await readIfChanged(uid, token, `/repos/${repo}/branches/${encodeURIComponent(branch)}`, {}, (d) => d.commit?.sha as string);
       const better = !runId.startsWith('run-') && head !== sha && runs.find((r) => r.repo === repo && r.sha === head && r.ok && !r.id.startsWith('run-') && r.name === row.metadata.name);
-      if (better) await endIncident(row, 'A later run worked.', head, better.url ?? undefined);
+      if (better) await endIncident(row, WORKS_AGAIN, head, better.url ?? undefined);
     } catch (err: any) {
       if (err?.response?.status === 404) await endIncident(row, 'Its branch was deleted.');
       else throw err;
