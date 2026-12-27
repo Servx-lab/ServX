@@ -44,7 +44,7 @@ export class PostgresAdapter implements IDbAdapter {
   }
 
   // A Postgres connection is bound to one database, so browsing another one needs its own connection.
-  private async connect(dbName?: string): Promise<{ client: Client; encrypted: boolean }> {
+  async connect(dbName?: string): Promise<{ client: Client; encrypted: boolean }> {
     const { url } = this;
     const mode = tlsMode(url);
     const open = async (encrypted: boolean) => {

@@ -55,7 +55,7 @@ export class MongoDbAdapter implements IDbAdapter {
     createMongoClient(config.connectionUri);
   }
 
-  private async withClient<T>(fn: (client: MongoClient) => Promise<T>): Promise<T> {
+  async withClient<T>(fn: (client: MongoClient) => Promise<T>): Promise<T> {
     const client = createMongoClient(this.config.connectionUri);
     // The first server names the others: those must not lead into the network of ServX either
     let refused: unknown;

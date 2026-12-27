@@ -34,7 +34,7 @@ export class MySqlAdapter implements IDbAdapter {
     this.url = parseConnectionUri(resolveSqlUri(config, 'mysql'), ['mysql:', 'mariadb:']);
   }
 
-  private async connect(): Promise<{ conn: mysql.Connection; encrypted: boolean }> {
+  async connect(): Promise<{ conn: mysql.Connection; encrypted: boolean }> {
     const { url } = this;
     const mode = tlsMode(url);
     const host = decodeURIComponent(url.hostname).replace(/^\[|\]$/g, '');

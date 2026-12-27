@@ -1,6 +1,7 @@
 import { WENT_BACK } from '../automedic/incidents';
 import { FRONTEND_URL, HOSTING_PROVIDERS } from '@servx/config';
 import type { IncidentRow } from '../automedic/incidents';
+import { BACKUPS, type TroubleRow } from '../backups/events';
 import { PACKAGES, type NewsRow } from '../packages/events';
 import { deploymentOf, UPTIME, type EventRow } from '../uptime/events';
 
@@ -37,6 +38,7 @@ export interface Item {
 const MAX_ITEMS = 5;
 const PAGE = `${FRONTEND_URL}/auto-medic`;
 const UPTIME_PAGE = `${FRONTEND_URL}/uptime`;
+const BACKUPS_PAGE = `${FRONTEND_URL}/backups`;
 const PACKAGES_PAGE = `${FRONTEND_URL}/packages`;
 
 /** One line, and not longer than anyone reads in a chat. */
@@ -98,8 +100,18 @@ function packagesItem(row: IncidentRow, event: 'failed' | 'fixed'): Item {
   };
 }
 
+/** A database without a backup, or with one that is not right. */
+function backupItem(row: IncidentRow, event: 'failed' | 'fixed'): Item {
+  const { state, note, plan_id } = row.event as TroubleRow;
+  const name = short(row.metadata.name, 80);
+  const item: Item = { id: row.id, name, source: 'Backups', failedAt: row.timestamp, url: `${BACKUPS_PAGE}?plan=${plan_id}` };
+  if (event === 'fixed') return { ...item, title: `${name} is backed up again`, fixedAt: row.metadata.fixed!.at };
+  return { ...item, title: state === 'failed' ? `${name} could not be backed up` : `The backup of ${name} is not right`, cause: short(note, 300) };
+}
+
 function toItem(row: IncidentRow, event: 'failed' | 'fixed'): Item {
   if (row.metadata.source === PACKAGES) return packagesItem(row, event);
+  if (row.metadata.source === BACKUPS) return backupItem(row, event);
   if (row.metadata.source === UPTIME) return addressItem(row, event);
   const { diagnosis, commit, fixed, branch, sha, repo, source = '' } = row.metadata;
   const item: Item = {
@@ -141,10 +153,10 @@ function toItem(row: IncidentRow, event: 'failed' | 'fixed'): Item {
 export function compose(event: 'failed' | 'fixed', rows: IncidentRow[]): Message {
   const items = rows.slice(0, MAX_ITEMS).map((row) => toItem(row, event));
   const [first] = items;
-  const kinds = new Set(rows.map(({ metadata: { source } }) => (source === UPTIME || source === PACKAGES ? source : 'run')));
+  const kinds = new Set(rows.map(({ metadata: { source } }) => ([UPTIME, PACKAGES, BACKUPS].includes(source ?? '') ? source! : 'run')));
   const [kind] = kinds.size === 1 ? kinds : ['mixed'];
-  const things = { run: 'deployments or pipelines', [UPTIME]: 'addresses', [PACKAGES]: 'repositories' }[kind] ?? 'things';
-  const page = { [UPTIME]: UPTIME_PAGE, [PACKAGES]: PACKAGES_PAGE }[kind] ?? PAGE;
+  const things = { run: 'deployments or pipelines', [UPTIME]: 'addresses', [PACKAGES]: 'repositories', [BACKUPS]: 'backups' }[kind] ?? 'things';
+  const page = { [UPTIME]: UPTIME_PAGE, [PACKAGES]: PACKAGES_PAGE, [BACKUPS]: BACKUPS_PAGE }[kind] ?? PAGE;
   const title =
     items.length === 1
       ? first.title ?? (event === 'failed' ? `${first.name} failed` : `${first.name} works again`)
@@ -154,7 +166,7 @@ export function compose(event: 'failed' | 'fixed', rows: IncidentRow[]): Message
 
 export const testMessage = (): Message => ({
   event: 'test',
-  title: 'ServX is connected. Failed deployments and pipelines, addresses that are down and new holes in your packages will be told here.',
+  title: 'ServX is connected. Failed deployments and pipelines, addresses that are down, new holes in your packages and backups that did not work will be told here.',
   items: [],
   more: 0,
   url: PAGE,

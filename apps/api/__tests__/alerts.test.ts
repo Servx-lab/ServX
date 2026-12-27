@@ -30,6 +30,11 @@ jest.mock('../src/utils/supabaseAdmin', () => ({
         eq: (k: string, v: unknown) => (filters.push((row) => row[k] === v), query),
         in: (k: string, v: unknown[]) => (filters.push((row) => v.includes(row[k])), query),
         not: (k: string, _is: string, v: unknown) => (filters.push((row) => row[k] !== v), query),
+        // Only as "column.eq.value,column.eq.value"
+        or: (text: string) => {
+          const pairs = text.split(',').map((part) => part.split('.eq.'));
+          return filters.push((row) => pairs.some(([k, v]) => row[k] === v)), query;
+        },
         lt: (k: string, v: string) => (filters.push((row) => row[k] < v), query),
         update: (row: Row) => ((change = row), query),
         delete: () => ((remove = true), query),

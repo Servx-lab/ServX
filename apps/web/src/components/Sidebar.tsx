@@ -15,6 +15,7 @@ import {
   Activity,
   LogOut,
   Mail,
+  DatabaseBackup,
   Package,
   Globe,
 } from "lucide-react";
@@ -35,6 +36,7 @@ export const groups: { label: string; items: Item[] }[] = [
       { icon: ServerIcon, label: "Hosting & Servers", to: "/hosting/render" },
       { icon: Globe, label: "Uptime", to: "/uptime" },
       { icon: Database, label: "Databases", to: "/databases" },
+      { icon: DatabaseBackup, label: "Backups", to: "/backups" },
       { icon: Github, label: "GitHub", to: "/github" },
     ],
   },

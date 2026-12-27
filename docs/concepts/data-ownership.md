@@ -17,6 +17,7 @@ Every user has one id: `auth.users.id` in Supabase, a UUID that never changes an
 | `alert_channels`, `alert_messages` | `user_id`, required, foreign key | deleted |
 | `monitors`, `monitor_hours`, `monitor_events` | `user_id`, required, foreign key | deleted |
 | `package_watches`, `package_findings` | `user_id`, required, foreign key | deleted |
+| `backup_stores`, `backup_plans`, `backup_runs` | `user_id`, required, foreign key. The files are in the user's own storage and stay there | deleted |
 | `exposure_assets`, `exposure_findings` | `user_id`, required, foreign key; the same domain can be listed by two users without them meeting | deleted |
 | `servx_repositories`, `user_devices` | `user_uuid`, required, foreign key | deleted |
 | `team_access_control` | `owner_id` and `user_id`, both required foreign keys | deleted with either of them |

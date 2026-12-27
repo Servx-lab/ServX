@@ -20,7 +20,7 @@ const TOOLS = [
   {
     url: `${POSTGRES}/postgresql-18/postgresql-client-18_18.7-1.pgdg12+5_amd64.deb`,
     sha256: '196d499b4e965fe379bf7a51c7515c39e3553e839258b335d0ee6859e90742bb',
-    files: { 'usr/lib/postgresql/18/bin/pg_dump': 'bin/pg_dump' },
+    files: { 'usr/lib/postgresql/18/bin/pg_dump': 'bin/pg_dump', 'usr/lib/postgresql/18/bin/pg_restore': 'bin/pg_restore' },
   },
   {
     url: 'https://repo.mysql.com/apt/debian/pool/mysql-8.4-lts/m/mysql-community/mysql-community-client-core_8.4.13.1-1debian12_amd64.deb',
@@ -64,7 +64,7 @@ if (process.env.RENDER) {
   const results = await Promise.allSettled(TOOLS.map((tool) => install(tool, target)));
   results.forEach(({ reason }, i) => reason && console.warn(`[backup-tools] ${path.basename(TOOLS[i].url)}: ${reason.message}`));
 
-  for (const name of ['pg_dump', 'mysqldump', 'mongodump']) {
+  for (const name of ['pg_dump', 'pg_restore', 'mysqldump', 'mongodump']) {
     const file = path.join(target, 'bin', name);
     try {
       if (!existsSync(file)) throw new Error('not installed');
