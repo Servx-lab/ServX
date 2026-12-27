@@ -12,10 +12,11 @@ const REASONS: [RegExp, string][] = [
   [/SELF_SIGNED|DEPTH_ZERO|UNABLE_TO_|CERT_|ERR_TLS|certificate/i, 'The certificate of the database could not be verified. Use sslmode=require to connect without checking it.'],
   [/does not support (SSL|secure)|HANDSHAKE_NO_SSL_SUPPORT/i, 'This server does not support encrypted connections. Remove the SSL setting to connect without encryption.'],
   [/\b(53300|ER_CON_COUNT_ERROR|ER_TOO_MANY_USER_CONNECTIONS)\b|max number of clients/, 'The database has no free connections right now. Try again in a moment.'],
+  [/\b(55P03|ER_LOCK_WAIT_TIMEOUT|LockTimeout)\b/, 'Someone else has locked a table right now. Try again in a moment.'],
   [/ECONNREFUSED/, 'The server refused the connection. Check the port, and that the database accepts connections from the internet.'],
   [/ETIMEDOUT|EHOSTUNREACH|timed? ?out|timeout|ServerSelection/i, 'The server did not answer. Check the host and port, and that its firewall allows connections from the internet.'],
   [/ENETUNREACH/, 'This address only works over IPv6, which the ServX server cannot use. With Supabase, copy the "Session pooler" address instead of the direct one.'],
-  [/ECONNRESET|EPIPE|Socket closed|Connection terminated|PROTOCOL_CONNECTION_LOST|connection .*closed/i, 'The server closed the connection. Check the port, and whether it needs SSL.'],
+  [/\b57P0[1-3]\b|ECONNRESET|EPIPE|Socket closed|Connection terminated|PROTOCOL_CONNECTION_LOST|connection .*closed/i, 'The server closed the connection. Check the port, and whether it needs SSL.'],
 ];
 
 /** Everything a driver error says, including the reasons it wraps. */

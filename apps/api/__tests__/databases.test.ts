@@ -154,6 +154,11 @@ describe('errors of a database', () => {
     [error('ORA-22849: Type CLOB is not supported', 'ORA-22849'), 'cannot sort or filter'],
   ])('%s', (err, message) => expect(toDatabaseError(err)).toMatchObject({ statusCode: 422, message: expect.stringContaining(message) }));
 
+  it('tells a locked table and a cut connection from a wrong address', () => {
+    expect((toDatabaseError(Object.assign(new Error('canceling statement due to lock timeout'), { code: '55P03' })) as Error).message).toContain('locked a table');
+    expect((toDatabaseError(Object.assign(new Error('terminating connection due to administrator command'), { code: '57P01' })) as Error).message).toContain('closed the connection');
+  });
+
   it('never repeats a password and leaves our own mistakes alone', () => {
     expect((toDatabaseError(error('cannot use postgres://me:secret@host/db')) as Error).message).not.toContain('secret');
     const bug = new TypeError('x is undefined');
