@@ -38,6 +38,12 @@ export const queries = {
   variables: `query ($projectId: String!, $environmentId: String!, $serviceId: String!) {
     variables(projectId: $projectId, environmentId: $environmentId, serviceId: $serviceId)
   }`,
+  /** What the user has set, by name. Sealed ones are not among the values. */
+  names: `query ($projectId: String!, $environmentId: String!) {
+    environment(id: $environmentId, projectId: $projectId) {
+      variables(first: 500) { pageInfo { hasNextPage } edges { node { name isSealed serviceId } } }
+    }
+  }`,
 };
 
 const nodes = (connection: any): any[] => (connection?.edges ?? []).map((e: any) => e.node);
@@ -143,8 +149,24 @@ export const railway: HostingProvider = {
   },
 
   async variables(token, key) {
-    const { variables } = await ask(token, queries.variables, parseKey(key));
-    return Object.entries(variables ?? {}).map(([name, value]) => ({ key: name, value: String(value ?? '') }));
+    const { serviceId, ...place } = parseKey(key);
+    const [{ variables }, answer] = await Promise.all([
+      ask(token, queries.variables, { ...place, serviceId }),
+      ask(token, queries.names, place).catch(optional),
+    ]);
+    const list = answer?.environment?.variables;
+    const own = nodes(list).filter((v) => v.serviceId === serviceId);
+    const set = new Set(own.map((v) => v.name));
+    const sealed = new Set<string>(own.filter((v) => v.isSealed).map((v) => v.name));
+    return {
+      variables: [
+        ...Object.entries(variables ?? {})
+          .filter(([name]) => !sealed.has(name))
+          .map(([name, value]) => ({ key: name, value: String(value ?? ''), ...(name.startsWith('RAILWAY_') && !set.has(name) && { auto: true }) })),
+        ...[...sealed].map((name) => ({ key: name, value: '', hidden: 'Sealed: Railway never shows it again.' })),
+      ],
+      ...((!list || list.pageInfo?.hasNextPage) && { notice: 'Railway did not say which variables are sealed. Sealed ones may be missing here.' }),
+    };
   },
 
   // https://docs.railway.com/guides/deployment-actions

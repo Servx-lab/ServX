@@ -136,9 +136,24 @@ export const render: HostingProvider = {
     return lines.reverse();
   },
 
+  // https://render.com/docs/configure-environment-variables#environment-groups
   async variables(token, serviceId) {
-    const rows = await list(token, `/services/${encodeURIComponent(serviceId)}/env-vars`, 'envVar');
-    return rows.map((row) => ({ key: row.key, value: row.value ?? '' }));
+    const [own, all] = await Promise.all([
+      list(token, `/services/${encodeURIComponent(serviceId)}/env-vars`, 'envVar'),
+      list(token, '/env-groups', 'envGroup').catch(optional),
+    ]);
+    const linked = (all ?? [])
+      .filter((group) => group.serviceLinks?.some((link: any) => link.id === serviceId))
+      .sort((a, b) => (time(b.createdAt) ?? 0) - (time(a.createdAt) ?? 0));
+    const groups = await mapWithConcurrency(linked, 4, (group) => get(token, `/env-groups/${encodeURIComponent(group.id)}`).catch(optional));
+    return {
+      // The service's own win over those of a group, and the newest group over older ones
+      variables: [
+        ...own.map((row) => ({ key: row.key, value: row.value ?? '' })),
+        ...groups.flatMap((group, i) => (group?.envVars ?? []).map((row: any) => ({ key: row.key, value: row.value ?? '', from: `from the group ${linked[i].name}` }))),
+      ],
+      ...((!all || groups.some((group) => !group?.envVars)) && { notice: 'Not all environment groups of this service could be read. Some variables may be missing here.' }),
+    };
   },
 
   // https://render.com/docs/rollbacks

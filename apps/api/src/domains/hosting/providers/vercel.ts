@@ -17,6 +17,7 @@ interface Scope {
   teamId?: string;
   slug?: string;
   name?: string;
+  plan?: string;
 }
 
 /** Vercel answers for one team at a time. Without a team it answers for the user's default one, or their personal account. */
@@ -25,7 +26,7 @@ async function getScopes(token: string): Promise<{ user: any; scopes: Scope[] }>
     get(token, '/v2/user').catch(optional),
     get(token, '/v2/teams', { limit: 100 }).catch(optional), // a key made for one team may not list them
   ]);
-  const teams: Scope[] = (answer?.teams ?? []).map((t: any) => ({ teamId: t.id, slug: t.slug, name: t.name ?? t.slug }));
+  const teams: Scope[] = (answer?.teams ?? []).map((t: any) => ({ teamId: t.id, slug: t.slug, name: t.name ?? t.slug, plan: t.billing?.plan }));
   return { user: account?.user ?? null, scopes: [...teams, { slug: account?.user?.username }] };
 }
 
@@ -121,6 +122,7 @@ export const vercel: HostingProvider = {
           url: projectUrl(p),
           consoleUrl: scope.slug ? `https://vercel.com/${scope.slug}/${p.name}` : 'https://vercel.com/dashboard',
           updatedAt: time(p.updatedAt),
+          ...(p.customEnvironments?.length && { environments: p.customEnvironments.map((e: any) => ({ id: e.id, name: e.slug })) }),
         });
       }
       for (const d of deploys) {
@@ -165,23 +167,49 @@ export const vercel: HostingProvider = {
       .map((e) => logLine(e.at, e.text));
   },
 
-  async variables(token, projectId) {
-    const path = `/projects/${encodeURIComponent(projectId)}/env`;
-    const { rows, teamId } = await fromItsTeam(token, async (scope) => {
-      const data = await get(token, `/v10${path}`, { teamId: scope.teamId });
-      return { rows: (Array.isArray(data) ? data : data.envs ?? []) as any[], teamId: scope.teamId };
+  // https://vercel.com/docs/environment-variables/shared-environment-variables
+  async variables(token, projectId, namesOnly) {
+    const path = `/projects/${encodeURIComponent(projectId)}`;
+    const { rows, teamId, plan } = await fromItsTeam(token, async ({ teamId, plan }) => {
+      const data = await get(token, `/v10${path}/env`, { teamId });
+      return { rows: (Array.isArray(data) ? data : data.envs ?? []) as any[], teamId, plan };
     });
+    // Teams on the free plan have no shared variables, and an account without a team neither
+    const [project, shared] = await Promise.all([
+      get(token, `/v9${path}`, { teamId }).catch(optional),
+      teamId && plan !== 'hobby' ? get(token, '/v1/env', { projectId, teamId }).catch(optional) : { data: [] },
+    ]);
+    const custom: { id: string; slug: string }[] = project?.customEnvironments ?? [];
+    const nameOf = (target: string) => custom.find((e) => e.id === target)?.slug ?? target;
 
-    return mapWithConcurrency(rows, 8, async (row): Promise<HostingEnvVariable> => {
-      const target = [...[row.target ?? []].flat(), row.gitBranch].filter(Boolean).join(', ') || undefined;
-      const base = { key: row.key, target };
+    const read = async (row: any, one: string, from?: string): Promise<HostingEnvVariable> => {
+      const targets: string[] = [...[row.target ?? []].flat(), ...(row.applyToAllCustomEnvironments ? custom.map((e) => e.id) : row.customEnvironmentIds ?? [])];
+      const base = {
+        key: row.key,
+        id: row.id,
+        target: [...targets.map(nameOf), row.gitBranch].filter(Boolean).join(', ') || undefined,
+        targets,
+        ...(row.gitBranch && { branch: row.gitBranch }),
+        ...(from && { from }),
+      };
       if (row.type === 'sensitive') return { ...base, value: '', hidden: 'Marked as sensitive: Vercel never shows it again.' };
       if (row.type !== 'encrypted' && row.type !== 'secret') return { ...base, value: row.value ?? '' };
+      if (namesOnly) return { ...base, value: '', hidden: 'Not read.' };
       // The list holds these values encrypted; each one has to be read by itself
-      const one = await get(token, `/v1${path}/${encodeURIComponent(row.id)}`, { teamId }).catch(optional);
-      if (typeof one?.value !== 'string' || one.decrypted === false) return { ...base, value: '', hidden: 'Vercel did not reveal this value to this key.' };
-      return { ...base, value: one.value };
-    });
+      const answer = await get(token, one, { teamId }).catch(optional);
+      if (typeof answer?.value !== 'string' || answer.decrypted === false) return { ...base, value: '', hidden: 'Vercel did not reveal this value to this key.' };
+      return { ...base, value: answer.value };
+    };
+
+    // The project's own come first: they win over shared ones of the same name
+    const jobs = [
+      ...rows.map((row) => () => read(row, `/v1${path}/env/${encodeURIComponent(row.id)}`)),
+      ...(shared?.data ?? []).map((row: any) => () => read(row, `/v1/env/${encodeURIComponent(row.id)}`, 'shared by the team')),
+    ];
+    return {
+      variables: await mapWithConcurrency(jobs, 8, (job) => job()),
+      ...((!shared || shared.pagination?.next) && { notice: 'Not all variables that this Vercel team shares between projects could be read. Some may be missing here.' }),
+    };
   },
 
   // https://vercel.com/docs/instant-rollback

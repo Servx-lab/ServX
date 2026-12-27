@@ -186,6 +186,8 @@ export interface HostingService {
 	/** Its page at the provider. */
 	consoleUrl?: string | null;
 	updatedAt?: number;
+	/** Environments the user made besides production, preview and development (Vercel). */
+	environments?: { id: string; name: string }[];
 }
 
 export interface HostingDeployment {
@@ -249,6 +251,66 @@ export interface HostingEnvVariable {
 	target?: string;
 	/** Why there is no value: some are never shown again by the provider. */
 	hidden?: string;
+	/** Two places with the same id use the very same entry, also when its value is hidden. */
+	id?: string;
+	/** The environments it is set for, where one service has several (Vercel). */
+	targets?: string[];
+	/** Set for previews of this branch only. */
+	branch?: string;
+	/** Not set on the service itself: the group or team it comes from. */
+	from?: string;
+	/** Set by the provider, not by the user. */
+	auto?: boolean;
+}
+
+/** The variables of one service. The first of a name is the one that counts. */
+export interface HostingVariables {
+	variables: HostingEnvVariable[];
+	/** What could not be read, so it is missing from the list. */
+	notice?: string;
+}
+
+/** Where environment variables are set: a service, and where one has several, its environment. */
+export interface SettingsPlace {
+	provider: string;
+	connectionId: string;
+	serviceId: string;
+	environment: string;
+}
+
+export interface SettingsPlaceInfo extends SettingsPlace {
+	/** The service. */
+	name: string;
+	/** The environment as the user knows it. */
+	environmentName?: string;
+	/** "Vercel · Acme" */
+	account: string;
+	consoleUrl?: string | null;
+}
+
+export type SettingsSide = 'left' | 'right';
+
+/** What is worth knowing about a variable, without its value. */
+export interface SettingNote {
+	kind: 'empty' | 'spaces' | 'quotes' | 'slash' | 'renamed' | 'branch' | 'localhost' | 'hidden';
+	side?: SettingsSide;
+	/** The other name of a renamed one, or the branch. */
+	name?: string;
+}
+
+export interface SettingRow {
+	key: string;
+	/** hidden: set in both, and the provider does not show the value of at least one. */
+	state: 'missing' | 'different' | 'hidden' | 'same';
+	missingIn?: SettingsSide;
+	notes: SettingNote[];
+}
+
+export interface SettingsComparison {
+	rows: SettingRow[];
+	/** Variables the providers set themselves. */
+	leftOut: number;
+	notices: { side: SettingsSide; text: string }[];
 }
 
 export interface HostingCreds {
