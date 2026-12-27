@@ -7,7 +7,8 @@ import {
   listCollections, 
   listDocuments, 
   testConnection, 
-  getStats 
+  getStats,
+  getCheckUp,
 } from './controller';
 
 const router = Router();
@@ -18,5 +19,6 @@ router.post('/explore/documents', requireAuth, listDocuments);
 
 router.post('/test-connection', requireAuth, testConnection);
 router.get('/stats', requireAuth, getStats);
+router.get('/checkup', requireAuth, getCheckUp);
 
 export default router;

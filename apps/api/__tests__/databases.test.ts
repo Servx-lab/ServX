@@ -20,7 +20,7 @@ import { PostgresAdapter } from '../src/domains/databases/adapters/postgres.adap
 import { RedisAdapter } from '../src/domains/databases/adapters/redis.adapter';
 import { assertColumns, likePattern, parseConnectionUri, tlsMode, tlsOptions, toPage, toPlain, withDeadline } from '../src/domains/databases/adapters/shared';
 import { SupabaseAdapter } from '../src/domains/databases/adapters/supabase.adapter';
-import { getStats, listCollections, listDocuments, testConnection } from '../src/domains/databases/controller';
+import { getCheckUp, getStats, listCollections, listDocuments, testConnection } from '../src/domains/databases/controller';
 import { toDatabaseError } from '../src/domains/databases/errors';
 import { assertDatabaseAddress, databaseAddress } from '../src/utils/publicNetwork';
 
@@ -204,6 +204,14 @@ describe('requests', () => {
     mockRow.data = null;
     expect((await call(getStats, { query: { connectionId: 'c' } })).error).toMatchObject({ statusCode: 404 });
     expect(mockResolve).not.toHaveBeenCalled();
+  });
+
+  it('checks a database of theirs only, and only kinds it knows', async () => {
+    const query = { connectionId: 'c', dbName: 'shop' };
+    expect((await call(getCheckUp, { query })).error.message).toContain('works with PostgreSQL');
+    expect((await call(getCheckUp, { query: { connectionId: 'c' } })).error).toBeInstanceOf(ValidationError);
+    mockRow.data = null;
+    expect((await call(getCheckUp, { query })).error).toMatchObject({ statusCode: 404 });
   });
 
   it('gives up on a database that never answers', async () => {

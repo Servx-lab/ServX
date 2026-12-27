@@ -5,6 +5,7 @@ import type { UserConnectionProvider } from '@servx/types';
 
 import { resolveConnectionOwner } from '../admin/service';
 import type { IDbAdapter, RowQuery } from './adapters/base.adapter';
+import { checkDatabase } from './checkup';
 import { getDecryptedConfig, withDatabase } from './service';
 
 const PAGE_SIZE = 50;
@@ -83,3 +84,8 @@ export const testConnection = handle(async (userId, { body }) => {
 export const getStats = handle(async (userId, req) => ({
   stats: await withConnection(userId, text(req.query.connectionId, 'connectionId'), (db) => db.getStats()),
 }));
+
+export const getCheckUp = handle(async (userId, req) => {
+  const dbName = text(req.query.dbName, 'dbName');
+  return withConnection(userId, text(req.query.connectionId, 'connectionId'), (db) => checkDatabase(db, dbName));
+});
