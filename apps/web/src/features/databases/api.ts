@@ -1,6 +1,6 @@
 import apiClient from '@/lib/apiClient';
 import type { UserConnectionProvider } from '@servx/types';
-import type { ConnectionListItem, DbInfo, DbStats, RowPage, RowQuery, TableList, TestResult } from './types';
+import type { CheckupResult, ConnectionListItem, DbInfo, DbStats, RowPage, RowQuery, TableList, TestResult } from './types';
 
 export async function getConnections(): Promise<ConnectionListItem[]> {
   return (await apiClient.get('/connections')).data;
@@ -36,6 +36,10 @@ export async function getRows(connectionId: string, dbName: string, table: strin
 
 export async function getStats(connectionId: string, signal?: AbortSignal): Promise<DbStats> {
   return (await apiClient.get('/db/stats', { params: { connectionId }, signal })).data.stats;
+}
+
+export async function getCheckup(connectionId: string, dbName: string, signal?: AbortSignal): Promise<CheckupResult> {
+  return (await apiClient.get('/db/checkup', { params: { connectionId, dbName }, signal })).data;
 }
 
 export async function testConnection(payload: { provider: UserConnectionProvider; config: Record<string, string> }): Promise<TestResult> {
