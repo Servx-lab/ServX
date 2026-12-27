@@ -170,4 +170,41 @@ const openFunctions: PgCheck = {
   },
 };
 
-export const ACCESS_CHECKS: PgCheck[] = [openTables, openViews, openPolicies, changeableClaims, openFunctions];
+// ─── Policies that are slow ──────────────────────────────────────────────────
+
+const PER_ROW = /(\bselect\s+)?\b(auth\.(?:uid|jwt|role|email)\(\)|current_setting\([^()]*\))/gi;
+/** Asks who is visiting once for the whole query, instead of for each row. */
+export const askOnce = (expression: string): string =>
+  expression.replace(PER_ROW, (all, inside: string | undefined, call: string) => (inside ? all : `(select ${call})`));
+
+const slowPolicies: PgCheck = {
+  id: 'slow-policy',
+  area: 'speed',
+  title: 'Policies that ask the same for every row',
+  fine: 'Policies ask who is visiting only once',
+  why: 'auth.uid() is the same for the whole query, but written like this it is worked out again for each row. With "select" around it, once is enough. On a large table that is many times faster.',
+  async run(db) {
+    if (!db.supabase) return null;
+    const found = await db.rows(
+      `SELECT ${NAMED('t', 'n')}, p.polname::text AS policy, format('%I', p.polname) AS policy_sql, pg_get_expr(p.polqual, p.polrelid) AS allows, pg_get_expr(p.polwithcheck, p.polrelid) AS checked,
+              greatest(t.reltuples, 0)::float8 AS rows
+       FROM pg_policy p JOIN pg_class t ON t.oid = p.polrelid JOIN pg_namespace n ON n.oid = t.relnamespace
+       WHERE t.relrowsecurity AND ${MINE('t', 'n')} ORDER BY t.reltuples DESC, 1, 3`,
+      [db.hidden]
+    );
+    return found.flatMap((p): Item[] => {
+      const using = p.allows && askOnce(p.allows);
+      const checked = p.checked && askOnce(p.checked);
+      if (using === p.allows && checked === p.checked) return [];
+      const parts = [using && `USING (${using})`, checked && `WITH CHECK (${checked})`].filter(Boolean);
+      return [{
+        target: p.name,
+        detail: `The policy "${p.policy}". The table has ${count(p.rows, 'row')}.`,
+        level: p.rows >= 100_000 ? 'warning' : 'tip',
+        fix: `ALTER POLICY ${p.policy_sql} ON ${p.sql}\n  ${parts.join('\n  ')};`,
+      }];
+    });
+  },
+};
+
+export const ACCESS_CHECKS: PgCheck[] = [openTables, openViews, openPolicies, changeableClaims, openFunctions, slowPolicies];

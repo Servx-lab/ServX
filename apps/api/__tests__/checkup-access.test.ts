@@ -1,4 +1,4 @@
-import { ACCESS_CHECKS } from '../src/domains/databases/checkup/postgresAccess';
+import { ACCESS_CHECKS, askOnce } from '../src/domains/databases/checkup/postgresAccess';
 import type { PgContext } from '../src/domains/databases/checkup/postgresContext';
 
 const run = (id: string, answers: any[][], more: Partial<PgContext> = {}) => {
@@ -34,4 +34,12 @@ it('lets a view follow the policies where PostgreSQL can, and closes it otherwis
   expect((await run('open-view', [[], [view]])).items![0].fix).toBe('ALTER VIEW public.notes SET (security_invoker = on);');
   expect((await run('open-view', [[], [view]], { version: 140000 })).items![0].fix).toMatch(/^REVOKE/);
   expect((await run('open-view', [[], [{ ...view, users: true }]])).items![0].fix).toMatch(/^REVOKE/);
+});
+
+it('asks who is visiting once instead of per row', () => {
+  expect(askOnce('(auth.uid() = owner)')).toBe('((select auth.uid()) = owner)');
+  expect(askOnce("((auth.jwt() ->> 'role'::text) = current_setting('app.role'::text))")).toBe("(((select auth.jwt()) ->> 'role'::text) = (select current_setting('app.role'::text)))");
+  const already = '(( SELECT auth.uid() AS uid) = owner)';
+  expect(askOnce(already)).toBe(already);
+  expect(askOnce('(owner = my_auth.uid())')).toBe('(owner = my_auth.uid())');
 });
