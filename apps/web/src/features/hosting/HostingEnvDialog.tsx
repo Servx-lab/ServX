@@ -11,8 +11,10 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 import { fetchHostingEnvVariables } from './api';
+import { SettingsCompare } from './components/SettingsCompare';
 import type { HostingEnvVariable, ProviderConfig } from './types';
 import { CopyButton } from "@/components/vendor/arc/copy-button";
 
@@ -45,14 +47,17 @@ export function HostingEnvDialog({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [variables, setVariables] = useState<HostingEnvVariable[]>([]);
+  const [notice, setNotice] = useState<string>();
+  const [tab, setTab] = useState('variables');
   const [showValues, setShowValues] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const rows = await fetchHostingEnvVariables(provider.key, serviceId, connectionId);
-      setVariables(rows);
+      const answer = await fetchHostingEnvVariables(provider.key, serviceId, connectionId);
+      setVariables(answer.variables);
+      setNotice(answer.notice);
     } catch (e: unknown) {
       const ax = e as { response?: { data?: { message?: string } } };
       const msg = ax.response?.data?.message;
@@ -67,6 +72,7 @@ export function HostingEnvDialog({
     if (open) {
       void load();
       setShowValues(false);
+      setTab('variables');
     }
   }, [open, load]);
 
@@ -92,7 +98,15 @@ export function HostingEnvDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="flex flex-wrap items-center gap-3 border-y px-6 py-3">
+        <Tabs value={tab} onValueChange={setTab}>
+          <TabsList className="h-10 w-full border-t px-4">
+            <TabsTrigger value="variables" className="h-10">Variables</TabsTrigger>
+            <TabsTrigger value="compare" className="h-10">Compare</TabsTrigger>
+          </TabsList>
+        </Tabs>
+
+        {tab === 'compare' ? <SettingsCompare connectionId={connectionId} serviceId={serviceId} /> : <>
+        <div className="flex flex-wrap items-center gap-3 border-b px-6 py-3">
           <div className="flex items-center gap-2">
             <Checkbox
               id="show-env-values"
@@ -115,6 +129,8 @@ export function HostingEnvDialog({
           Fetched with your encrypted API token. ServX does not store these values.
         </p>
 
+        {!loading && notice && <p className="px-6 pt-2 text-[12px] text-hold" role="status">{notice}</p>}
+
         <div className="flex-1 overflow-auto px-6 py-4">
           {loading && (
             <div className="flex items-center justify-center gap-2 py-12 text-muted-foreground" role="status">
@@ -135,7 +151,7 @@ export function HostingEnvDialog({
                 >
                   <div className="min-w-0 flex-1">
                     <div className="break-all font-semibold">{v.key}</div>
-                    {v.target ? <div className="mt-0.5 text-[11px] text-muted-foreground">{v.target}</div> : null}
+                    {v.target || v.from ? <div className="mt-0.5 text-[11px] text-muted-foreground">{[v.target, v.from].filter(Boolean).join(' · ')}</div> : null}
                     <div className="mt-1 whitespace-pre-wrap break-all text-muted-foreground">
                       {v.hidden ?? (showValues ? v.value || '—' : maskValue(v.value))}
                     </div>
@@ -146,6 +162,7 @@ export function HostingEnvDialog({
             </ul>
           )}
         </div>
+        </>}
       </DialogContent>
     </Dialog>
   );
