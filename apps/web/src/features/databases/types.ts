@@ -75,3 +75,34 @@ export interface TestResult {
   latencyMs?: number;
   message?: string;
 }
+
+export type Level = 'serious' | 'warning' | 'tip';
+export type Area = 'access' | 'speed' | 'space' | 'safety';
+
+export interface FindingItem {
+  /** The table, index or query it is about */
+  target: string;
+  detail: string;
+  level: Level;
+  /** The command that changes it; ServX never runs it */
+  fix?: string;
+  caution?: string;
+}
+
+export interface Finding {
+  id: string;
+  area: Area;
+  title: string;
+  why: string;
+  level: Level;
+  items: FindingItem[];
+  /** Found, but not in the list */
+  more: number;
+}
+
+export interface CheckupResult {
+  findings: Finding[];
+  /** What was looked at and is in order */
+  fine: string[];
+  notChecked: { title: string; reason: string; fix?: string }[];
+}

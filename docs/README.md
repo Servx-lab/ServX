@@ -17,6 +17,7 @@ This folder contains structured documentation for the ServX monorepo: the **web*
 | Rollback | [features/rollback.md](./features/rollback.md) | How to put an earlier version online, what each provider allows, and the limits |
 | Uptime | [features/uptime.md](./features/uptime.md) | When an address counts as down, how fast that is told, and the limits |
 | Packages | [features/packages.md](./features/packages.md) | Which files are read, what goes to OSV, what is told, and the limits |
+| Database check-up | [features/database-checkup.md](./features/database-checkup.md) | Slow queries, needless and missing indexes, open tables: what is looked for, how to read it, and the limits |
 | Backups | [features/backups.md](./features/backups.md) | Databases copied on schedule into the user's own storage, what "tested" means, and the limits |
 | What could come next | [roadmap.md](./roadmap.md) | Research and plan for 13 new features |
 | Whose data is whose | [concepts/data-ownership.md](./concepts/data-ownership.md) | Every place that stores something, and what ties it to one user |

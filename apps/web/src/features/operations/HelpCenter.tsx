@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Panel } from '@/components/drawing';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { CodeLine } from './CodeLine';
+import { CodeLine } from '@/components/CodeLine';
 import { SDK_INSTALL, cliCommand } from './sdk';
 
 export const HelpCenter = () => {

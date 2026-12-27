@@ -24,7 +24,7 @@ import { useRepos } from '@/features/github/hooks';
 import apiClient from '@/lib/apiClient';
 import { cn } from '@/lib/utils';
 import { getPermissions } from '../admin/api';
-import { CodeLine } from './CodeLine';
+import { CodeLine } from '@/components/CodeLine';
 import { TargetSelect, type Target } from './TargetSelect';
 import { useSwitchActions, useSwitches } from './hooks';
 import { SDK_INSTALL, cliCommand } from './sdk';

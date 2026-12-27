@@ -1,7 +1,7 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useAuth } from '@/contexts/AuthContext';
 import type { ConnectionListItem, RowQuery } from './types';
-import { getConnections, getDatabases, getRows, getStats, getTables } from './api';
+import { getCheckup, getConnections, getDatabases, getRows, getStats, getTables } from './api';
 
 const NONE: ConnectionListItem[] = [];
 
@@ -54,6 +54,17 @@ export const useStats = (connectionId: string) =>
     queryFn: ({ signal }) => getStats(connectionId, signal),
     // Each refresh opens a connection to the user's database; none while the tab is in the background
     refetchInterval: 60_000,
+    retry: false,
+  });
+
+export const useCheckup = (connectionId: string, dbName: string) =>
+  useQuery({
+    queryKey: ['db', connectionId, 'checkup', dbName],
+    queryFn: ({ signal }) => getCheckup(connectionId, dbName, signal),
+    // Asked again only when the user wants it
+    staleTime: Infinity,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
     retry: false,
   });
 
