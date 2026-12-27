@@ -1,6 +1,6 @@
 # New features: research and plan
 
-What ServX could do next, why, how it would work with what exists, and in which order. Written on 26 December 2026, after every existing feature was tested. A feature starts when the owner picks it. Built so far: [alerts](./features/alerts.md), [uptime](./features/uptime.md), [rollback](./features/rollback.md), [package watch](./features/packages.md).
+What ServX could do next, why, how it would work with what exists, and in which order. Written on 26 December 2026, after every existing feature was tested. A feature starts when the owner picks it. Built so far: [alerts](./features/alerts.md), [uptime](./features/uptime.md), [rollback](./features/rollback.md), [package watch](./features/packages.md), [scheduled backups](./features/backups.md).
 
 ## Contents
 
@@ -130,6 +130,8 @@ Size: **S** is one pull request, **M** two or three, **L** more, with a new part
 **Later.** A pull request that raises the version, when the tests of the repository pass.
 
 ### 5. Scheduled backups
+
+**Built.** How it works now: [backups.md](./features/backups.md). Below is the plan as it was.
 
 **Today.** Backups are made by hand and downloaded.
 

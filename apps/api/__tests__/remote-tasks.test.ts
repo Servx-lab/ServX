@@ -3,7 +3,7 @@ import { describe, it, expect, jest } from '@jest/globals';
 jest.mock('../src/utils/supabaseAdmin', () => ({ supabaseAdmin: {} }));
 jest.mock('../src/domains/github/controller', () => ({ syncRepoDetails: jest.fn() }));
 
-import { buildDumpCommand } from '../src/domains/operations/remoteTasks';
+import { buildDumpCommand } from '../src/domains/backups/dump';
 import { findBackup, keepBackup } from '../src/domains/operations/backups';
 import { presignS3Url } from '../src/utils/s3Upload';
 

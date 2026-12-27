@@ -38,6 +38,8 @@ Each task first says what it will do. Only the owner of a connection can run one
 
 ### Backups
 
+One copy at once, to download. On a schedule, into the user's own storage and tested: [Backups](./backups.md).
+
 `pg_dump`, `mysqldump` or `mongodump` writes a temporary file on the server.
 
 - **Without S3 settings** the file is offered as a download with a random key, for 15 minutes, up to 1 GB. The newest replaces the one before.
@@ -45,7 +47,7 @@ Each task first says what it will do. Only the owner of a connection can run one
 - One backup at a time per user, 30 minutes at most.
 - PostgreSQL, MySQL, MariaDB and MongoDB. Supabase, Firebase and DynamoDB connections use an API key, which cannot export a whole database: add the database again with its connection address.
 
-`apps/api/scripts/install-backup-tools.mjs` installs the programs while Render builds (pinned versions, checked by checksum). The build log shows them as `[backup-tools]`. If one cannot be installed the server still starts, and the task says so before it runs. `pg_dump` refuses a server newer than itself, so raise its version when a new PostgreSQL comes out.
+`apps/api/scripts/install-backup-tools.mjs` installs the programs, and `pg_restore` for the tests, while Render builds (pinned versions, checked by checksum). The build log shows them as `[backup-tools]`. If one cannot be installed the server still starts, and the task says so before it runs. `pg_dump` refuses a server newer than itself, so raise its version when a new PostgreSQL comes out.
 
 ### Restoring
 
