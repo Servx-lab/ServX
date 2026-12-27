@@ -1,6 +1,6 @@
 # New features: research and plan
 
-What ServX could do next, why, how it would work with what exists, and in which order. Written on 26 December 2026, after every existing feature was tested. A feature starts when the owner picks it. Built so far: [alerts](./features/alerts.md), [uptime](./features/uptime.md), [rollback](./features/rollback.md), [package watch](./features/packages.md), [scheduled backups](./features/backups.md).
+What ServX could do next, why, how it would work with what exists, and in which order. Written on 26 December 2026, after every existing feature was tested. A feature starts when the owner picks it. Built so far: [alerts](./features/alerts.md), [uptime](./features/uptime.md), [rollback](./features/rollback.md), [package watch](./features/packages.md), [scheduled backups](./features/backups.md), [database check-up](./features/database-checkup.md).
 
 ## Contents
 
@@ -142,6 +142,8 @@ Size: **S** is one pull request, **M** two or three, **L** more, with a new part
 **Known limit.** The free server has little memory and disk. The dump has to flow straight into the storage without being kept, and has a largest size, which is measured before it is promised.
 
 ### 6. Database check-up
+
+**Built.** How it works now: [database-checkup.md](./features/database-checkup.md). Below is the plan as it was.
 
 **What the user gets.** A button on a database: the slowest queries, indexes nobody uses, foreign keys without an index, tables that grow without being cleaned, and for Supabase tables open to the browser without protection. For each: why it matters and the SQL to change it. ServX does not run that SQL.
 
