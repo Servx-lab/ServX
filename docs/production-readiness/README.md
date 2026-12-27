@@ -24,6 +24,7 @@ The record of the work that takes ServX from a console that looks finished to on
 | Separate service: Exposure-Analysis | merged, not deployed | Exposure-Analysis, number 4 (private repository) | [exposure-service.md](../architecture/microservices/exposure-service.md) |
 | Every user's data kept apart | live | [#98](https://github.com/Servx-lab/ServX/pull/98) | [data-ownership.md](../concepts/data-ownership.md) |
 | Uptime (new) | live | [#101](https://github.com/Servx-lab/ServX/pull/101) | [uptime.md](../features/uptime.md) |
+| Settings compare (new) | live | [#109](https://github.com/Servx-lab/ServX/pull/109) | [settings-compare.md](../features/settings-compare.md) |
 | Database check-up (new) | live | [#105](https://github.com/Servx-lab/ServX/pull/105) to [#108](https://github.com/Servx-lab/ServX/pull/108) | [database-checkup.md](../features/database-checkup.md) |
 | Backups (new) | live | [#104](https://github.com/Servx-lab/ServX/pull/104) | [backups.md](../features/backups.md) |
 | Packages (new) | live | [#103](https://github.com/Servx-lab/ServX/pull/103) | [packages.md](../features/packages.md) |
