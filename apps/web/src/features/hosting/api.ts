@@ -3,10 +3,13 @@ import type {
   ConnectHostingBody,
   ConnectionListItem,
   ConnectionResponse,
-  HostingEnvVariable,
   HostingStatusResponse,
+  HostingVariables,
   HostingVersions,
   RollbackProgress,
+  SettingsComparison,
+  SettingsPlace,
+  SettingsPlaceInfo,
 } from './types';
 
 export async function getHostingStatus(provider: string): Promise<HostingStatusResponse> {
@@ -46,12 +49,24 @@ export async function fetchHostingEnvVariables(
   provider: string,
   serviceId: string,
   connectionId: string,
-): Promise<HostingEnvVariable[]> {
-  const res = await apiClient.get<{ variables: HostingEnvVariable[] }>(
+): Promise<HostingVariables> {
+  const res = await apiClient.get<HostingVariables>(
     `/connections/hosting/${encodeURIComponent(provider)}/env/${encodeURIComponent(serviceId)}`,
     { params: { connectionId } },
   );
-  return res.data.variables ?? [];
+  return { ...res.data, variables: res.data.variables ?? [] };
+}
+
+/** Every service of the user's own accounts whose variables can be compared. */
+export async function getSettingsPlaces(): Promise<{ places: SettingsPlaceInfo[]; unread: string[] }> {
+  return (await apiClient.get('/hosting/settings/places')).data;
+}
+
+const pick = ({ provider, connectionId, serviceId, environment }: SettingsPlace): SettingsPlace => ({ provider, connectionId, serviceId, environment });
+
+/** Which variables are missing or different. The answer holds no values. */
+export async function compareSettings(left: SettingsPlace, right: SettingsPlace): Promise<SettingsComparison> {
+  return (await apiClient.post('/hosting/settings/compare', { left: pick(left), right: pick(right) })).data;
 }
 
 /**

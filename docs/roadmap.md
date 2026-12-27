@@ -46,9 +46,9 @@ Size: **S** is one pull request, **M** two or three, **L** more, with a new part
 | 2 | [Uptime and certificates](#2-uptime-and-certificates) (**built**) | Is the site up, how fast, and when does its certificate end | watcher, Exposure Analysis | M | free |
 | 3 | [Rollback](#3-rollback) (**built**) | Back to the last good version with one button | Hosting, Auto-Medic | S | free |
 | 4 | [Package watch](#4-package-watch) (**built**) | Tells when a package you use has a known hole, and which version closes it | GitHub | M | free |
-| 5 | [Scheduled backups](#5-scheduled-backups) | A backup every night in your own storage, with proof that it can be put back | Databases, backups | M | your storage |
-| 6 | [Database check-up](#6-database-check-up) | Slow queries, missing indexes, tables open to the world | Databases | M | free |
-| 7 | [Settings compare](#7-settings-compare) | Which setting is missing in production | Hosting | S | free |
+| 5 | [Scheduled backups](#5-scheduled-backups) (**built**) | A backup every night in your own storage, with proof that it can be put back | Databases, backups | M | your storage |
+| 6 | [Database check-up](#6-database-check-up) (**built**) | Slow queries, missing indexes, tables open to the world | Databases | M | free |
+| 7 | [Settings compare](#7-settings-compare) (**built**) | Which setting is missing in production | Hosting | S | free |
 | 8 | [Own teams](#8-own-teams) | Every user has a team of their own | Administration | L | free |
 | 9 | [Activity log and account control](#9-activity-log-and-account-control) | Who did what and when; take your data along or delete it | all | M | free |
 | 10 | [Public status page](#10-public-status-page) | A page your customers can look at | 2 | S | free |
@@ -150,6 +150,8 @@ Size: **S** is one pull request, **M** two or three, **L** more, with a new part
 **How.** Read-only questions with the connection that exists. PostgreSQL first, as Supabase, Neon and Render use it; then MySQL and MongoDB. The questions of Supabase's Splinter are open (PostgreSQL licence) and can be used with credit.
 
 ### 7. Settings compare
+
+**Built.** How it works now: [settings-compare.md](./features/settings-compare.md). Below is the plan as it was.
 
 **What the user gets.** The names of the environment variables of two places side by side: production and preview, or Vercel and Render. What is missing on one side stands out. Auto-Medic uses it too: "`STRIPE_KEY` is set in preview, but not in production".
 

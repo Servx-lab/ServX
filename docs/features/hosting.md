@@ -6,9 +6,9 @@ Shows the services, deployments, logs and environment variables of the user's ho
 
 | | Services | Deployments | Build log | Runtime log | Variables |
 |---|---|---|---|---|---|
-| Render | yes | latest 5 per service | yes | last 7 days | yes, without linked environment groups |
-| Vercel | projects of every team the key can read | latest 30 per team | yes | no (needs a log drain) | yes, except sensitive ones |
-| Railway | one row per service and environment | latest 10 per project, first 20 projects | yes | latest deployment | yes |
+| Render | yes | latest 5 per service | yes | last 7 days | yes, with linked environment groups |
+| Vercel | projects of every team the key can read | latest 30 per team | yes | no (needs a log drain) | yes, with those the team shares; sensitive ones by name only |
+| Railway | one row per service and environment | latest 10 per project, first 20 projects | yes | latest deployment | yes; sealed ones by name only |
 | DigitalOcean | apps and droplets | latest 5 per app | yes | apps, archived logs | no |
 | Fly.io | apps | latest 5 releases | no | no | no (secrets cannot be read) |
 
@@ -23,6 +23,8 @@ Lists are read page by page, up to 500 services per account.
 - While something deploys the cache lasts 25 seconds. The open page asks every 30 seconds.
 - What a provider refuses or fails to do becomes a 422 with a sentence for the user (`toHostingError`), never an incident on the ServX server.
 - Team owners share whole accounts. Teammates see services and logs, not environment variables, and cannot roll back.
+
+Two places can be compared: [settings-compare.md](./settings-compare.md).
 
 ## Checking the GraphQL queries
 

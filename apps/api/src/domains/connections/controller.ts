@@ -203,9 +203,9 @@ export async function getHostingEnvForService(
     if (connectionId && (await resolveConnectionOwner(req.user.uid, connectionId, 'hosting')) !== req.user.uid) {
       throw new ForbiddenError('Only the owner of this account can see its environment variables.');
     }
-    const variables = await svc.getHostingEnvironmentVariables(req.user.uid, providerKey, serviceId, connectionId);
+    const answer = await svc.getHostingEnvironmentVariables(req.user.uid, providerKey, serviceId, connectionId);
     res.setHeader('Cache-Control', 'no-store');
-    res.json({ variables });
+    res.json(answer);
   } catch (err) {
     next(err);
   }

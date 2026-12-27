@@ -7,7 +7,7 @@ import type {
   HostingService,
   HostingStatusResponse,
   UserConnectionProvider,
-  HostingEnvVariable,
+  HostingVariables,
 } from '@servx/types';
 import { ConflictError, NotFoundError, ValidationError } from '@servx/errors';
 import { supabaseAdmin } from '../../utils/supabaseAdmin';
@@ -586,10 +586,13 @@ export async function getHostingEnvironmentVariables(
   ownerUid: string,
   providerKey: string,
   serviceId: string,
-  connectionId?: string
-): Promise<HostingEnvVariable[]> {
-  const variables: HostingEnvVariable[] = await ask('variables', 'environment variables', ownerUid, providerKey, connectionId, (read, token) => read(token, serviceId));
-  return variables.sort((a, b) => a.key.localeCompare(b.key));
+  connectionId?: string,
+  namesOnly = false
+): Promise<HostingVariables> {
+  const { variables, notice }: HostingVariables = await ask('variables', 'environment variables', ownerUid, providerKey, connectionId, (read, token) =>
+    read(token, serviceId, namesOnly)
+  );
+  return { variables: variables.sort((a, b) => a.key.localeCompare(b.key)), ...(notice && { notice }) };
 }
 
 export const getHostingLogs = (ownerUid: string, providerKey: string, serviceId: string, connectionId?: string): Promise<string[]> =>

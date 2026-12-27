@@ -133,7 +133,7 @@ describe('reading Render', () => {
   it('reads past the first page', async () => {
     provider(answer);
     expect((await PROVIDERS.render.overview('t')).services).toHaveLength(130);
-    expect(await PROVIDERS.render.variables!('t', 's0')).toHaveLength(130);
+    expect((await PROVIDERS.render.variables!('t', 's0')).variables).toHaveLength(130);
   });
 
   it('takes the state of a service from its deploys', async () => {
@@ -172,7 +172,7 @@ describe('reading Vercel', () => {
 
   it('shows readable values, never the encrypted ones', async () => {
     provider(answer);
-    const rows = await PROVIDERS.vercel.variables!('t', 'shop');
+    const { variables: rows } = await PROVIDERS.vercel.variables!('t', 'shop');
     expect(rows.map((r) => [r.key, r.value, !!r.hidden])).toEqual([['URL', 'readable', false], ['SECRET', '', true], ['NAME', 'x', false]]);
   });
 });

@@ -4,6 +4,7 @@ import { ValidationError } from '@servx/errors';
 
 import { followRollback, listVersions, startRollback } from './rollback';
 import { getGlobalFailureHistory } from './service';
+import { comparePlaces, listPlaces } from './settings';
 
 /** Reads these texts from a query or body. All of them have to be there. */
 function texts<K extends string>(from: any, ...names: K[]): Record<K, string> {
@@ -17,6 +18,30 @@ export async function getFailuresHistory(req: any, res: Response, next: NextFunc
   try {
     const history = await getGlobalFailureHistory(req.user.uid);
     res.json({ history });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// GET /api/hosting/settings/places
+export async function getPlaces(req: any, res: Response, next: NextFunction) {
+  try {
+    res.json(await listPlaces(req.user.uid));
+  } catch (err) {
+    next(err);
+  }
+}
+
+const place = (from: any) => ({
+  ...texts(from, 'provider', 'connectionId', 'serviceId'),
+  environment: typeof from.environment === 'string' ? from.environment.slice(0, 100) : '',
+});
+
+// POST /api/hosting/settings/compare { left, right }: each { provider, connectionId, serviceId, environment }
+export async function postCompare(req: any, res: Response, next: NextFunction) {
+  try {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(await comparePlaces(req.user.uid, place(req.body?.left), place(req.body?.right)));
   } catch (err) {
     next(err);
   }

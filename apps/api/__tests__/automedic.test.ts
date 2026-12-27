@@ -53,7 +53,13 @@ jest.mock('../src/domains/connections/service', () => ({
     if (logs.lines instanceof Error) throw logs.lines;
     return logs.lines;
   },
+  getHostingEnvironmentVariables: async () => {
+    if (variables.answer instanceof Error) throw variables.answer;
+    return { variables: variables.answer };
+  },
+  getHostingProviderStatus: async () => ({ connected: false }),
 }));
+const variables: { answer: Row[] | Error } = { answer: [] };
 
 import { checkGithub, getWatch, usersWatching } from '../src/domains/automedic/githubWatch';
 import { missingPermissions, setUpGithubApp, webhookSecret } from '../src/domains/automedic/githubApp';
@@ -278,6 +284,19 @@ describe('watching a hosting account', () => {
       expect(Boolean(incidents()[0].metadata.diagnosis)).toBe(i >= 2);
     }
     expect(incidents()[0].diagnosis).toBe('The log is not ready.');
+  });
+
+  it.each([
+    ['set for another environment', [{ key: 'STRIPE_KEY', value: '', hidden: 'x', target: 'preview', targets: ['preview'] }], /^STRIPE_KEY is set for preview, but not for production\. Add STRIPE_KEY/],
+    ['added since', [{ key: 'STRIPE_KEY', value: '', hidden: 'x', target: 'production', targets: ['production'] }], /^STRIPE_KEY is set there now\. If you added it after this deployment, deploy again\.$/],
+    ['set nowhere', [], /^Add STRIPE_KEY/],
+    ['not readable', new Error('no'), /^Add STRIPE_KEY/],
+  ])('says where a missing variable is: %s', async (_, answer, advice) => {
+    logs.lines = ['Error: Environment variable STRIPE_KEY is not set'];
+    variables.answer = answer;
+    await syncDeployments(uid, 'c1', 'vercel', [{ ...failed, repo: null }]);
+    await settle();
+    expect(incidents()[0]).toMatchObject({ metadata: { diagnosis: { kind: 'missing-variable' } }, suggested_fix: expect.stringMatching(advice) });
   });
 
   it('hides secrets of the log', async () => {

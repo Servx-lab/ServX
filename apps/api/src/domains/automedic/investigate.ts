@@ -82,6 +82,20 @@ async function findCommit(uid: string, repo: string, sha: string, diagnosis: Dia
   });
 }
 
+/** For a hosted service that stopped without a variable, the advice also says which other place has it. */
+async function adviceFor(row: IncidentRow, found: Diagnosis): Promise<string> {
+  const name = found.kind === 'missing-variable' && /^The environment variable (\S+) is not set/.exec(found.title)?.[1];
+  const { source, serviceId, production, branch } = row.metadata;
+  if (!name || !row.connection_id || !source || !serviceId) return found.fix;
+  const { whereItIsSet } = await import('../hosting/settings');
+  const answer = await whereItIsSet(row.user_id, { provider: source, connectionId: row.connection_id, serviceId }, production !== false, branch, name).catch((err) => {
+    console.warn(`[Auto-Medic] ${row.id}: the variables could not be read:`, err.message);
+    return null;
+  });
+  if (!answer) return found.fix;
+  return answer.here ? answer.text : `${answer.text} ${found.fix}`;
+}
+
 /** Reads the log of a failure, finds the cause, the file and the commit, and stores the answer. */
 export async function investigate(row: IncidentRow): Promise<void> {
   if (running.has(row.id)) return;
@@ -114,7 +128,7 @@ export async function investigate(row: IncidentRow): Promise<void> {
     };
 
     const answer = found
-      ? { error_message: found.title, error_stack: found.excerpt.join('\n').trim(), diagnosis: found.title, suggested_fix: found.fix }
+      ? { error_message: found.title, error_stack: found.excerpt.join('\n').trim(), diagnosis: found.title, suggested_fix: await adviceFor(row, found) }
       : log.lines.length
         ? {
             error_stack: tidy(log.lines).filter(Boolean).slice(-25).join('\n'),

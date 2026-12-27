@@ -1,7 +1,7 @@
 import axios, { type AxiosRequestConfig } from 'axios';
 
 import { AppError, isAppError } from '@servx/errors';
-import type { HostingDeployment, HostingEnvVariable, HostingService, HostingUser, HostingVersions, RollbackProgress } from '@servx/types';
+import type { HostingDeployment, HostingService, HostingUser, HostingVariables, HostingVersions, RollbackProgress } from '@servx/types';
 
 export interface HostingOverview {
   user: HostingUser | null;
@@ -18,7 +18,8 @@ export interface HostingProvider {
   serviceLogs?(token: string, serviceId: string): Promise<string[]>;
   /** What happened while this deployment was built and started, oldest first. */
   buildLogs?(token: string, deploymentId: string, serviceId: string): Promise<string[]>;
-  variables?(token: string, serviceId: string): Promise<HostingEnvVariable[]>;
+  /** `namesOnly` saves the requests that only serve the values. */
+  variables?(token: string, serviceId: string, namesOnly?: boolean): Promise<HostingVariables>;
   /** Puts versions of a service online that worked before. */
   rollback?: {
     versions(token: string, serviceId: string): Promise<Omit<HostingVersions, 'label'>>;

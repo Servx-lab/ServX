@@ -15,6 +15,7 @@ This folder contains structured documentation for the ServX monorepo: the **web*
 | Concepts | [concepts/team-access-and-granular-permissions.md](./concepts/team-access-and-granular-permissions.md) | Team & access model |
 | Alerts in Slack, Discord and Telegram | [features/alerts.md](./features/alerts.md) | What is told, when, and what happens when it does not arrive |
 | Rollback | [features/rollback.md](./features/rollback.md) | How to put an earlier version online, what each provider allows, and the limits |
+| Settings compare | [features/settings-compare.md](./features/settings-compare.md) | Which environment variables are missing or different between two places, without showing a value |
 | Uptime | [features/uptime.md](./features/uptime.md) | When an address counts as down, how fast that is told, and the limits |
 | Packages | [features/packages.md](./features/packages.md) | Which files are read, what goes to OSV, what is told, and the limits |
 | Database check-up | [features/database-checkup.md](./features/database-checkup.md) | Slow queries, needless and missing indexes, open tables: what is looked for, how to read it, and the limits |

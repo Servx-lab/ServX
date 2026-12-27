@@ -12,4 +12,5 @@ Per-provider hosting UI (Vercel, Render, Railway, Fly.io, DigitalOcean, AWS, etc
 ## Client
 
 - `components/RollbackDialog.tsx`, `versions.ts` — put an earlier version online ([rollback.md](../../features/rollback.md)); also used by Auto-Medic and Uptime
+- `components/SettingsCompare.tsx`, `compareWords.ts` — compare the variables of two places ([settings-compare.md](../../features/settings-compare.md)); a tab of `HostingEnvDialog.tsx`
 - `api.ts`, `hooks.ts`, `types.ts` — feature API layer
