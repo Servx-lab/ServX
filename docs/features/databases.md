@@ -2,6 +2,8 @@
 
 Connect a database, look at its tables and read its rows. ServX never changes the data.
 
+What makes a database slow, large or unsafe is on its own page: [check-up](./database-checkup.md).
+
 ## What it does
 
 | Database | Tables | Sort and filter | Notes |
