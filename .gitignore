@@ -41,3 +41,7 @@ apps/mobile/
 
 # Backup programs that apps/api/scripts/install-backup-tools.mjs installs on the server
 apps/api/.tools
+
+# Saved lint output
+lint-results.json
+lint*_output.txt
